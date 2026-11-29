@@ -188,6 +188,9 @@ bool WidgetContext::IsPrimaryContext() const
 
 PreemptDecision WidgetContext::GetPreemptDecision(const Context &newRequest) const
 {
+    if (ContextAdmissionPolicy::YieldsToSceneboardPin(*this, newRequest)) {
+        return PreemptDecision::STOP_NOW;
+    }
     if (newRequest.GetContextType() != WIDGET_AUTH_CONTEXT) {
         return PreemptDecision::KEEP_RUNNING;
     }

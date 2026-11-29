@@ -64,6 +64,9 @@ struct DialogProbeSet {
     std::shared_ptr<MockContext> childLike;
     std::shared_ptr<MockContext> crossUserPin;
     std::shared_ptr<MockContext> sameUserFace;
+    std::shared_ptr<MockContext> sceneboardPin;
+    std::shared_ptr<MockContext> sceneboardPinCrossUser;
+    std::shared_ptr<MockContext> sceneboardFace;
 };
 
 std::shared_ptr<MockContext> CreateRoleContext(uint64_t contextId, ContextType type, int32_t userId,
@@ -103,6 +106,22 @@ void CreateDialogProbes(int32_t sudoUser, DialogProbeSet &probes)
     probes.sameUserFace =
         CreateRoleContext(sameUserFaceId, ContextType::CONTEXT_SIMPLE_AUTH, sudoUser, AuthType::FACE, true);
     ASSERT_NE(probes.sameUserFace, nullptr);
+    constexpr uint64_t sceneboardPinId = sameUserFaceId + 1;
+    constexpr uint64_t sceneboardPinCrossUserId = sceneboardPinId + 1;
+    constexpr uint64_t sceneboardFaceId = sceneboardPinCrossUserId + 1;
+    probes.sceneboardPin =
+        CreateRoleContext(sceneboardPinId, ContextType::CONTEXT_SIMPLE_AUTH, sudoUser, AuthType::PIN, true);
+    ASSERT_NE(probes.sceneboardPin, nullptr);
+    ON_CALL(*probes.sceneboardPin, IsSceneboardCaller()).WillByDefault(Return(true));
+    probes.sceneboardPinCrossUser =
+        CreateRoleContext(sceneboardPinCrossUserId, ContextType::CONTEXT_SIMPLE_AUTH, sudoUser + 1,
+            AuthType::PIN, true);
+    ASSERT_NE(probes.sceneboardPinCrossUser, nullptr);
+    ON_CALL(*probes.sceneboardPinCrossUser, IsSceneboardCaller()).WillByDefault(Return(true));
+    probes.sceneboardFace =
+        CreateRoleContext(sceneboardFaceId, ContextType::CONTEXT_SIMPLE_AUTH, sudoUser, AuthType::FACE, true);
+    ASSERT_NE(probes.sceneboardFace, nullptr);
+    ON_CALL(*probes.sceneboardFace, IsSceneboardCaller()).WillByDefault(Return(true));
 }
 
 // remain/freeze/next-phase served by the mock pin executor; changeable between calls.
@@ -315,7 +334,10 @@ HWTEST_F(SudoAuthContextTest, SudoAuthDialogBranchLockedSynthesis, TestSize.Leve
     EXPECT_EQ(stub.getPropertyCallCount, 2);
 }
 
-HWTEST_F(SudoAuthContextTest, SudoAuthDialogCancelTransparent, TestSize.Level0)
+// Widget dialog close ends with EVENT_AUTH_USER_CANCEL while the child reports
+// CANCELED: the freeze state is re-queried like any other child result, and the
+// CANCELED result still reaches the caller when nothing is frozen.
+HWTEST_F(SudoAuthContextTest, SudoAuthDialogCancelRequeryKeepsCanceled, TestSize.Level0)
 {
     ProfileStub stub;
     stub.remainTimes = 1;
@@ -330,7 +352,42 @@ HWTEST_F(SudoAuthContextTest, SudoAuthDialogCancelTransparent, TestSize.Level0)
     EXPECT_CALL(*cb, OnResult(ResultCode::CANCELED, _)).Times(1);
     Attributes cancelResult;
     sudo->OnChildResult(ResultCode::CANCELED, cancelResult);
-    EXPECT_EQ(stub.getPropertyCallCount, 1);
+    EXPECT_EQ(stub.getPropertyCallCount, 2);
+}
+
+// If the last wrong PIN froze the credential, a dialog close (child CANCELED)
+// must surface LOCKED to the caller instead of CANCELED, with the freeze state
+// from the authoritative re-query.
+HWTEST_F(SudoAuthContextTest, SudoAuthDialogCancelFrozenReportsLocked, TestSize.Level0)
+{
+    ProfileStub stub;
+    stub.remainTimes = 1;
+    stub.freezingTime = 0;
+    PrimePinCredential(stub);
+    std::shared_ptr<MockContextCallback> cb;
+    auto sudo = MakeSudo(cb);
+    ASSERT_TRUE(ContextPool::Instance().Schedule(sudo));
+    DrainSerialThread();
+    EXPECT_EQ(sudo->widgetBranchCount, 1);
+
+    stub.remainTimes = 0;
+    stub.freezingTime = FIRST_LOCKOUT_DURATION_OF_PIN;
+    int32_t reportedResult = 0;
+    int32_t reportedRemain = -1;
+    int32_t reportedFreeze = -1;
+    EXPECT_CALL(*cb, OnResult(_, _))
+        .WillOnce([&reportedResult, &reportedRemain, &reportedFreeze](int32_t resultCode,
+            const Attributes &finalResult) {
+            reportedResult = resultCode;
+            finalResult.GetInt32Value(Attributes::ATTR_REMAIN_TIMES, reportedRemain);
+            finalResult.GetInt32Value(Attributes::ATTR_FREEZING_TIME, reportedFreeze);
+        });
+    Attributes cancelResult;
+    sudo->OnChildResult(ResultCode::CANCELED, cancelResult);
+    EXPECT_EQ(reportedResult, ResultCode::LOCKED);
+    EXPECT_EQ(reportedRemain, 0);
+    EXPECT_EQ(reportedFreeze, FIRST_LOCKOUT_DURATION_OF_PIN);
+    EXPECT_EQ(stub.getPropertyCallCount, 2);
 }
 
 HWTEST_F(SudoAuthContextTest, SudoAuthNotEnrolled, TestSize.Level0)
@@ -619,6 +676,51 @@ HWTEST_F(SudoAuthContextTest, DialogActiveSudoYieldsByCancellation, TestSize.Lev
         EXPECT_EQ(sudo->GetPreemptDecision(*probes.childLike), PreemptDecision::KEEP_RUNNING);
         EXPECT_EQ(sudo->GetPreemptDecision(*probes.crossUserPin), PreemptDecision::KEEP_RUNNING);
         EXPECT_EQ(sudo->GetPreemptDecision(*probes.sameUserFace), PreemptDecision::KEEP_RUNNING);
+    });
+    DrainSerialThread();
+
+    ContextPool::Instance().Delete(sudo->childContextId_.value_or(0));
+    DrainSerialThread();
+}
+
+// the SUDO seat is held against a Sceneboard pin auth until the dialog rises:
+// pre-dialog the Sceneboard request waits for the sudo to finish naturally; once
+// the dialog is up only the same-user pin request takes over (existing dialog
+// rule), cross-user and non-PIN newcomers never do
+HWTEST_F(SudoAuthContextTest, SceneboardPinFollowsSudoDialogRules, TestSize.Level0)
+{
+    sptr<MockUserAuthCallback> ipcCallback = new MockUserAuthCallback();
+    auto callback = ContextCallback::NewInstance(ipcCallback, TRACE_AUTH_USER_SECURITY);
+    ContextFactory::SudoAuthContextPara para {};
+    para.userId = SUDO_TEST_USER_ID;
+    auto sudo = Common::MakeShared<LifecycleSudoContext>(SUDO_TEST_CONTEXT_ID, para, callback);
+    callback->SetCleaner(ContextPool::Cleaner(sudo));
+    ASSERT_TRUE(ContextPool::Instance().Schedule(sudo));
+    DrainSerialThread();
+
+    const int32_t sudoUser = sudo->GetUserId();
+    DialogProbeSet probes;
+    CreateDialogProbes(sudoUser, probes);
+
+    // pre-dialog the sudo holds its seat against everyone, Sceneboard included:
+    // the Sceneboard pin auth queues behind the pin-slot contention instead
+    EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardPin), PreemptDecision::KEEP_RUNNING);
+    EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardPinCrossUser), PreemptDecision::KEEP_RUNNING);
+    EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardFace), PreemptDecision::KEEP_RUNNING);
+    EXPECT_EQ(sudo->GetPreemptDecision(*probes.plain), PreemptDecision::KEEP_RUNNING);
+    EXPECT_EQ(sudo->GetPreemptDecision(*probes.crossUserPin), PreemptDecision::KEEP_RUNNING);
+
+    ThreadHandler::GetSingleThreadInstance()->EnsureTask([sudo, &probes]() {
+        ContextFactory::AuthProfile profile {};
+        profile.remainTimes = 1;
+        sudo->DispatchByProfile(profile);
+        ASSERT_TRUE(sudo->childContextId_.has_value());
+        // dialog raised: only the same-user pin auth takes the seat, Sceneboard
+        // or not; cross-user pin and non-PIN requests never do
+        EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardPin), PreemptDecision::STOP_NOW);
+        EXPECT_EQ(sudo->GetPreemptDecision(*probes.plain), PreemptDecision::STOP_NOW);
+        EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardPinCrossUser), PreemptDecision::KEEP_RUNNING);
+        EXPECT_EQ(sudo->GetPreemptDecision(*probes.sceneboardFace), PreemptDecision::KEEP_RUNNING);
     });
     DrainSerialThread();
 

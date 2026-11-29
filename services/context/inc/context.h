@@ -92,6 +92,10 @@ private:
     {
         return {GetAuthType()};
     }
+    virtual bool IsSceneboardCaller() const
+    {
+        return false;
+    }
     virtual bool CanStart(const std::vector<std::weak_ptr<Context>> &predecessors) const
     {
         return true;

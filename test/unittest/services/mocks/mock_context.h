@@ -91,6 +91,7 @@ public:
     MOCK_CONST_METHOD0(IsPrimaryContext, bool());
     MOCK_CONST_METHOD1(CanStart, bool(const std::vector<std::weak_ptr<Context>> &));
     MOCK_CONST_METHOD1(GetPreemptDecision, PreemptDecision(const Context &));
+    MOCK_CONST_METHOD0(IsSceneboardCaller, bool());
     MOCK_METHOD2(SetRemoteAuthParam, void(const WidgetParamInner &widgetParam,
 	    const sptr<IModalCallback> &modalCallback));
 
@@ -102,6 +103,7 @@ public:
         ON_CALL(*context, CanStart(_)).WillByDefault(Return(true));
         ON_CALL(*context, GetPreemptDecision(_)).WillByDefault(Return(PreemptDecision::KEEP_RUNNING));
         ON_CALL(*context, GetAuthIntent()).WillByDefault(Return(AuthIntent::DEFAULT));
+        ON_CALL(*context, IsSceneboardCaller()).WillByDefault(Return(false));
         // the base default derives the list from GetAuthType; keep that coupling here
         ON_CALL(*context, GetAuthTypeList())
             .WillByDefault([raw]() { return std::vector<int32_t>{raw->GetAuthType()}; });

@@ -30,9 +30,11 @@ public:
     static bool IsAuthContext(ContextType type);
     static bool BearsPin(const Context &ctx);
     static bool CanStart(const Context &self, const std::vector<std::weak_ptr<Context>> &predecessors);
+    static bool YieldsToSceneboardPin(const Context &self, const Context &newRequest);
 
 private:
     static bool BlockedBySudoPinContention(const Context &self, const Context &predecessor);
+    static bool IsSceneboardPinRequest(const Context &ctx);
 };
 } // namespace UserAuth
 } // namespace UserIam
