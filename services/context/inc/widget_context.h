@@ -127,7 +127,8 @@ private:
     void ReportChildError(const std::shared_ptr<ContextCallback> &widgetCallback,
         const sptr<IIamCallback> &iamCallback, const std::string &reason = "");
     Authentication::AuthenticationPara BuildAuthenticationPara(const std::vector<uint8_t> &challenge,
-        AuthType authType, AuthTrustLevel authTrustLevel, bool endAfterFirstFail, AuthIntent authIntent) const;
+        AuthType authType, AuthTrustLevel authTrustLevel, bool endAfterFirstFail, AuthIntent authIntent,
+        uint32_t tokenId) const;
     void StopAllRunTask(const ResultCode &resultCode);
     std::string BuildStartCommand(const WidgetRotatePara &widgetRotatePara);
     void BuildStartPinSubType(WidgetCmdParameters &widgetCmdParameters);

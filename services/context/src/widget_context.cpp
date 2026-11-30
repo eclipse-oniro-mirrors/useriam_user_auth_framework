@@ -280,10 +280,11 @@ std::shared_ptr<ContextCallback> WidgetContext::GetAuthContextCallback(AuthType 
 }
 
 Authentication::AuthenticationPara WidgetContext::BuildAuthenticationPara(const std::vector<uint8_t> &challenge,
-    AuthType authType, AuthTrustLevel authTrustLevel, bool endAfterFirstFail, AuthIntent authIntent) const
+    AuthType authType, AuthTrustLevel authTrustLevel, bool endAfterFirstFail, AuthIntent authIntent,
+    uint32_t tokenId) const
 {
     Authentication::AuthenticationPara para = {};
-    para.tokenId = WidgetClient::Instance().GetAuthTokenId();
+    para.tokenId = tokenId;
     para.userId = para_.userId;
     para.authType = authType;
     para.atl = authTrustLevel;
@@ -327,8 +328,9 @@ std::shared_ptr<Context> WidgetContext::BuildTask(const std::vector<uint8_t> &ch
         ReportChildError(widgetCallback, iamCallback, reason);
     });
     IF_FALSE_LOGE_AND_RETURN_VAL(callerCallback_ != nullptr, nullptr);
+    uint32_t tokenId = WidgetClient::Instance().GetAuthTokenId();
     IAM_LOGI("Real userId: %{public}d, Real tokenId: %{public}s", para_.userId,
-        GET_MASKED_STRING(WidgetClient::Instance().GetAuthTokenId()).c_str());
+        GET_MASKED_STRING(tokenId).c_str());
     iamCallback = new (std::nothrow) WidgetContextCallbackImpl(weak_from_this(), static_cast<int32_t>(authType));
     IF_FALSE_LOGE_AND_RETURN_VAL(iamCallback != nullptr, nullptr);
     widgetCallback = GetAuthContextCallback(authType, authTrustLevel, iamCallback);
@@ -338,7 +340,7 @@ std::shared_ptr<Context> WidgetContext::BuildTask(const std::vector<uint8_t> &ch
         return nullptr;
     }
 
-    auto para = BuildAuthenticationPara(challenge, authType, authTrustLevel, endAfterFirstFail, authIntent);
+    auto para = BuildAuthenticationPara(challenge, authType, authTrustLevel, endAfterFirstFail, authIntent, tokenId);
     auto context = ContextFactory::CreateSimpleAuthContext(para, !para_.isBackgroundApplication, false,
         widgetCallback);
     if (context == nullptr) {

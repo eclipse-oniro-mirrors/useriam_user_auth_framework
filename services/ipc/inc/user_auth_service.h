@@ -196,6 +196,8 @@ private:
     int32_t StartSudoAuthUser(const AuthParamInner &authParam, const std::optional<RemoteAuthParam> &remoteAuthParam,
         const Authentication::AuthenticationPara &para, const std::shared_ptr<ContextCallback> &contextCallback,
         uint64_t &contextId);
+    ContextFactory::SudoAuthContextPara BuildSudoContextPara(const AuthParamInner &authParam,
+        const Authentication::AuthenticationPara &para);
     uint64_t StartSudoAuthContext(const AuthParamInner &authParam,
         const Authentication::AuthenticationPara &para, const std::shared_ptr<ContextCallback> &contextCallback);
     int32_t StartAuthWidget(ContextFactory::AuthWidgetContextPara &para,
