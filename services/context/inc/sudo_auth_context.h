@@ -64,6 +64,8 @@ private:
     void DispatchByProfile(const ContextFactory::AuthProfile &profile);
     virtual bool StartSilentChild(const ContextFactory::AuthProfile &profile);
     virtual bool StartWidgetChild(const ContextFactory::AuthProfile &profile);
+    ContextFactory::AuthWidgetContextPara BuildWidgetChildPara(const ContextFactory::AuthProfile &profile);
+    WidgetParamInner BuildChildWidgetParam();
     bool LaunchChild(const std::shared_ptr<Context> &child);
     void OnChildResult(int32_t resultCode, const Attributes &finalResult);
     void EndWithResult(int32_t resultCode, const Attributes &finalResult);

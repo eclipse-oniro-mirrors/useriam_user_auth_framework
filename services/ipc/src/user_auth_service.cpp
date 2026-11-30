@@ -905,10 +905,9 @@ int32_t UserAuthService::CheckSudoAuthParam(const AuthParamInner &authParam,
     return SUCCESS;
 }
 
-uint64_t UserAuthService::StartSudoAuthContext(const AuthParamInner &authParam,
-    const Authentication::AuthenticationPara &para, const std::shared_ptr<ContextCallback> &contextCallback)
+ContextFactory::SudoAuthContextPara UserAuthService::BuildSudoContextPara(const AuthParamInner &authParam,
+    const Authentication::AuthenticationPara &para)
 {
-    IAM_LOGI("start sudo auth context, userId: %{public}d, atl: %{public}d", para.userId, para.atl);
     ContextFactory::SudoAuthContextPara sudoPara = {};
     sudoPara.userId = para.userId;
     sudoPara.tokenId = para.tokenId;
@@ -920,6 +919,14 @@ uint64_t UserAuthService::StartSudoAuthContext(const AuthParamInner &authParam,
     sudoPara.additionalInfo = authParam.additionalInfo.value_or("");
     sudoPara.isOsAccountVerified = para.isOsAccountVerified;
     sudoPara.needSubscribeAppState = !IpcCommon::CheckPermission(*this, USER_AUTH_FROM_BACKGROUND);
+    return sudoPara;
+}
+
+uint64_t UserAuthService::StartSudoAuthContext(const AuthParamInner &authParam,
+    const Authentication::AuthenticationPara &para, const std::shared_ptr<ContextCallback> &contextCallback)
+{
+    IAM_LOGI("start sudo auth context, userId: %{public}d, atl: %{public}d", para.userId, para.atl);
+    auto sudoPara = BuildSudoContextPara(authParam, para);
     auto context = ContextFactory::CreateSudoAuthContext(sudoPara, contextCallback);
     Attributes extraInfo;
     Common::IamScopeGuard failGuard([&contextCallback, &extraInfo]() {

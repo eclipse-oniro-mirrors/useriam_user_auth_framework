@@ -250,10 +250,17 @@ std::string SudoAuthContext::ResolveWidgetTitle(const std::string &additionalInf
     return title;
 }
 
-bool SudoAuthContext::StartWidgetChild(const ContextFactory::AuthProfile &profile)
+WidgetParamInner SudoAuthContext::BuildChildWidgetParam()
 {
-    auto childCallback = BuildChildCallback();
-    IF_FALSE_LOGE_AND_RETURN_VAL(childCallback != nullptr, false);
+    WidgetParamInner widgetParam = {};
+    widgetParam.title = ResolveWidgetTitle(para_.additionalInfo);
+    widgetParam.windowMode = WindowModeType::DIALOG_BOX;
+    return widgetParam;
+}
+
+ContextFactory::AuthWidgetContextPara SudoAuthContext::BuildWidgetChildPara(
+    const ContextFactory::AuthProfile &profile)
+{
     ContextFactory::AuthWidgetContextPara para = {};
     para.isBackgroundApplication = !para_.needSubscribeAppState;
     para.userId = para_.userId;
@@ -266,9 +273,16 @@ bool SudoAuthContext::StartWidgetChild(const ContextFactory::AuthProfile &profil
     para.authTypeList = {AuthType::PIN};
     para.atl = para_.atl;
     para.authIntent = AuthIntent::SUDO_PIN_AUTH;
-    para.widgetParam.title = ResolveWidgetTitle(para_.additionalInfo);
-    para.widgetParam.windowMode = WindowModeType::DIALOG_BOX;
+    para.widgetParam = BuildChildWidgetParam();
     para.authProfileMap[AuthType::PIN] = profile;
+    return para;
+}
+
+bool SudoAuthContext::StartWidgetChild(const ContextFactory::AuthProfile &profile)
+{
+    auto childCallback = BuildChildCallback();
+    IF_FALSE_LOGE_AND_RETURN_VAL(childCallback != nullptr, false);
+    auto para = BuildWidgetChildPara(profile);
     IAM_LOGI("%{public}s create WidgetContext", GetDescription());
     auto child = ContextFactory::CreateWidgetContext(para, false, childCallback, nullptr, nullptr);
     IF_FALSE_LOGE_AND_RETURN_VAL(child != nullptr, false);
