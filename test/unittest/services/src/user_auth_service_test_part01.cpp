@@ -1322,11 +1322,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser009, TestSize.Level0)
         .challenge = {1, 2, 3, 4},
         .authType = PIN,
         .authTrustLevel = ATL2,
-        .hasTokenSchedule = true,
-        .hasTokenScheduleValidStartTime = true,
-        .tokenScheduleValidStartTime = 1000,
-        .hasTokenScheduleValidEndTime = true,
-        .tokenScheduleValidEndTime = 2000,
+        .tokenSchedules = { IpcTokenSchedule {
+            .hasValidStartTime = true,
+            .validStartTime = 1000,
+            .hasValidEndTime = true,
+            .validEndTime = 2000,
+        } },
     };
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = true,

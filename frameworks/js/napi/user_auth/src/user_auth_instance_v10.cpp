@@ -84,7 +84,7 @@ UserAuthResultCode UserAuthInstanceV10::Init(napi_env env, napi_callback_info in
         IAM_LOGE("AuthParamInner type error, errorCode: %{public}d", errCode);
         return errCode;
     }
-    if (authParam_.remoteAuthParam.has_value() || authParam_.tokenSchedule.has_value()) {
+    if (authParam_.remoteAuthParam.has_value() || !authParam_.tokenSchedules.empty()) {
         IAM_LOGE("remoteAuthOptions/scheduledAuthTokenOptions is not supported by getUserAuthInstance");
         std::string msgStr =
             "Parameter error. \"remoteAuthOptions\" and \"scheduledAuthTokenOptions\" are not supported.";

@@ -17,6 +17,7 @@
 #define USER_AUTH_PARAM_UTILS_H
 
 #include <mutex>
+#include <string>
 
 #include "nocopyable.h"
 
@@ -37,6 +38,8 @@ namespace UserAuth {
 class UserAuthParamUtils : public NoCopyable {
 public:
     static UserAuthResultCode InitAuthParam(userAuth::AuthParam const &authParam, AuthParamInner &authParamInner);
+    static UserAuthResultCode InitAuthParam(userAuth::AuthParam const &authParam, AuthParamInner &authParamInner,
+        std::string &errorDesc);
     static UserAuthResultCode InitWidgetParam(userAuth::WidgetParam const &widgetParam,
         SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt,
         std::shared_ptr<AbilityRuntime::Context> &abilityContext, sptr<OHOS::Rosen::Window> &window);

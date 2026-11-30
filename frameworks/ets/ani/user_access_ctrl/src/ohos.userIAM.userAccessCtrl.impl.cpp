@@ -18,7 +18,6 @@
 #include "taihe/runtime.hpp"
 
 #include <cinttypes>
-#include <cmath>
 #include <future>
 #include <map>
 #include <mutex>
@@ -78,18 +77,6 @@ private:
     std::shared_future<VerifyAuthTokenResult> future_;
     bool resultSet_ = false;
 };
-
-bool ConvertAllowableDuration(double allowableDuration, uint64_t &outAllowableDurationUint64)
-{
-    constexpr const double maxAllowableDuration = 24 * 60 * 60 * 1000;
-    if (std::isnan(allowableDuration) || std::isinf(allowableDuration) || allowableDuration <= 0 ||
-        allowableDuration > maxAllowableDuration) {
-        IAM_LOGE("allowableDuration check fail:%{public}f", allowableDuration);
-        return false;
-    }
-    outAllowableDurationUint64 = static_cast<uint64_t>(allowableDuration);
-    return true;
-}
 
 bool CheckAuthTokenLen(std::vector<uint8_t> &authToken)
 {
@@ -234,11 +221,8 @@ bool FillAniAuthToken(const std::vector<uint8_t> &extraInfo, userAccessCtrl::Aut
     return true;
 }
 
-bool FillAniTokenSchedule(const std::vector<uint8_t> &extraInfo, userAuth::TokenRedemptionSchedule &schedule)
+void FillAniTokenSchedule(const TokenSchedule &tokenSchedule, userAuth::TokenRedemptionSchedule &schedule)
 {
-    Attributes attr(extraInfo);
-    TokenSchedule tokenSchedule = {};
-    IF_FALSE_LOGE_AND_RETURN_VAL(UserAuthHelper::GetTokenScheduleAttr(attr, tokenSchedule), false);
     if (tokenSchedule.hasValidStartTime) {
         schedule.validStartTime = optional<int64_t>::make(tokenSchedule.validStartTime);
     }
@@ -250,6 +234,20 @@ bool FillAniTokenSchedule(const std::vector<uint8_t> &extraInfo, userAuth::Token
         window.repeatInterval = tokenSchedule.windowConfig->repeatInterval;
         window.windowDuration = tokenSchedule.windowConfig->windowDuration;
         schedule.windowConfig = optional<userAuth::RedemptionWindow>::make(window);
+    }
+}
+
+bool FillAniTokenSchedules(const std::vector<uint8_t> &extraInfo,
+    std::vector<userAuth::TokenRedemptionSchedule> &schedules)
+{
+    Attributes attr(extraInfo);
+    std::vector<TokenSchedule> tokenSchedules;
+    IF_FALSE_LOGE_AND_RETURN_VAL(UserAuthHelper::GetTokenSchedulesAttr(attr, tokenSchedules), false);
+    schedules.reserve(tokenSchedules.size());
+    for (const TokenSchedule &tokenSchedule : tokenSchedules) {
+        userAuth::TokenRedemptionSchedule schedule = {};
+        FillAniTokenSchedule(tokenSchedule, schedule);
+        schedules.push_back(schedule);
     }
     return true;
 }
@@ -264,7 +262,8 @@ ResultCode VerifyAuthTokenSyncInner(array_view<uint8_t> authToken, double allowa
 
     std::vector<uint8_t> localAuthToken(authToken.begin(), authToken.end());
     uint64_t allowableDurationUint64 = 0;
-    if (!CheckAuthTokenLen(localAuthToken) || !ConvertAllowableDuration(allowableDuration, allowableDurationUint64)) {
+    if (!CheckAuthTokenLen(localAuthToken) ||
+        !UserAuthHelper::ConvertAllowableDuration(allowableDuration, allowableDurationUint64)) {
         return ResultCode::INVALID_PARAMETERS;
     }
 
@@ -287,10 +286,11 @@ ResultCode VerifyAuthTokenSyncInner(array_view<uint8_t> authToken, double allowa
     int32_t tokenType = 0;
     if (verifyAttr.GetInt32Value(Attributes::ATTR_TOKEN_TYPE, tokenType) &&
         tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
-        userAuth::TokenRedemptionSchedule schedule = {};
-        IF_FALSE_LOGE_AND_RETURN_VAL(FillAniTokenSchedule(verifyAuthTokenResult.extraInfo, schedule),
+        std::vector<userAuth::TokenRedemptionSchedule> schedules;
+        IF_FALSE_LOGE_AND_RETURN_VAL(FillAniTokenSchedules(verifyAuthTokenResult.extraInfo, schedules),
             ResultCode::GENERAL_ERROR);
-        authTokenOut.schedule = optional<userAuth::TokenRedemptionSchedule>::make(schedule);
+        authTokenOut.schedule = taihe::optional<taihe::array<userAuth::TokenRedemptionSchedule>>(
+            std::in_place_t{}, taihe::copy_data_t{}, schedules.data(), schedules.size());
     }
 
     IAM_LOGD("success");

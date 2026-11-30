@@ -73,11 +73,16 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Init(napi_env env, napi_callback_
         std::string msgStr = "Parameter error. \"authType\" must contain exactly one authentication type.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
-    if (authParam_.remoteAuthParam.has_value() && authParam_.tokenSchedule.has_value()) {
+    if (authParam_.remoteAuthParam.has_value() && !authParam_.tokenSchedules.empty()) {
         IAM_LOGE("remoteAuthOptions cannot be specified together with scheduledAuthTokenOptions");
         std::string msgStr = "Parameter error. \"remoteAuthOptions\" and \"scheduledAuthTokenOptions\""
             " cannot be specified together.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
+    }
+    if (!authParam_.tokenSchedules.empty() && !UserAuthHelper::CheckTokenScheduleAuthType(authParam_.authTypes[0])) {
+        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is"
+            " PIN, FACE or FINGERPRINT.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::TYPE_NOT_SUPPORT, msgStr);
     }
 
     IAM_LOGI("Init SUCCESS");

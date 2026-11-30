@@ -23,7 +23,6 @@ namespace UserIam {
 namespace UserAccessCtrl {
 class UserAccessCtrlNapiHelper {
 public:
-    static bool CheckAllowableDuration(uint64_t allowableDuration);
     static napi_status SetUint64Property(napi_env env, napi_value obj, const char *name, uint64_t value);
 
 private:

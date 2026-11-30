@@ -54,8 +54,6 @@ USERIAM_USER_AUTH:
   AUTH_TRUST_LEVEL: {type: UINT32, desc: auth trust level}
   AUTH_TYPE: {type: INT32, desc: auth type}
   AUTH_INTENT: {type: INT32, desc: auth intent defined by AuthIntent}
-  TOKEN_SCHEDULE_WINDOW: {type: INT64, desc: token schedule redemption window duration ms (0 means single window)}
-  TOKEN_SCHEDULE_PERIOD: {type: INT64, desc: token schedule redemption repeat interval ms}
   AUTH_RESULT: {type: INT32, desc: auth result}
   AUTH_TIME_SPAN: {type: UINT64, desc: auth time span}
   AUTH_WIDGET_TYPE: {type: UINT32, desc: auth widget auth type and window mode}

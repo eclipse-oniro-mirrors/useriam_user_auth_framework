@@ -118,7 +118,7 @@ bool AuthenticationImpl::GetAuthParam(EngAuthParamExt &param)
         .collectorUdid = collectorUdid_,
         .credentialIdList = authPara_.credentialIdList,
         .additionalInfo = authPara_.additionalInfo,
-        .tokenSchedule = authPara_.tokenSchedule,
+        .tokenSchedules = authPara_.tokenSchedules,
     };
     return true;
 }

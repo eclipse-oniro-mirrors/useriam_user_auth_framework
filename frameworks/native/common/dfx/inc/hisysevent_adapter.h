@@ -36,8 +36,6 @@ struct UserAuthTrace {
     uint32_t atl = 0;
     int32_t authType = 0;
     int32_t authIntent = 0;
-    int64_t tokenScheduleWindow = 0;
-    int64_t tokenSchedulePeriod = 0;
     int32_t authResult = -1;
     uint64_t authtimeSpan = 0;
     uint32_t authWidgetType = 0;

@@ -21,6 +21,7 @@
 
 #include "iam_common_defines.h"
 #include "iam_logger.h"
+#include "user_auth_helper.h"
 
 #include "user_access_ctrl_client_impl.h"
 
@@ -32,35 +33,39 @@ namespace UserIam {
 namespace UserAccessCtrl {
 namespace {
 bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vector<uint8_t> &tokenIn,
-    uint32_t &duration)
+    uint64_t &duration)
 {
-    if (UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0], UserAuth::MAX_AUTH_TOKEN_LEN,
-        tokenIn) != napi_ok) {
+    napi_status tokenStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0],
+        UserAuth::MAX_AUTH_TOKEN_LEN, tokenIn);
+    if (tokenStatus != napi_ok) {
         IAM_LOGE("GetUint8ArrayValue fail");
         std::string msgStr = "Parameter error. The length of \"authToken\" cannot exceed 1024.";
-        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
+        auto resultCode = tokenStatus == napi_generic_failure ?
+            UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED : UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM;
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
         return false;
     }
     if (tokenIn.empty()) {
         IAM_LOGE("tokenIn is empty");
         std::string msgStr = "Parameter error. \"authToken\" must be non-empty.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
+        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
         return false;
     }
-    if (UserAuth::UserAuthNapiHelper::GetUint32Value(env, argv[PARAM1], duration) != napi_ok) {
-        IAM_LOGE("GetUint32Value fail");
+    double durationValue = 0;
+    if (UserAuth::UserAuthNapiHelper::GetDoubleValue(env, argv[PARAM1], durationValue) != napi_ok) {
+        IAM_LOGE("GetDoubleValue fail");
         std::string msgStr = "Parameter error. The type of \"allowableDuration\" must be number.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
         UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return false;
     }
-    if (!UserAccessCtrlNapiHelper::CheckAllowableDuration(duration)) {
-        IAM_LOGE("CheckAllowableDuration fail");
-        std::string msgStr = "Parameter error. The range of \"allowableDuration\" must be between 0 and 86400000.";
+    if (!UserAuth::UserAuthHelper::ConvertAllowableDuration(durationValue, duration)) {
+        IAM_LOGE("ConvertAllowableDuration fail");
+        std::string msgStr = "Parameter error. The range of \"allowableDuration\" must be -1 or greater than 0 and"
+            " less than or equal to 86400000.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
+            UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
         return false;
     }
     return true;
@@ -92,7 +97,7 @@ napi_value UserAccessCtrlInstanceV16::VerifyAuthToken(napi_env env, napi_callbac
         return nullptr;
     }
     std::vector<uint8_t> tokenIn;
-    uint32_t duration = 0;
+    uint64_t duration = 0;
     if (!ParseVerifyAuthTokenParams(env, argv, tokenIn, duration)) {
         return nullptr;
     }

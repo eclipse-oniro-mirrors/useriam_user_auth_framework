@@ -55,6 +55,7 @@ public:
     static napi_status GetBoolValue(napi_env env, napi_value value, bool &out);
     static napi_status GetInt32Value(napi_env env, napi_value value, int32_t &out);
     static napi_status GetUint32Value(napi_env env, napi_value value, uint32_t &out);
+    static napi_status GetDoubleValue(napi_env env, napi_value value, double &out);
     static napi_status GetStrValue(napi_env env, napi_value value, char *out, size_t &len);
     static napi_status GetFunctionRef(napi_env env, napi_value value, napi_ref &ref);
     static napi_status GetUint8ArrayValue(napi_env env, napi_value value,

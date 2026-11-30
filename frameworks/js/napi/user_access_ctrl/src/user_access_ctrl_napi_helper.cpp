@@ -43,15 +43,6 @@ napi_status UserAccessCtrlNapiHelper::SetUint64Property(napi_env env, napi_value
     }
     return ret;
 }
-
-bool UserAccessCtrlNapiHelper::CheckAllowableDuration(uint64_t allowableDuration)
-{
-    if (allowableDuration <= 0 || allowableDuration > MAX_ALLOWABLE_VERIFY_AUTH_TOKEN_DURATION) {
-        IAM_LOGE("allowableDuration check fail:%{public}" PRIu64, allowableDuration);
-        return false;
-    }
-    return true;
-}
 } // namespace UserAccessCtrl
 } // namespace UserIam
 } // namespace OHOS

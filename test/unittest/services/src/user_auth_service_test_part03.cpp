@@ -785,25 +785,62 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceGetAuthTokenAttrSchedule001, TestSi
 {
     UserAuthService service;
     EngUserAuthTokenPlain tokenPlain = {};
-    tokenPlain.tokenSchedule = TokenSchedule {};
-    tokenPlain.tokenSchedule->hasValidStartTime = true;
-    tokenPlain.tokenSchedule->validStartTime = 1000;
+    tokenPlain.tokenSchedules = { TokenSchedule {} };
+    tokenPlain.tokenSchedules[0].hasValidStartTime = true;
+    tokenPlain.tokenSchedules[0].validStartTime = 1000;
 
     Attributes regularTokenAttr;
     EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, regularTokenAttr));
-    TokenSchedule schedule = {};
-    EXPECT_FALSE(UserAuthHelper::GetTokenScheduleAttr(regularTokenAttr, schedule));
+    std::vector<TokenSchedule> schedules;
+    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(regularTokenAttr, schedules));
 
     tokenPlain.tokenType = TOKEN_TYPE_SCHEDULED_AUTH;
     Attributes scheduledTokenAttr;
     EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, scheduledTokenAttr));
-    EXPECT_TRUE(UserAuthHelper::GetTokenScheduleAttr(scheduledTokenAttr, schedule));
-    EXPECT_TRUE(schedule.hasValidStartTime);
-    EXPECT_EQ(schedule.validStartTime, 1000);
+    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(scheduledTokenAttr, schedules));
+    ASSERT_EQ(schedules.size(), 1u);
+    EXPECT_TRUE(schedules[0].hasValidStartTime);
+    EXPECT_EQ(schedules[0].validStartTime, 1000);
 
-    tokenPlain.tokenSchedule.reset();
+    tokenPlain.tokenSchedules.clear();
     Attributes noScheduleTokenAttr;
     EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, noScheduleTokenAttr));
+
+    // the reply obeys the same count limit as the request
+    tokenPlain.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT, TokenSchedule {});
+    Attributes maxTokenAttr;
+    EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, maxTokenAttr));
+    tokenPlain.tokenSchedules.push_back(TokenSchedule {});
+    Attributes oversizedTokenAttr;
+    EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, oversizedTokenAttr));
+}
+
+HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult006, TestSize.Level0)
+{
+    UserAuthService service;
+    std::vector<uint8_t> tempChallenge = {};
+    tempChallenge.resize(32);
+    IpcAuthParamInner ipcAuthParamInner = {};
+    ipcAuthParamInner.userId = 1;
+    ipcAuthParamInner.isUserIdSpecified = true;
+    ipcAuthParamInner.challenge = tempChallenge;
+    ipcAuthParamInner.authTrustLevel = ATL3;
+    ipcAuthParamInner.authTypes.push_back(PIN);
+    ipcAuthParamInner.reuseUnlockResult.isReuse = true;
+    ipcAuthParamInner.reuseUnlockResult.reuseMode = AUTH_TYPE_RELEVANT;
+    ipcAuthParamInner.reuseUnlockResult.reuseDuration = 5 * 60 * 1000;
+    ipcAuthParamInner.tokenSchedules.push_back(IpcTokenSchedule {});
+
+    auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
+    EXPECT_NE(mockHdi, nullptr);
+    // the schedules are rejected before the engine is reached
+    EXPECT_CALL(*mockHdi, CheckReuseUnlockResult(_, _)).Times(0);
+
+    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
+    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    std::vector<uint8_t> token;
+    EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), INVALID_PARAMETERS);
+    IpcCommon::DeleteAllPermission();
 }
 
 HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken001, TestSize.Level0)

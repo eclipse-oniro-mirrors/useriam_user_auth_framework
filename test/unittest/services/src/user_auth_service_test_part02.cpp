@@ -153,11 +153,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidgetTokenSchedule001, TestSiz
     std::vector<int32_t> authTypes = {FACE};
     IpcAuthParamInner authParam;
     InitIpcAuthParamInner(authParam, challenge, authTypes, ATL2);
-    authParam.hasTokenSchedule = true;
-    authParam.hasTokenScheduleValidStartTime = true;
-    authParam.tokenScheduleValidStartTime = 1000;
-    authParam.hasTokenScheduleValidEndTime = true;
-    authParam.tokenScheduleValidEndTime = 2000;
+    authParam.tokenSchedules = { IpcTokenSchedule {
+        .hasValidStartTime = true,
+        .validStartTime = 1000,
+        .hasValidEndTime = true,
+        .validEndTime = 2000,
+    } };
     IpcWidgetParamInner widgetParam;
     InitIpcWidgetParamInner(widgetParam, "使用密码验证", "", WindowModeType::FULLSCREEN);
     sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback);
@@ -267,11 +268,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.
         .isHasRemoteAuthParam = false,
     };
     // malformed schedule: end time not after start time
-    authParam.hasTokenSchedule = true;
-    authParam.hasTokenScheduleValidStartTime = true;
-    authParam.tokenScheduleValidStartTime = 2000;
-    authParam.hasTokenScheduleValidEndTime = true;
-    authParam.tokenScheduleValidEndTime = 1000;
+    authParam.tokenSchedules = { IpcTokenSchedule {
+        .hasValidStartTime = true,
+        .validStartTime = 2000,
+        .hasValidEndTime = true,
+        .validEndTime = 1000,
+    } };
 
     sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
     EXPECT_NE(testCallback, nullptr);
@@ -301,6 +303,119 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.
     IpcCommon::AddPermission(IS_SYSTEM_APP);
     ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
     EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
+    IpcCommon::DeleteAllPermission();
+}
+
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, TestSize.Level0)
+{
+    UserAuthService service;
+    IpcAuthParamInner authParam = {
+        .userId = 125,
+        .challenge = {1, 2, 3, 4},
+        .authType = PRIVATE_PIN,
+        .authTrustLevel = ATL2,
+    };
+    IpcRemoteAuthParam remoteAuthParam = {
+        .isHasRemoteAuthParam = false,
+    };
+    authParam.tokenSchedules = { IpcTokenSchedule {
+        .hasValidStartTime = true,
+        .validStartTime = 1000,
+        .hasValidEndTime = true,
+        .validEndTime = 2000,
+    } };
+
+    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
+    EXPECT_NE(testCallback, nullptr);
+    EXPECT_CALL(*testCallback, OnResult(_, _))
+        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
+            EXPECT_EQ(result, TYPE_NOT_SUPPORT);
+            return SUCCESS;
+        });
+    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
+    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    sptr<IIamCallback> callbackInterface = testCallback;
+    uint64_t contextId = 0;
+    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
+    EXPECT_EQ(ret, TYPE_NOT_SUPPORT);
+    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
+    IpcCommon::DeleteAllPermission();
+}
+
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount001, TestSize.Level0)
+{
+    UserAuthService service;
+    IpcAuthParamInner authParam = {
+        .userId = 125,
+        .challenge = {1, 2, 3, 4},
+        .authType = FACE,
+        .authTrustLevel = ATL2,
+    };
+    IpcRemoteAuthParam remoteAuthParam = {
+        .isHasRemoteAuthParam = false,
+    };
+    IpcTokenSchedule schedule {
+        .hasValidStartTime = true,
+        .validStartTime = 1000,
+        .hasValidEndTime = true,
+        .validEndTime = 2000,
+    };
+    authParam.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, schedule);
+
+    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
+    EXPECT_NE(testCallback, nullptr);
+    // the oversized list is rejected before it is copied, logged or traced
+    EXPECT_CALL(*testCallback, OnResult(_, _))
+        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
+            EXPECT_EQ(result, INVALID_PARAMETERS);
+            return SUCCESS;
+        });
+    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
+    sptr<IIamCallback> callbackInterface = testCallback;
+    uint64_t contextId = 0;
+    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
+    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
+    IpcCommon::DeleteAllPermission();
+}
+
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount002, TestSize.Level0)
+{
+    UserAuthService service;
+    IpcAuthParamInner authParam = {
+        .userId = 125,
+        .challenge = {1, 2, 3, 4},
+        .authType = PRIVATE_PIN,
+        .authTrustLevel = ATL2,
+    };
+    IpcRemoteAuthParam remoteAuthParam = {
+        .isHasRemoteAuthParam = false,
+    };
+    authParam.tokenSchedules.reserve(MAX_TOKEN_SCHEDULE_COUNT);
+    for (size_t i = 0; i < MAX_TOKEN_SCHEDULE_COUNT; ++i) {
+        authParam.tokenSchedules.push_back(IpcTokenSchedule {
+            .hasValidStartTime = true,
+            .validStartTime = static_cast<int64_t>(i) * 2000,
+            .hasValidEndTime = true,
+            .validEndTime = static_cast<int64_t>(i) * 2000 + 1000,
+        });
+    }
+
+    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
+    EXPECT_NE(testCallback, nullptr);
+    // the list reaches the authType gate, which proves the count gate let the maximal list through
+    EXPECT_CALL(*testCallback, OnResult(_, _))
+        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
+            EXPECT_EQ(result, TYPE_NOT_SUPPORT);
+            return SUCCESS;
+        });
+    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
+    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    sptr<IIamCallback> callbackInterface = testCallback;
+    uint64_t contextId = 0;
+    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
+    EXPECT_EQ(ret, TYPE_NOT_SUPPORT);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     IpcCommon::DeleteAllPermission();
 }
@@ -363,11 +478,12 @@ void SetAllSystemOnlyAuthParams(IpcAuthParamInner &authParam)
     authParam.hasAdditionalInfo = true;
     authParam.additionalInfo = "display text";
     authParam.authIntent = static_cast<int32_t>(AuthIntent::QUESTION_AUTH);
-    authParam.hasTokenSchedule = true;
-    authParam.hasTokenScheduleValidStartTime = true;
-    authParam.tokenScheduleValidStartTime = kScheduleTestStartTime;
-    authParam.hasTokenScheduleValidEndTime = true;
-    authParam.tokenScheduleValidEndTime = kScheduleTestEndTime;
+    authParam.tokenSchedules = { IpcTokenSchedule {
+        .hasValidStartTime = true,
+        .validStartTime = kScheduleTestStartTime,
+        .hasValidEndTime = true,
+        .validEndTime = kScheduleTestEndTime,
+    } };
 }
 } // namespace
 
@@ -467,11 +583,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRemoteAuthParam001, TestSiz
     // system caller: remoteAuthOptions passes the gate and runs into the
     // schedule+remote combination check (a valid schedule keeps it self-contained)
     IpcCommon::AddPermission(IS_SYSTEM_APP);
-    authParam.hasTokenSchedule = true;
-    authParam.hasTokenScheduleValidStartTime = true;
-    authParam.tokenScheduleValidStartTime = 1000;
-    authParam.hasTokenScheduleValidEndTime = true;
-    authParam.tokenScheduleValidEndTime = 2000;
+    authParam.tokenSchedules = { IpcTokenSchedule {
+        .hasValidStartTime = true,
+        .validStartTime = 1000,
+        .hasValidEndTime = true,
+        .validEndTime = 2000,
+    } };
     ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
     EXPECT_EQ(ret, INVALID_PARAMETERS);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
@@ -1990,14 +2107,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceProcessPinExpired_002, TestSize.Lev
     UserAuthService service;
     int ret = PIN_EXPIRED;
     AuthParamInner authParam = {
-        .authTypes = {FACE, PIN, PRIVATE_PIN},
-        .authTrustLevel = ATL2,
+        .authTypes = {FACE, PIN, PRIVATE_PIN}, .authTrustLevel = ATL2,
         .isUserIdSpecified = true,
     };
     std::vector<AuthType> validType = {FACE, PIN, PRIVATE_PIN};
     ContextFactory::AuthWidgetContextPara para = {
-        .userId = 100,
-        .isPinExpired = true
+        .userId = 100, .isPinExpired = true
     };
     para.authTypeList = authParam.authTypes;
 

@@ -232,6 +232,8 @@ public:
         ATTR_CLONE_PROTECT_QUESTION = 100103,
         /* Private pin clone all info, the value type is std::vector<uint8_t> */
         ATTR_CLONE_PRIVATE_PIN_INFO = 100104,
+        /** Schedule list of a scheduled auth token, the value type is std::vector<Attributes>. */
+        ATTR_TOKEN_SCHEDULES = 100105,
 
         /* Peer device UDID for private pin clone, the value type is std::vector<uint8_t>. */
         HAL_ATTR_PEER_UDID = 900001,

@@ -404,11 +404,9 @@ int32_t HdiEngineImpl::BeginAuthenticationExt(uint64_t contextId, EngAuthParamEx
 {
     IAM_LOGD("start, userId:%{public}d, authType:%{public}d, authIntent:%{public}d",
         param.baseParam.userId, param.authType, param.authIntent);
-    if (param.tokenSchedule.has_value()) {
-        IAM_LOGW("schedule token is not supported by current hdi engine, hasValidStart:%{public}d"
-            ", validStart:%{public}" PRId64 ", hasValidEnd:%{public}d, validEnd:%{public}" PRId64,
-            static_cast<int32_t>(param.tokenSchedule->hasValidStartTime), param.tokenSchedule->validStartTime,
-            static_cast<int32_t>(param.tokenSchedule->hasValidEndTime), param.tokenSchedule->validEndTime);
+    if (!param.tokenSchedules.empty()) {
+        IAM_LOGW("schedule token is not supported by current hdi engine, scheduleCount:%{public}zu",
+            param.tokenSchedules.size());
         return CAPABILITY_NOT_SUPPORTED;
     }
     auto hdi = HdiWrapper::GetHdiInstance();
@@ -422,11 +420,10 @@ int32_t HdiEngineImpl::BeginAuthenticationExt(uint64_t contextId, EngAuthParamEx
     return SUCCESS;
 }
 
-int32_t HdiEngineImpl::RedeemScheduleToken(const std::vector<uint8_t> &challenge,
-    const std::vector<uint8_t> &scheduleToken, std::vector<uint8_t> &authTokenOut)
+int32_t HdiEngineImpl::RedeemScheduleToken(const EngRedeemTokenInput &input, std::vector<uint8_t> &authTokenOut)
 {
-    IAM_LOGI("start, challengeLen:%{public}zu, scheduleTokenLen:%{public}zu", challenge.size(),
-        scheduleToken.size());
+    IAM_LOGI("start, challengeLen:%{public}zu, scheduleTokenLen:%{public}zu, caller:%{public}s, callerType:%{public}d",
+        input.challenge.size(), input.scheduleToken.size(), input.callerName.c_str(), input.callerType);
     return CAPABILITY_NOT_SUPPORTED;
 }
 

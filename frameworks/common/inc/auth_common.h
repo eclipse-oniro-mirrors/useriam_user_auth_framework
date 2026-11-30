@@ -103,7 +103,8 @@ enum class UserAuthResultCode : int32_t {
     RESULT_CODE_V16_MAX = 12500017,
     AUTH_TOKEN_NOT_IN_WINDOW = 12500018,
     AUTH_TOKEN_CREDENTIAL_INVALID = 12500019,
-    RESULT_CODE_V26_MAX = 12500019,
+    AUTH_TOKEN_CALLER_MISMATCH = 12500020,
+    RESULT_CODE_V26_MAX = 12500020,
 };
 
 enum FaceTipsCode {
@@ -167,7 +168,10 @@ const std::map<UserAuthResultCode, std::string> g_resultV92Str = {
     {UserAuthResultCode::AUTH_TOKEN_NOT_IN_WINDOW,
      "Operation failed because current time is not in the schedule window."},
     {UserAuthResultCode::AUTH_TOKEN_CREDENTIAL_INVALID,
-     "Operation failed because the credential bound to the token is invalid."}
+     "Operation failed because the credential bound to the token is invalid."},
+    {UserAuthResultCode::AUTH_TOKEN_CALLER_MISMATCH,
+     "Operation failed because the caller of the redemption is not the same as the caller that performed the token "
+     "authentication."}
 };
 
 const std::map<UserAuthResultCode, std::string> g_resultV212Str = {

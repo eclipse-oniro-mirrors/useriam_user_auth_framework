@@ -63,6 +63,8 @@ private:
     UserAuthResultCode ProcessAdditionalInfo(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode ProcessScheduledAuthTokenOptions(napi_env env, napi_value value,
         AuthParamInner &authParam);
+    UserAuthResultCode ReadSchedulesFromArray(napi_env env, napi_value scheduleValue,
+        std::vector<TokenSchedule> &schedules);
     UserAuthResultCode InitMandatoryAuthParam(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode InitOptionalAuthParam(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode ProcessRemoteNetworkId(napi_env env, napi_value remoteValue,
@@ -75,6 +77,8 @@ private:
         const std::string &propertyName, bool &hasValue, int64_t &out);
     UserAuthResultCode ReadWindowConfig(napi_env env, napi_value scheduleValue,
         std::optional<RedemptionWindow> &windowConfig);
+    UserAuthResultCode ReadTokenScheduleItem(napi_env env, napi_value scheduleItem, uint32_t index,
+        TokenSchedule &schedule);
     static UserAuthResultCode ProcessWindowMode(napi_env env, napi_value value,
         SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt);
     static UserAuthResultCode ProcessContext(napi_env env, napi_value value,
