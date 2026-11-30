@@ -32,11 +32,14 @@ public:
     static bool CheckAuthTrustLevel(uint32_t authTrustLevel);
     static bool CheckAuthTokenParam(const std::vector<uint8_t> &authToken);
     static bool CheckChallengeParam(const std::vector<uint8_t> &challenge);
-    static int32_t CheckTokenSchedule(const std::optional<TokenSchedule> &schedule, std::string &errorDesc);
-    static int32_t CheckTokenSchedule(const std::optional<TokenSchedule> &schedule);
-    static std::string TokenScheduleToString(const std::optional<TokenSchedule> &schedule);
-    static bool SetTokenScheduleAttr(const std::optional<TokenSchedule> &schedule, Attributes &extraInfo);
-    static bool GetTokenScheduleAttr(const Attributes &extraInfo, TokenSchedule &schedule);
+    static bool ConvertAllowableDuration(double allowableDuration, uint64_t &out);
+    static int32_t CheckTokenScheduleCount(size_t count, std::string &errorDesc);
+    static int32_t CheckTokenSchedules(const std::vector<TokenSchedule> &schedules, std::string &errorDesc);
+    static int32_t CheckTokenSchedules(const std::vector<TokenSchedule> &schedules);
+    static bool CheckTokenScheduleAuthType(AuthType authType);
+    static std::string TokenSchedulesToString(const std::vector<TokenSchedule> &schedules);
+    static bool SetTokenSchedulesAttr(const std::vector<TokenSchedule> &schedules, Attributes &attr);
+    static bool GetTokenSchedulesAttr(const Attributes &attr, std::vector<TokenSchedule> &schedules);
     static int32_t GetResultCodeV10(int32_t result);
     static UserAuthResultCode GetResultCodeV16(int32_t result);
     static UserAuthResultCode GetResultCodeV26(int32_t result);
@@ -45,6 +48,9 @@ public:
     static bool CheckReuseUnlockResult(ReuseUnlockResult reuseUnlockResult);
     static size_t GetUtf8CharCount(const std::string &str);
 private:
+    static std::string TokenScheduleToString(const TokenSchedule &schedule);
+    static bool TokenScheduleToAttr(const TokenSchedule &schedule, Attributes &attr);
+    static bool AttrToTokenSchedule(const Attributes &attr, TokenSchedule &schedule);
     UserAuthHelper() = default;
     ~UserAuthHelper() = default;
 };

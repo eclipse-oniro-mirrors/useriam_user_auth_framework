@@ -17,6 +17,8 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
+#include <cstdint>
 #include <string>
 
 #include "js_window.h"
@@ -67,6 +69,31 @@ namespace {
     const std::string NOTICETYPE = "noticeType";
     const std::string REUSEMODE = "reuseMode";
     const std::string REUSEDURATION = "reuseDuration";
+
+UserAuthResultCode ReadInt64Field(napi_env env, napi_value fieldValue, const std::string &propertyName, int64_t &out,
+    UserAuthResultCode rangeVerifyFailedCode)
+{
+    double rawValue = 0;
+    napi_status ret = UserAuthNapiHelper::GetDoubleValue(env, fieldValue, rawValue);
+    if (ret != napi_ok) {
+        IAM_LOGE("GetDoubleValue fail:%{public}d, field:%{public}s", ret, propertyName.c_str());
+        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" must be number.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
+    constexpr double int64ExclusiveUpperBound = 9223372036854775808.0; // 2^63
+    if (!std::isfinite(rawValue) || std::trunc(rawValue) != rawValue) {
+        IAM_LOGE("value is not an integer, field:%{public}s", propertyName.c_str());
+        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" must be an integer.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, rangeVerifyFailedCode, msgStr);
+    }
+    if (rawValue < static_cast<double>(INT64_MIN) || rawValue >= int64ExclusiveUpperBound) {
+        IAM_LOGE("value is out of int64 range, field:%{public}s", propertyName.c_str());
+        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" is out of range.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, rangeVerifyFailedCode, msgStr);
+    }
+    out = static_cast<int64_t>(rawValue);
+    return UserAuthResultCode::SUCCESS;
+}
 }
 
 namespace WidgetType {
@@ -746,13 +773,7 @@ UserAuthResultCode UserAuthParamUtils::ReadMandatoryInt64Field(napi_env env, nap
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value fieldValue = UserAuthNapiHelper::GetNamedProperty(env, value, propertyName);
-    napi_status ret = napi_get_value_int64(env, fieldValue, &out);
-    if (ret != napi_ok) {
-        IAM_LOGE("napi_get_value_int64 fail:%{public}d, field:%{public}s", ret, propertyName.c_str());
-        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" must be number.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
-    }
-    return UserAuthResultCode::SUCCESS;
+    return ReadInt64Field(env, fieldValue, propertyName, out, ParamVerifyFailedCode());
 }
 
 UserAuthResultCode UserAuthParamUtils::ReadOptionalInt64Field(napi_env env, napi_value value,
@@ -766,14 +787,9 @@ UserAuthResultCode UserAuthParamUtils::ReadOptionalInt64Field(napi_env env, napi
     if (IsNullOrUndefined(env, fieldValue)) {
         return UserAuthResultCode::SUCCESS;
     }
-    napi_status ret = napi_get_value_int64(env, fieldValue, &out);
-    if (ret != napi_ok) {
-        IAM_LOGE("napi_get_value_int64 fail:%{public}d, field:%{public}s", ret, propertyName.c_str());
-        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" must be number.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
-    }
-    hasValue = true;
-    return UserAuthResultCode::SUCCESS;
+    UserAuthResultCode errorCode = ReadInt64Field(env, fieldValue, propertyName, out, ParamVerifyFailedCode());
+    hasValue = errorCode == UserAuthResultCode::SUCCESS;
+    return errorCode;
 }
 
 UserAuthResultCode UserAuthParamUtils::ReadWindowConfig(napi_env env, napi_value scheduleValue,
@@ -808,6 +824,34 @@ UserAuthResultCode UserAuthParamUtils::ReadWindowConfig(napi_env env, napi_value
     return UserAuthResultCode::SUCCESS;
 }
 
+UserAuthResultCode UserAuthParamUtils::ReadTokenScheduleItem(napi_env env, napi_value scheduleItem,
+    uint32_t index, TokenSchedule &schedule)
+{
+    bool itemIsArray = false;
+    napi_is_array(env, scheduleItem, &itemIsArray);
+    if (itemIsArray || UserAuthNapiHelper::CheckNapiType(env, scheduleItem, napi_object) != napi_ok) {
+        IAM_LOGE("scheduledAuthTokenOptions[%{public}u] is not an object", index);
+        std::string msgStr = "Parameter error. The type of \"scheduledAuthTokenOptions[" + std::to_string(index) +
+            "]\" must be TokenRedemptionSchedule.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
+    UserAuthResultCode errorCode = ReadWindowConfig(env, scheduleItem, schedule.windowConfig);
+    if (errorCode != UserAuthResultCode::SUCCESS) {
+        return errorCode;
+    }
+    errorCode = ReadOptionalInt64Field(env, scheduleItem, SCHEDULE_PARAM_VALID_START_TIME,
+        schedule.hasValidStartTime, schedule.validStartTime);
+    if (errorCode != UserAuthResultCode::SUCCESS) {
+        return errorCode;
+    }
+    errorCode = ReadOptionalInt64Field(env, scheduleItem, SCHEDULE_PARAM_VALID_END_TIME,
+        schedule.hasValidEndTime, schedule.validEndTime);
+    if (errorCode != UserAuthResultCode::SUCCESS) {
+        return errorCode;
+    }
+    return UserAuthResultCode::SUCCESS;
+}
+
 UserAuthResultCode UserAuthParamUtils::ProcessScheduledAuthTokenOptions(napi_env env, napi_value value,
     AuthParamInner &authParam)
 {
@@ -820,35 +864,65 @@ UserAuthResultCode UserAuthParamUtils::ProcessScheduledAuthTokenOptions(napi_env
         IAM_LOGI("scheduledAuthTokenOptions is null");
         return UserAuthResultCode::SUCCESS;
     }
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, scheduleValue, napi_object);
-    if (ret != napi_ok) {
-        IAM_LOGE("CheckNapiType fail:%{public}d", ret);
+    if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {
+        IAM_LOGE("scheduledAuthTokenOptions is not supported by queryReusableAuthResult");
+        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is not supported by"
+            " queryReusableAuthResult.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+    }
+    std::vector<TokenSchedule> schedules;
+    UserAuthResultCode errorCode = ReadSchedulesFromArray(env, scheduleValue, schedules);
+    if (errorCode != UserAuthResultCode::SUCCESS) {
+        return errorCode;
+    }
+    std::string errorDesc;
+    if (UserAuthHelper::CheckTokenSchedules(schedules, errorDesc) != SUCCESS) {
+        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), errorDesc);
+    }
+    authParam.tokenSchedules = schedules;
+    IAM_LOGI("Init scheduledAuthTokenOptions: %{public}s", UserAuthHelper::TokenSchedulesToString(schedules).c_str());
+    return UserAuthResultCode::SUCCESS;
+}
+
+UserAuthResultCode UserAuthParamUtils::ReadSchedulesFromArray(napi_env env, napi_value scheduleValue,
+    std::vector<TokenSchedule> &schedules)
+{
+    bool isArray = false;
+    napi_status ret = napi_is_array(env, scheduleValue, &isArray);
+    if (ret != napi_ok || !isArray) {
+        IAM_LOGE("scheduledAuthTokenOptions is not an array");
         std::string msgStr =
-            "Parameter error. The type of \"scheduledAuthTokenOptions\" must be TokenRedemptionSchedule.";
+            "Parameter error. The type of \"scheduledAuthTokenOptions\" must be an array of TokenRedemptionSchedule.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    TokenSchedule schedule = {};
-    UserAuthResultCode errorCode = ReadWindowConfig(env, scheduleValue, schedule.windowConfig);
-    if (errorCode != UserAuthResultCode::SUCCESS) {
-        return errorCode;
+    uint32_t length = 0;
+    ret = napi_get_array_length(env, scheduleValue, &length);
+    if (ret != napi_ok) {
+        IAM_LOGE("napi_get_array_length fail:%{public}d", ret);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::GENERAL_ERROR,
+            "Failed to read \"scheduledAuthTokenOptions\".");
     }
-    errorCode = ReadOptionalInt64Field(env, scheduleValue, SCHEDULE_PARAM_VALID_START_TIME,
-        schedule.hasValidStartTime, schedule.validStartTime);
-    if (errorCode != UserAuthResultCode::SUCCESS) {
-        return errorCode;
+    std::string errorDesc;
+    if (UserAuthHelper::CheckTokenScheduleCount(length, errorDesc) != SUCCESS) {
+        IAM_LOGE("scheduledAuthTokenOptions count is invalid, count:%{public}u", length);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), errorDesc);
     }
-    errorCode = ReadOptionalInt64Field(env, scheduleValue, SCHEDULE_PARAM_VALID_END_TIME,
-        schedule.hasValidEndTime, schedule.validEndTime);
-    if (errorCode != UserAuthResultCode::SUCCESS) {
-        return errorCode;
+    schedules.reserve(length);
+    for (uint32_t i = 0; i < length; ++i) {
+        napi_value scheduleItem = nullptr;
+        ret = napi_get_element(env, scheduleValue, i, &scheduleItem);
+        if (ret != napi_ok || scheduleItem == nullptr) {
+            IAM_LOGE("napi_get_element fail:%{public}d, index:%{public}u", ret, i);
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::GENERAL_ERROR,
+                "Failed to read \"scheduledAuthTokenOptions\".");
+        }
+        TokenSchedule schedule = {};
+        UserAuthResultCode errorCode = ReadTokenScheduleItem(env, scheduleItem, i, schedule);
+        if (errorCode != UserAuthResultCode::SUCCESS) {
+            return errorCode;
+        }
+        schedules.push_back(schedule);
     }
-    std::string scheduleErrorDesc;
-    if (UserAuthHelper::CheckTokenSchedule(schedule, scheduleErrorDesc) != SUCCESS) {
-        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), scheduleErrorDesc);
-    }
-    authParam.tokenSchedule = schedule;
-    IAM_LOGI("Init scheduledAuthTokenOptions: %{public}s",
-        UserAuthHelper::TokenScheduleToString(schedule).c_str());
     return UserAuthResultCode::SUCCESS;
 }
 } // namespace UserAuth

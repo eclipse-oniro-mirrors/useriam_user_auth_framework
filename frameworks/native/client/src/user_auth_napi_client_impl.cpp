@@ -32,6 +32,25 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
+namespace {
+IpcTokenSchedule TokenScheduleToIpc(const TokenSchedule &schedule)
+{
+    IpcTokenSchedule ipcSchedule = {
+        .hasValidStartTime = schedule.hasValidStartTime,
+        .validStartTime = schedule.validStartTime,
+        .hasValidEndTime = schedule.hasValidEndTime,
+        .validEndTime = schedule.validEndTime,
+        .hasWindowConfig = schedule.windowConfig.has_value(),
+    };
+    if (schedule.windowConfig.has_value()) {
+        ipcSchedule.repeatInterval = schedule.windowConfig->repeatInterval;
+        ipcSchedule.windowDuration = schedule.windowConfig->windowDuration;
+    }
+    return ipcSchedule;
+}
+} // namespace
+
 sptr<IUserAuth> UserAuthNapiClientImpl::GetProxy()
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -202,17 +221,9 @@ void UserAuthNapiClientImpl::InitIpcAuthParam(const AuthParamInner &authParam,
     }
     ipcAuthParamInner.hasAdditionalInfo = authParam.additionalInfo.has_value();
     ipcAuthParamInner.additionalInfo = authParam.additionalInfo.value_or("");
-    ipcAuthParamInner.hasTokenSchedule = authParam.tokenSchedule.has_value();
-    if (authParam.tokenSchedule.has_value()) {
-        ipcAuthParamInner.hasTokenScheduleValidStartTime = authParam.tokenSchedule->hasValidStartTime;
-        ipcAuthParamInner.tokenScheduleValidStartTime = authParam.tokenSchedule->validStartTime;
-        ipcAuthParamInner.hasTokenScheduleValidEndTime = authParam.tokenSchedule->hasValidEndTime;
-        ipcAuthParamInner.tokenScheduleValidEndTime = authParam.tokenSchedule->validEndTime;
-        ipcAuthParamInner.hasTokenScheduleWindowConfig = authParam.tokenSchedule->windowConfig.has_value();
-        if (authParam.tokenSchedule->windowConfig.has_value()) {
-            ipcAuthParamInner.tokenScheduleRepeatInterval = authParam.tokenSchedule->windowConfig->repeatInterval;
-            ipcAuthParamInner.tokenScheduleWindowDuration = authParam.tokenSchedule->windowConfig->windowDuration;
-        }
+    ipcAuthParamInner.tokenSchedules.reserve(authParam.tokenSchedules.size());
+    for (const TokenSchedule &schedule : authParam.tokenSchedules) {
+        ipcAuthParamInner.tokenSchedules.push_back(TokenScheduleToIpc(schedule));
     }
 }
 

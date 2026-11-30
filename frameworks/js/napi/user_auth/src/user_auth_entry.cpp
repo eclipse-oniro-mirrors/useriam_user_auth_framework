@@ -945,6 +945,7 @@ napi_value UserAuthResultCodeExtConstructor(napi_env env, napi_value resultCode)
     napi_value reuseAuthResultFailed = nullptr;
     napi_value authTokenNotInWindow = nullptr;
     napi_value authTokenCredentialInvalid = nullptr;
+    napi_value authTokenCallerMismatch = nullptr;
     NAPI_CALL(env, napi_create_int32(env, static_cast<int32_t>(UserAuthResultCode::PIN_EXPIRED), &pinExpired));
     NAPI_CALL(env, napi_create_int32(env,
         static_cast<int32_t>(UserAuthResultCode::AUTH_TOKEN_CHECK_FAILED), &authTokenCheckFailed));
@@ -956,6 +957,8 @@ napi_value UserAuthResultCodeExtConstructor(napi_env env, napi_value resultCode)
         static_cast<int32_t>(UserAuthResultCode::AUTH_TOKEN_NOT_IN_WINDOW), &authTokenNotInWindow));
     NAPI_CALL(env, napi_create_int32(env,
         static_cast<int32_t>(UserAuthResultCode::AUTH_TOKEN_CREDENTIAL_INVALID), &authTokenCredentialInvalid));
+    NAPI_CALL(env, napi_create_int32(env,
+        static_cast<int32_t>(UserAuthResultCode::AUTH_TOKEN_CALLER_MISMATCH), &authTokenCallerMismatch));
     NAPI_CALL(env, napi_set_named_property(env, resultCode, "PIN_EXPIRED", pinExpired));
     NAPI_CALL(env, napi_set_named_property(env, resultCode, "AUTH_TOKEN_CHECK_FAILED", authTokenCheckFailed));
     NAPI_CALL(env, napi_set_named_property(env, resultCode, "AUTH_TOKEN_EXPIRED", authTokenExpired));
@@ -963,6 +966,8 @@ napi_value UserAuthResultCodeExtConstructor(napi_env env, napi_value resultCode)
     NAPI_CALL(env, napi_set_named_property(env, resultCode, "AUTH_TOKEN_NOT_IN_WINDOW", authTokenNotInWindow));
     NAPI_CALL(env, napi_set_named_property(env, resultCode,
         "AUTH_TOKEN_CREDENTIAL_INVALID", authTokenCredentialInvalid));
+    NAPI_CALL(env, napi_set_named_property(env, resultCode,
+        "AUTH_TOKEN_CALLER_MISMATCH", authTokenCallerMismatch));
     return resultCode;
 }
 

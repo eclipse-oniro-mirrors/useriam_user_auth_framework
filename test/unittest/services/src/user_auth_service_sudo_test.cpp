@@ -189,7 +189,7 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthParamRejected, TestSize
     // token schedule with remote param is rejected: sudo does not accept remote param,
     // and schedule+remote is rejected at the AuthUser param gate
     param = MakeSudoIpcParam("sudo title");
-    param.hasTokenSchedule = true;
+    param.tokenSchedules = { IpcTokenSchedule {} };
     expectRejected(param, remoteParam);
 }
 
@@ -228,9 +228,7 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceAdditionalInfoTooLongRejectedFo
 
 HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsTokenSchedule, TestSize.Level0)
 {
-    // sudo auth and scheduled auth token are mutually exclusive: a schedule with the sudo
-    // intent is rejected at the AuthUser param gate, no sudo context is created
-    // sudo auth and tokenSchedule are both system-api-only, so the caller must be a system caller
+    // sudo auth rejects token schedules at the AuthUser param gate; a system caller is required
     IpcCommon::DeleteAllPermission();
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     IpcCommon::AddPermission(IS_SYSTEM_APP);
@@ -241,13 +239,8 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsTokenSchedule, T
     EXPECT_CALL(*testCallback, OnResult(ResultCode::INVALID_PARAMETERS, _)).Times(1);
 
     IpcAuthParamInner param = MakeSudoIpcParam("sudo title");
-    param.hasTokenSchedule = true;
-    param.hasTokenScheduleValidStartTime = true;
-    param.hasTokenScheduleValidEndTime = true;
-    auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
-    param.tokenScheduleValidStartTime = now;
-    param.tokenScheduleValidEndTime = now + 60 * 1000; // 1min span, within the single-window 10min cap
+    // a valid schedule: the rejection comes from the sudo intent
+    param.tokenSchedules = { IpcTokenSchedule {} };
 
     IpcRemoteAuthParam ipcRemoteAuthParam = {};
     sptr<IIamCallback> callbackInterface = testCallback;

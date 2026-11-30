@@ -116,6 +116,23 @@ int32_t NotifyAuthFail(const std::shared_ptr<ContextCallback> &contextCallback, 
     return resultCode;
 }
 
+TokenSchedule IpcToTokenSchedule(const IpcTokenSchedule &ipcSchedule)
+{
+    TokenSchedule schedule = {
+        .hasValidStartTime = ipcSchedule.hasValidStartTime,
+        .validStartTime = ipcSchedule.validStartTime,
+        .hasValidEndTime = ipcSchedule.hasValidEndTime,
+        .validEndTime = ipcSchedule.validEndTime,
+    };
+    if (ipcSchedule.hasWindowConfig) {
+        schedule.windowConfig = RedemptionWindow {
+            .repeatInterval = ipcSchedule.repeatInterval,
+            .windowDuration = ipcSchedule.windowDuration,
+        };
+    }
+    return schedule;
+}
+
 const bool REGISTER_RESULT = SystemAbility::MakeAndRegisterAbility(UserAuthService::GetInstance().GetRefPtr());
 } // namespace
 
@@ -162,7 +179,7 @@ void UserAuthService::PublishSelf()
 bool UserAuthService::CheckAuthTrustLevel(AuthTrustLevel authTrustLevel, int32_t authType)
 {
     if (authType == AuthType::COMPANION_DEVICE) {
-        IAM_LOGI("authType is %{public}d, omit atl check", authType);
+        IAM_LOGD("companion device auth, omit atl check");
         return true;
     }
     if ((authTrustLevel != ATL1) && (authTrustLevel != ATL2) &&
@@ -550,9 +567,9 @@ int32_t UserAuthService::Auth(int32_t apiVersion, const IpcAuthParamInner &ipcAu
         IAM_LOGE("check auth permission and param fail");
         return NotifyAuthFail(contextCallback, checkRet, "UserAuthService Auth CheckAuthPermissionAndParam fail");
     }
-    if (ipcAuthParamInner.hasTokenSchedule) {
+    if (!ipcAuthParamInner.tokenSchedules.empty()) {
         IAM_LOGE("token schedule is not supported by legacy auth");
-        return NotifyAuthFail(contextCallback, INVALID_PARAMETERS, "UserAuthService Auth tokenSchedule not supported");
+        return NotifyAuthFail(contextCallback, INVALID_PARAMETERS, "UserAuthService Auth tokenSchedules not supported");
     }
     int32_t userId = INVALID_USER_ID;
     if (IpcCommon::GetCallingUserId(*this, userId) != SUCCESS) {
@@ -660,17 +677,17 @@ bool UserAuthService::CheckAuthPermissionAndParam(AuthType authType, AuthTrustLe
 
 int32_t UserAuthService::CheckSystemOnlyAuthParam(const IpcAuthParamInner &ipcAuthParamInner, bool hasRemoteAuthParam)
 {
-    bool hasSystemOnlyField = ipcAuthParamInner.hasAdditionalInfo || ipcAuthParamInner.hasTokenSchedule ||
+    bool hasSystemOnlyField = ipcAuthParamInner.hasAdditionalInfo || !ipcAuthParamInner.tokenSchedules.empty() ||
         ipcAuthParamInner.authIntent >= AuthIntent::QUESTION_AUTH || !ipcAuthParamInner.credentialIdList.empty() ||
         hasRemoteAuthParam;
     bool isSudoNativeRootCaller = ipcAuthParamInner.authIntent == AuthIntent::SUDO_PIN_AUTH &&
         IpcCommon::IsCallingNativeRoot();
     if (hasSystemOnlyField && !IpcCommon::IsSystemCaller(*this) && !isSudoNativeRootCaller) {
         IAM_LOGE("system-only auth param rejected: not system caller nor sudo native root, "
-            "hasAdditionalInfo:%{public}d, hasTokenSchedule:%{public}d, authIntent:%{public}d, "
+            "hasAdditionalInfo:%{public}d, scheduleCount:%{public}zu, authIntent:%{public}d, "
             "credentialIdCount:%{public}zu, hasRemoteAuthParam:%{public}d",
             ipcAuthParamInner.hasAdditionalInfo,
-            ipcAuthParamInner.hasTokenSchedule, ipcAuthParamInner.authIntent,
+            ipcAuthParamInner.tokenSchedules.size(), ipcAuthParamInner.authIntent,
             ipcAuthParamInner.credentialIdList.size(), hasRemoteAuthParam);
         return CHECK_SYSTEM_APP_FAILED;
     }
@@ -695,28 +712,32 @@ int32_t UserAuthService::CheckAuthUserParam(const IpcAuthParamInner &ipcAuthPara
         contextCallback->OnResult(INVALID_PARAMETERS, extraInfo);
         return INVALID_PARAMETERS;
     }
-    checkRet = UserAuthHelper::CheckTokenSchedule(authParam.tokenSchedule);
+    checkRet = UserAuthHelper::CheckTokenSchedules(authParam.tokenSchedules);
     if (checkRet != SUCCESS) {
-        IAM_LOGE("CheckTokenSchedule fail");
-        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser CheckTokenSchedule fail");
+        IAM_LOGE("CheckTokenSchedules fail");
+        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser CheckTokenSchedules fail");
         contextCallback->OnResult(checkRet, extraInfo);
         return checkRet;
     }
-    if (authParam.tokenSchedule.has_value() && remoteAuthParam.has_value()) {
+    if (!authParam.tokenSchedules.empty() && remoteAuthParam.has_value()) {
         IAM_LOGE("token schedule with remote auth is not supported");
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser schedule with remote not supported");
         contextCallback->OnResult(INVALID_PARAMETERS, extraInfo);
         return INVALID_PARAMETERS;
     }
-    if (authParam.tokenSchedule.has_value() && authParam.authIntent == AuthIntent::SUDO_PIN_AUTH) {
+    if (!authParam.tokenSchedules.empty() && authParam.authIntent == AuthIntent::SUDO_PIN_AUTH) {
         IAM_LOGE("token schedule with sudo pin auth is not supported");
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser schedule with sudo not supported");
         contextCallback->OnResult(INVALID_PARAMETERS, extraInfo);
         return INVALID_PARAMETERS;
     }
+    if (!authParam.tokenSchedules.empty() && !UserAuthHelper::CheckTokenScheduleAuthType(authParam.authType)) {
+        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser schedule authType not supported");
+        contextCallback->OnResult(TYPE_NOT_SUPPORT, extraInfo);
+        return TYPE_NOT_SUPPORT;
+    }
     if (!authParam.authTypes.empty()) {
-        IAM_LOGE("authTypes must be empty for system user auth, typeCount:%{public}zu",
-            authParam.authTypes.size());
+        IAM_LOGE("authTypes must be empty for system user auth, typeCount:%{public}zu", authParam.authTypes.size());
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser authTypes not empty");
         contextCallback->OnResult(INVALID_PARAMETERS, extraInfo);
         return INVALID_PARAMETERS;
@@ -756,24 +777,32 @@ int32_t UserAuthService::AuthUser(const IpcAuthParamInner &ipcAuthParamInner,
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
     contextId = BAD_CONTEXT_ID;
+    Attributes extraInfo;
+    auto contextCallback = GetAuthContextCallback(INNER_API_VERSION_10000, ipcAuthParamInner.challenge,
+        static_cast<AuthType>(ipcAuthParamInner.authType),
+        static_cast<AuthTrustLevel>(ipcAuthParamInner.authTrustLevel), userAuthCallback);
+    if (contextCallback == nullptr) {
+        IAM_LOGE("contextCallback is nullptr");
+        return GENERAL_ERROR;
+    }
+    contextCallback->SetTraceIsRemoteAuth(ipcRemoteAuthParam.isHasRemoteAuthParam);
+    contextCallback->SetTraceUserId(ipcAuthParamInner.userId);
+    contextCallback->SetTraceAuthIntent(ipcAuthParamInner.authIntent);
+    if (ipcAuthParamInner.tokenSchedules.size() > MAX_TOKEN_SCHEDULE_COUNT) {
+        std::string errorDesc;
+        int32_t checkRet = UserAuthHelper::CheckTokenScheduleCount(ipcAuthParamInner.tokenSchedules.size(), errorDesc);
+        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser schedule count exceed");
+        contextCallback->OnResult(checkRet, extraInfo);
+        return checkRet;
+    }
     AuthParamInner authParam = {};
     std::optional<RemoteAuthParam> remoteAuthParam = std::nullopt;
     InitAuthParam(ipcAuthParamInner, authParam);
     InitRemoteAuthParam(ipcRemoteAuthParam, remoteAuthParam);
     IAM_LOGI("start, %{public}s", GetAuthParamStr(authParam, remoteAuthParam).c_str());
-    auto contextCallback = GetAuthContextCallback(INNER_API_VERSION_10000, authParam.challenge, authParam.authType,
-        authParam.authTrustLevel, userAuthCallback);
-    if (contextCallback == nullptr) {
-        IAM_LOGE("contextCallback is nullptr");
-        return GENERAL_ERROR;
+    if (!authParam.tokenSchedules.empty()) {
+        contextCallback->SetTraceTokenSchedule(authParam.tokenSchedules);
     }
-    contextCallback->SetTraceIsRemoteAuth(remoteAuthParam.has_value());
-    contextCallback->SetTraceUserId(authParam.userId);
-    contextCallback->SetTraceAuthIntent(authParam.authIntent);
-    if (authParam.tokenSchedule.has_value()) {
-        contextCallback->SetTraceTokenSchedule(authParam.tokenSchedule.value());
-    }
-    Attributes extraInfo;
     int32_t checkRet = CheckAuthUserParam(ipcAuthParamInner, authParam, remoteAuthParam, contextCallback, extraInfo);
     if (checkRet != SUCCESS) {
         return checkRet;
@@ -826,7 +855,7 @@ int32_t UserAuthService::FillAuthenticationPara(const AuthParamInner &authParam,
     para.skipLockedBiometricAuth = authParam.skipLockedBiometricAuth;
     para.credentialIdList = authParam.credentialIdList;
     para.isOsAccountVerified = IpcCommon::IsOsAccountVerified(para.userId);
-    para.tokenSchedule = authParam.tokenSchedule;
+    para.tokenSchedules = authParam.tokenSchedules;
     para.additionalInfo = authParam.additionalInfo.value_or("");
     return SUCCESS;
 }
@@ -1192,7 +1221,7 @@ int32_t UserAuthService::CheckAuthWidgetType(const std::vector<AuthType> &authTy
         return INVALID_PARAMETERS;
     }
     if (hasCompanionDevice && (authType.size() != 1)) {
-        IAM_LOGE("CompanionDevice cannot combine with other auth type");
+        IAM_LOGE("CompanionDevice cannot combine with other auth type, typeCount:%{public}zu", authType.size());
         return INVALID_PARAMETERS;
     }
     return SUCCESS;
@@ -1695,10 +1724,10 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
         IAM_LOGE("CheckSystemOnlyAuthParam fail");
         return NotifyAuthFail(contextCallback, checkRet, "UserAuthService AuthWidget CheckSystemOnlyAuthParam fail");
     }
-    if (ipcAuthParam.hasTokenSchedule) {
+    if (!ipcAuthParam.tokenSchedules.empty()) {
         IAM_LOGE("token schedule is not supported by widget auth");
         return NotifyAuthFail(contextCallback, INVALID_PARAMETERS,
-            "UserAuthService AuthWidget tokenSchedule not supported");
+            "UserAuthService AuthWidget tokenSchedules not supported");
     }
 
     checkRet = CheckAuthPermissionAndParam(para, isUserIdSpecified);
@@ -2114,19 +2143,9 @@ void UserAuthService::InitAuthParam(const IpcAuthParamInner &ipcAuthParam, AuthP
     if (ipcAuthParam.hasAdditionalInfo) {
         authParam.additionalInfo = ipcAuthParam.additionalInfo;
     }
-    if (ipcAuthParam.hasTokenSchedule) {
-        authParam.tokenSchedule = TokenSchedule {
-            .hasValidStartTime = ipcAuthParam.hasTokenScheduleValidStartTime,
-            .validStartTime = ipcAuthParam.tokenScheduleValidStartTime,
-            .hasValidEndTime = ipcAuthParam.hasTokenScheduleValidEndTime,
-            .validEndTime = ipcAuthParam.tokenScheduleValidEndTime,
-        };
-        if (ipcAuthParam.hasTokenScheduleWindowConfig) {
-            authParam.tokenSchedule->windowConfig = RedemptionWindow {
-                .repeatInterval = ipcAuthParam.tokenScheduleRepeatInterval,
-                .windowDuration = ipcAuthParam.tokenScheduleWindowDuration,
-            };
-        }
+    authParam.tokenSchedules.reserve(ipcAuthParam.tokenSchedules.size());
+    for (const IpcTokenSchedule &ipcSchedule : ipcAuthParam.tokenSchedules) {
+        authParam.tokenSchedules.push_back(IpcToTokenSchedule(ipcSchedule));
     }
 }
 

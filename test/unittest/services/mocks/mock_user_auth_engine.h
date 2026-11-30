@@ -128,8 +128,8 @@ public:
     MOCK_METHOD5(VerifyAuthToken, int32_t(int32_t userId, const std::vector<uint8_t> &tokenIn,
         uint64_t allowableDuration, EngUserAuthTokenPlain &tokenPlainOut,
         EngUserAuthTokenExtraInfo &extraInfoOut));
-    MOCK_METHOD3(RedeemScheduleToken, int32_t(const std::vector<uint8_t> &challenge,
-        const std::vector<uint8_t> &scheduleToken, std::vector<uint8_t> &authTokenOut));
+    MOCK_METHOD2(RedeemScheduleToken, int32_t(const EngRedeemTokenInput &input,
+        std::vector<uint8_t> &authTokenOut));
     MOCK_METHOD1(RegisterMessageCallback, int32_t(const sptr<IMessageCallback> &messageCallback));
     MOCK_METHOD4(GetValidSolution, int32_t(int32_t userId, const std::vector<int32_t> &authTypes,
         uint32_t authTrustLevel, std::vector<int32_t> &validTypes));

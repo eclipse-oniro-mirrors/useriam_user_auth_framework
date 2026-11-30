@@ -76,7 +76,8 @@ enum UserAuthResultCode : i32 {
     AUTH_TOKEN_EXPIRED = 12500016,
     REUSE_AUTH_RESULT_FAILED = 12500017,
     AUTH_TOKEN_NOT_IN_WINDOW = 12500018,
-    AUTH_TOKEN_CREDENTIAL_INVALID = 12500019
+    AUTH_TOKEN_CREDENTIAL_INVALID = 12500019,
+    AUTH_TOKEN_CALLER_MISMATCH = 12500020
 }
 
 enum UserAuthTipCode : i32 {
@@ -122,7 +123,7 @@ struct AuthParam {
     authIntent: Optional<AuthIntent>;
     remoteAuthOptions: Optional<RemoteAuthOptions>;
     additionalInfo: Optional<String>;
-    scheduledAuthTokenOptions: Optional<TokenRedemptionSchedule>;
+    scheduledAuthTokenOptions: Optional<Array<TokenRedemptionSchedule>>;
 }
 
 struct WidgetParam {

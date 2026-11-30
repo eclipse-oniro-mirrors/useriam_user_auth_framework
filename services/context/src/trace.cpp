@@ -114,6 +114,20 @@ void CopyOptionalValue(const std::optional<T> &src, T &dst)
     }
 }
 
+// Fixed four-tuple "[start,end,repeatInterval,windowDuration]", "-" marks an absent slot.
+std::string ScheduleSlots(const TokenSchedule &schedule)
+{
+    std::string slots = "[" + (schedule.hasValidStartTime ? std::to_string(schedule.validStartTime) : "-") + "," +
+        (schedule.hasValidEndTime ? std::to_string(schedule.validEndTime) : "-");
+    if (schedule.windowConfig.has_value()) {
+        slots += "," + std::to_string(schedule.windowConfig->repeatInterval) + "," +
+            std::to_string(schedule.windowConfig->windowDuration);
+    } else {
+        slots += ",-,-";
+    }
+    return slots + "]";
+}
+
 // EXTRA_INFO is uniform "key:value" pairs joined with ";"; entries omitted when absent
 void Trace::BuildExtraInfo(const ContextCallbackNotifyListener::MetaData &metaData, UserAuthTrace &info)
 {
@@ -123,17 +137,10 @@ void Trace::BuildExtraInfo(const ContextCallbackNotifyListener::MetaData &metaDa
     if (!timingTrace.empty()) {
         oss << ";timeTrace:" << timingTrace;
     }
-    if (metaData.tokenSchedule.has_value()) {
-        const TokenSchedule &schedule = metaData.tokenSchedule.value();
-        if (schedule.windowConfig.has_value()) {
-            info.tokenScheduleWindow = schedule.windowConfig->windowDuration;
-            info.tokenSchedulePeriod = schedule.windowConfig->repeatInterval;
-        }
-        if (schedule.hasValidStartTime) {
-            oss << ";startTime:" << schedule.validStartTime;
-        }
-        if (schedule.hasValidEndTime) {
-            oss << ";endTime:" << schedule.validEndTime;
+    if (!metaData.tokenSchedules.empty()) {
+        oss << ";tokenSchedules:";
+        for (const TokenSchedule &schedule : metaData.tokenSchedules) {
+            oss << " " << ScheduleSlots(schedule);
         }
     }
     std::string extraInfo = oss.str();

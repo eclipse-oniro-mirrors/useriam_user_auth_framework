@@ -42,8 +42,8 @@ public:
     ~UserAccessCtrlCallbackV16() override;
     void OnResult(int32_t result, const UserAuth::Attributes &extraInfo) override;
 
-    napi_status DoResultPromise(int32_t result, AuthToken authToken, const UserAuth::TokenSchedule &schedule,
-        bool hasSchedule);
+    napi_status DoResultPromise(int32_t result, AuthToken authToken,
+        const std::vector<UserAuth::TokenSchedule> &schedules);
     napi_status DoRawTokenPromise(int32_t result, const std::vector<uint8_t> &token);
     napi_status ProcessAuthTokenResult(napi_env env, napi_value value, AuthToken authToken);
     napi_status ProcessTokenSchedule(napi_env env, napi_value value, const UserAuth::TokenSchedule &schedule);

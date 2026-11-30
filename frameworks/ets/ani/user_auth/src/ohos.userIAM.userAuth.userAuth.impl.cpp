@@ -348,6 +348,12 @@ array<uint8_t> QueryReusableAuthResult(AuthParam const &authParam)
 {
     IAM_LOGI("QueryReusableAuthResult begin");
 
+    if (authParam.scheduledAuthTokenOptions.has_value()) {
+        IAM_LOGE("scheduledAuthTokenOptions is not supported by QueryReusableAuthResult");
+        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED);
+        return {};
+    }
+
     UserAuth::WidgetAuthParam widgetAuthParam = ConvertAuthParamToWidgetAuthParam(authParam);
 
     std::vector<uint8_t> token;
@@ -650,13 +656,19 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
             authParamInner.authTypes.size());
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (authParamInner.remoteAuthParam.has_value() && authParamInner.tokenSchedule.has_value()) {
+    if (authParamInner.remoteAuthParam.has_value() && !authParamInner.tokenSchedules.empty()) {
         IAM_LOGE("remoteAuthOptions cannot be specified together with scheduledAuthTokenOptions");
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (UserAuth::UserAuthHelper::CheckTokenSchedule(authParamInner.tokenSchedule, initErrorMsg) !=
+    if (UserAuth::UserAuthHelper::CheckTokenSchedules(authParamInner.tokenSchedules, initErrorMsg) !=
         UserAuth::SUCCESS) {
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
+    }
+    if (!authParamInner.tokenSchedules.empty() &&
+        !UserAuth::UserAuthHelper::CheckTokenScheduleAuthType(authParamInner.authTypes[0])) {
+        initErrorMsg = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is PIN,"
+            " FACE or FINGERPRINT.";
+        return UserAuth::UserAuthResultCode::TYPE_NOT_SUPPORT;
     }
     return UserAuth::UserAuthResultCode::SUCCESS;
 }
@@ -681,7 +693,7 @@ public:
             initResult_ = UserAuth::UserAuthResultCode::GENERAL_ERROR;
             return;
         }
-        initResult_ = UserAuth::UserAuthParamUtils::InitAuthParam(authParam, authParamInner_);
+        initResult_ = UserAuth::UserAuthParamUtils::InitAuthParam(authParam, authParamInner_, initErrorMsg_);
         if (initResult_ == UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM) {
             initResult_ = UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
         }

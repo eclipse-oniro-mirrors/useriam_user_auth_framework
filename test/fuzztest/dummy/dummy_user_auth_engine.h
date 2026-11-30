@@ -214,8 +214,7 @@ public:
         return Result();
     }
 
-    int32_t RedeemScheduleToken(const std::vector<uint8_t> &, const std::vector<uint8_t> &,
-        std::vector<uint8_t> &) override
+    int32_t RedeemScheduleToken(const EngRedeemTokenInput &, std::vector<uint8_t> &) override
     {
         return Result();
     }

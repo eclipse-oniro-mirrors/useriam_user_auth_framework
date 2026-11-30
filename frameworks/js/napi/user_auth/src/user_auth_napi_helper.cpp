@@ -301,6 +301,20 @@ napi_status UserAuthNapiHelper::GetUint32Value(napi_env env, napi_value value, u
     return result;
 }
 
+napi_status UserAuthNapiHelper::GetDoubleValue(napi_env env, napi_value value, double &out)
+{
+    napi_status result = CheckNapiType(env, value, napi_number);
+    if (result != napi_ok) {
+        IAM_LOGE("CheckNapiType fail");
+        return result;
+    }
+    result = napi_get_value_double(env, value, &out);
+    if (result != napi_ok) {
+        IAM_LOGE("napi_get_value_double fail");
+    }
+    return result;
+}
+
 napi_status UserAuthNapiHelper::GetStrValue(napi_env env, napi_value value, char *out, size_t &len)
 {
     if (out == nullptr) {

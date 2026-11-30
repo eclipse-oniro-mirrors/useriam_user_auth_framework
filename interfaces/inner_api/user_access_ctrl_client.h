@@ -50,7 +50,7 @@ public:
      * @brief Verify token and return the plainText.
      *
      * @param tokenIn Token signed by userAuth.
-     * @param allowableDuration Allowable duration of token.
+     * @param allowableDuration Allowable duration of token in milliseconds; INFINITE_DURATION means no limit.
      * @param callback Callback of verify auth token result.
      *
      * @return Return get result(0:success; other:failed).

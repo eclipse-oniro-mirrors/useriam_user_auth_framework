@@ -32,8 +32,6 @@ constexpr size_t ARGS_TWO = 2;
 constexpr size_t PARAM0 = 0;
 constexpr size_t PARAM1 = 1;
 
-constexpr const uint64_t MAX_ALLOWABLE_VERIFY_AUTH_TOKEN_DURATION = 24 * 60 * 60 * 1000;
-
 struct AuthToken {
     std::vector<uint8_t> challenge {};
     uint32_t authTrustLevel {0};

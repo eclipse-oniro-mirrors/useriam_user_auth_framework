@@ -68,7 +68,7 @@ UserAuthResultCode UserAuthInstanceV10::Init(
         return errCode;
     }
     // AuthWidget IPC has no parameter slot for these options.
-    if (authParam_.remoteAuthParam.has_value() || authParam_.tokenSchedule.has_value()) {
+    if (authParam_.remoteAuthParam.has_value() || !authParam_.tokenSchedules.empty()) {
         IAM_LOGE("remoteAuthOptions/scheduledAuthTokenOptions is not supported by getUserAuthInstance");
         return UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }

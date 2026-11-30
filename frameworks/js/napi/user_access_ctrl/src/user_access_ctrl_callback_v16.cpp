@@ -36,8 +36,7 @@ struct ResultCallbackV16Holder {
     int32_t result {0};
     AuthToken authToken {};
     std::vector<uint8_t> rawToken {};
-    UserAuth::TokenSchedule schedule {};
-    bool hasSchedule {false};
+    std::vector<UserAuth::TokenSchedule> schedules {};
     napi_env env {nullptr};
 };
 
@@ -48,7 +47,7 @@ napi_status DoPromiseResult(const std::shared_ptr<ResultCallbackV16Holder> &resu
         return resultHolder->callback->DoRawTokenPromise(resultHolder->result, resultHolder->rawToken);
     }
     return resultHolder->callback->DoResultPromise(resultHolder->result, resultHolder->authToken,
-        resultHolder->schedule, resultHolder->hasSchedule);
+        resultHolder->schedules);
 }
 
 napi_status BuildScheduleObject(napi_env env, UserAccessCtrlCallbackV16 &callback,
@@ -175,7 +174,7 @@ napi_status UserAccessCtrlCallbackV16::DoRawTokenPromise(int32_t result, const s
 }
 
 napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken authToken,
-    const UserAuth::TokenSchedule &schedule, bool hasSchedule)
+    const std::vector<UserAuth::TokenSchedule> &schedules)
 {
     if (promise_ == nullptr) {
         return napi_ok;
@@ -200,23 +199,23 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
         IAM_LOGE("ProcessAuthTokenResult failed %{public}d", ret);
         return RejectWithGeneralError();
     }
-    if (!hasSchedule && authToken.tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
+    if (schedules.empty() && authToken.tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
         IAM_LOGE("schedule attribute is absent for scheduled auth token");
         return RejectWithGeneralError();
     }
-    if (hasSchedule) {
-        napi_value scheduleObj = nullptr;
-        ret = BuildScheduleObject(env_, *this, schedule, scheduleObj);
-        if (ret != napi_ok) {
-            return RejectWithGeneralError();
+    if (!schedules.empty()) {
+        napi_value scheduleArr = nullptr;
+        ret = napi_create_array_with_length(env_, schedules.size(), &scheduleArr);
+        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
+        for (size_t i = 0; i < schedules.size(); ++i) {
+            napi_value scheduleObj = nullptr;
+            ret = BuildScheduleObject(env_, *this, schedules[i], scheduleObj);
+            IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
+            ret = napi_set_element(env_, scheduleArr, static_cast<uint32_t>(i), scheduleObj);
+            IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
         }
-        ret = napi_set_named_property(env_, eventInfo, "schedule", scheduleObj);
-        if (ret != napi_ok) {
-            IAM_LOGE("napi_set_named_property failed %{public}d", ret);
-            return RejectWithGeneralError();
-        }
-    } else {
-        IAM_LOGD("schedule attribute is absent, token is not a scheduled auth token");
+        ret = napi_set_named_property(env_, eventInfo, "schedule", scheduleArr);
+        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
     }
     ret = napi_resolve_deferred(env_, promise_, eventInfo);
     if (ret != napi_ok) {
@@ -260,11 +259,7 @@ void GetCallbackResult(const UserAuth::Attributes &extraInfo, std::shared_ptr<Re
     if (!extraInfo.GetUint8ArrayValue(UserAuth::Attributes::ATTR_SIGNATURE, resultHolder->rawToken)) {
         IAM_LOGD("ATTR_SIGNATURE is null");
     }
-    UserAuth::TokenSchedule schedule = {};
-    if (UserAuth::UserAuthHelper::GetTokenScheduleAttr(extraInfo, schedule)) {
-        resultHolder->schedule = schedule;
-        resultHolder->hasSchedule = true;
-    }
+    UserAuth::UserAuthHelper::GetTokenSchedulesAttr(extraInfo, resultHolder->schedules);
 }
 
 void UserAccessCtrlCallbackV16::OnResult(int32_t result, const UserAuth::Attributes &extraInfo)

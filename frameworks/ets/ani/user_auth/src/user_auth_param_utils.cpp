@@ -71,6 +71,13 @@ constexpr size_t MAX_NETWORK_ID_LEN = 64;
 UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &authParam,
     AuthParamInner &authParamInner)
 {
+    std::string errorDesc;
+    return InitAuthParam(authParam, authParamInner, errorDesc);
+}
+
+UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &authParam,
+    AuthParamInner &authParamInner, std::string &errorDesc)
+{
     IAM_LOGI("InitAuthParam start");
     UserAuthResultCode errorCode = InitMandatoryAuthParam(authParam, authParamInner);
     if (errorCode != UserAuthResultCode::SUCCESS) {
@@ -80,7 +87,14 @@ UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    return UserAuthResultCode::SUCCESS;
+    if (authParam.scheduledAuthTokenOptions.has_value()) {
+        size_t count = authParam.scheduledAuthTokenOptions->size();
+        if (UserAuthHelper::CheckTokenScheduleCount(count, errorDesc) != SUCCESS) {
+            IAM_LOGE("scheduledAuthTokenOptions count is invalid, count:%{public}zu", count);
+            return UserAuthResultCode::OHOS_INVALID_PARAM;
+        }
+    }
+    return InitScheduledAuthTokenOptions(authParam, authParamInner);
 }
 
 UserAuthResultCode UserAuthParamUtils::InitMandatoryAuthParam(userAuth::AuthParam const &authParam,
@@ -142,7 +156,7 @@ UserAuthResultCode UserAuthParamUtils::InitOptionalAuthParam(userAuth::AuthParam
         IAM_LOGE("InitAdditionalInfo fail:%{public}d", errorCode);
         return errorCode;
     }
-    return InitScheduledAuthTokenOptions(authParam, authParamInner);
+    return UserAuthResultCode::SUCCESS;
 }
 
 UserAuthResultCode UserAuthParamUtils::InitAuthIntent(userAuth::AuthParam const &authParam,
@@ -238,31 +252,31 @@ UserAuthResultCode UserAuthParamUtils::InitAdditionalInfo(userAuth::AuthParam co
 UserAuthResultCode UserAuthParamUtils::InitScheduledAuthTokenOptions(userAuth::AuthParam const &authParam,
     AuthParamInner &authParamInner)
 {
-    IAM_LOGI("InitScheduledAuthTokenOptions start.");
     if (!authParam.scheduledAuthTokenOptions.has_value()) {
         return UserAuthResultCode::SUCCESS;
     }
-    const userAuth::TokenRedemptionSchedule &schedule = authParam.scheduledAuthTokenOptions.value();
-    TokenSchedule tokenSchedule = {};
-    tokenSchedule.hasValidStartTime = schedule.validStartTime.has_value();
-    if (tokenSchedule.hasValidStartTime) {
-        tokenSchedule.validStartTime = schedule.validStartTime.value();
+    auto const &scheduleList = authParam.scheduledAuthTokenOptions.value();
+    authParamInner.tokenSchedules.reserve(scheduleList.size());
+    for (auto const &schedule : scheduleList) {
+        TokenSchedule tokenSchedule = {};
+        tokenSchedule.hasValidStartTime = schedule.validStartTime.has_value();
+        if (tokenSchedule.hasValidStartTime) {
+            tokenSchedule.validStartTime = schedule.validStartTime.value();
+        }
+        tokenSchedule.hasValidEndTime = schedule.validEndTime.has_value();
+        if (tokenSchedule.hasValidEndTime) {
+            tokenSchedule.validEndTime = schedule.validEndTime.value();
+        }
+        if (schedule.windowConfig.has_value()) {
+            RedemptionWindow window = {};
+            window.repeatInterval = schedule.windowConfig->repeatInterval;
+            window.windowDuration = schedule.windowConfig->windowDuration;
+            tokenSchedule.windowConfig = window;
+        }
+        authParamInner.tokenSchedules.push_back(tokenSchedule);
     }
-    tokenSchedule.hasValidEndTime = schedule.validEndTime.has_value();
-    if (tokenSchedule.hasValidEndTime) {
-        tokenSchedule.validEndTime = schedule.validEndTime.value();
-    }
-    if (schedule.windowConfig.has_value()) {
-        RedemptionWindow window = {};
-        window.repeatInterval = schedule.windowConfig->repeatInterval;
-        window.windowDuration = schedule.windowConfig->windowDuration;
-        tokenSchedule.windowConfig = window;
-    }
-    authParamInner.tokenSchedule = tokenSchedule;
-    IAM_LOGI("InitScheduledAuthTokenOptions done, hasValidStart:%{public}d, validStart:%{public}" PRId64
-        ", hasValidEnd:%{public}d, validEnd:%{public}" PRId64,
-        static_cast<int32_t>(tokenSchedule.hasValidStartTime), tokenSchedule.validStartTime,
-        static_cast<int32_t>(tokenSchedule.hasValidEndTime), tokenSchedule.validEndTime);
+    IAM_LOGI("InitScheduledAuthTokenOptions done, %{public}s",
+        UserAuthHelper::TokenSchedulesToString(authParamInner.tokenSchedules).c_str());
     return UserAuthResultCode::SUCCESS;
 }
 

@@ -277,6 +277,8 @@ enum ResultCode : int32_t {
     AUTH_TOKEN_NOT_IN_WINDOW = 1011,
     /** The result is fail, because the credential bound to the token is invalid. */
     AUTH_TOKEN_CREDENTIAL_INVALID = 1012,
+    /** The result is fail, because the redemption caller is not the one that performed the token authentication. */
+    AUTH_TOKEN_CALLER_MISMATCH = 1013,
     /** The result is fail, because something wrong from vendor. */
     VENDOR_ERROR_CODE_BEGIN = 10000,
 };
@@ -300,19 +302,28 @@ enum AuthIntent : int32_t {
 };
 
 /**
+ * @brief Maximum number of schedules one scheduled auth token may declare.
+ */
+constexpr size_t MAX_TOKEN_SCHEDULE_COUNT = 5;
+
+/**
+ * @brief allowableDuration sentinel for verifyAuthToken: no time limit.
+ * Meaningful only at the inner client and engine boundary; the JS APIs use -1.
+ */
+constexpr uint64_t INFINITE_DURATION = UINT64_MAX;
+
+/**
  * @brief Repeated windows in which a scheduled auth token can be redeemed.
  */
 struct RedemptionWindow {
-    /** Epoch ms; must not be less than MIN_REPEAT_INTERVAL_MS. */
+    /** Epoch ms; must not be less than 3600000 (1 hour). */
     int64_t repeatInterval {0};
-    /** Duration of each window, in (0, repeatInterval) and no more than the
-     *  smaller of MAX_WINDOW_DURATION_MS and 5% of the schedule span
-     *  (validEndTime - start). */
+    /** Duration of each window: in (0, repeatInterval) and not greater than min(600000, 15% of repeatInterval). */
     int64_t windowDuration {0};
 };
 
 /**
- * @brief Schedule declared by a scheduled auth token.
+ * @brief One schedule declared by a scheduled auth token.
  */
 struct TokenSchedule {
     /** false = schedule starts at issuance. */
@@ -323,8 +334,7 @@ struct TokenSchedule {
     bool hasValidEndTime {false};
     /** End time (exclusive) E, epoch ms; valid only when hasValidEndTime. */
     int64_t validEndTime {0};
-    /** Nullopt = [S, E) is a single window; E - S must not exceed
-     *  MAX_SCHEDULE_SPAN_MS. */
+    /** Nullopt = [S, E) is a single window; E - S must not exceed 86400000 (24 hours). */
     std::optional<RedemptionWindow> windowConfig;
 };
 

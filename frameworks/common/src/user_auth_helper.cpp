@@ -17,11 +17,15 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cinttypes>
+#include <optional>
 #include <sstream>
+#include <utility>
 
 #include "iam_logger.h"
- 
+#include "iam_safe_arithmetic.h"
+
 #define LOG_TAG "USER_AUTH_COMMON"
 #define LOG_FILE_ID LOG_FILE_USER_AUTH_HELPER
 
@@ -29,10 +33,10 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 namespace {
-int64_t GetNowTimeMs()
+int64_t GetCurrentWallClockTimeMs()
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+    const auto now = std::chrono::system_clock::now();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
 }
 
 std::string LogScheduleErrorDesc(std::string desc)
@@ -41,15 +45,14 @@ std::string LogScheduleErrorDesc(std::string desc)
     return desc;
 }
 
-int32_t CheckRedemptionWindow(const RedemptionWindow &window, bool hasSpan, int64_t span,
+int32_t CheckRedemptionWindow(const RedemptionWindow &window, const std::optional<int64_t> &span,
     const std::string &startDesc, std::string &errorDesc)
 {
-    constexpr int64_t minRepeatIntervalMs = 24LL * 60 * 60 * 1000; // 24h
+    constexpr int64_t minRepeatIntervalMs = 60LL * 60 * 1000; // 1h
     constexpr int64_t maxWindowDurationMs = 10LL * 60 * 1000; // 10min
-    constexpr double windowRatio = 0.05; // 5% of repeatInterval (cap = min(R*5%, 10min);
-                                         // with R >= 24h the ratio leg is shadowed by 10min)
+    constexpr double windowRatio = 0.15; // 15% of repeatInterval
     if (window.repeatInterval < minRepeatIntervalMs) {
-        errorDesc = LogScheduleErrorDesc("Parameter error. \"repeatInterval\" must not be less than 86400000.");
+        errorDesc = LogScheduleErrorDesc("Parameter error. \"repeatInterval\" must not be less than 3600000.");
         return INVALID_PARAMETERS;
     }
     if (window.windowDuration <= 0) {
@@ -60,19 +63,54 @@ int32_t CheckRedemptionWindow(const RedemptionWindow &window, bool hasSpan, int6
         errorDesc = LogScheduleErrorDesc("Parameter error. \"windowDuration\" must be less than \"repeatInterval\".");
         return INVALID_PARAMETERS;
     }
-    int64_t windowUpperBound = std::min(maxWindowDurationMs,
-        static_cast<int64_t>(window.repeatInterval * windowRatio));
-    if (window.windowDuration > windowUpperBound) {
-        errorDesc = LogScheduleErrorDesc("Parameter error. \"windowDuration\" must not exceed the smaller of"
-            " 600000 and 5% of \"repeatInterval\".");
+    const double windowUpperBoundMs =
+        std::min(static_cast<double>(maxWindowDurationMs), static_cast<double>(window.repeatInterval) * windowRatio);
+    if (static_cast<double>(window.windowDuration) > windowUpperBoundMs) {
+        errorDesc = LogScheduleErrorDesc("Parameter error. \"windowDuration\" must not be greater than the smaller"
+            " of 600000 and 15% of \"repeatInterval\".");
         return INVALID_PARAMETERS;
     }
-    if (hasSpan && window.repeatInterval < span) {
+    if (span.has_value() && window.repeatInterval < span.value()) {
         errorDesc = LogScheduleErrorDesc("Parameter error. \"repeatInterval\" must not be less than the difference"
             " between \"validEndTime\" and " + startDesc + ".");
         return INVALID_PARAMETERS;
     }
     return SUCCESS;
+}
+
+int64_t ScheduleStartTime(const TokenSchedule &schedule, int64_t nowWallTime)
+{
+    return schedule.hasValidStartTime ? schedule.validStartTime : nowWallTime;
+}
+
+int32_t CheckOneTokenSchedule(const TokenSchedule &schedule, int64_t nowWallTime, std::string &errorDesc)
+{
+    const std::string startDesc = schedule.hasValidStartTime ? "\"validStartTime\"" : "the current time";
+    std::optional<int64_t> span;
+    if (schedule.hasValidEndTime) {
+        int64_t startTime = ScheduleStartTime(schedule, nowWallTime);
+        if (schedule.validEndTime <= startTime) {
+            errorDesc = LogScheduleErrorDesc("Parameter error. \"validEndTime\" must be greater than " +
+                startDesc + ".");
+            return INVALID_PARAMETERS;
+        }
+        span = Common::SafeSub(schedule.validEndTime, startTime);
+        if (!span.has_value()) {
+            errorDesc = LogScheduleErrorDesc("Parameter error. The difference between \"validEndTime\" and " +
+                startDesc + " is out of range.");
+            return INVALID_PARAMETERS;
+        }
+    }
+    if (!schedule.windowConfig.has_value()) {
+        constexpr int64_t maxScheduleSpanMs = 24LL * 60 * 60 * 1000; // 24h
+        if (span.has_value() && span.value() > maxScheduleSpanMs) {
+            errorDesc = LogScheduleErrorDesc("Parameter error. The difference between \"validEndTime\" and " +
+                startDesc + " must not exceed 86400000.");
+            return INVALID_PARAMETERS;
+        }
+        return SUCCESS;
+    }
+    return CheckRedemptionWindow(schedule.windowConfig.value(), span, startDesc, errorDesc);
 }
 } // namespace
 
@@ -147,6 +185,9 @@ UserAuthResultCode UserAuthHelper::GetResultCodeV26(int32_t result)
     if (result == ResultCode::AUTH_TOKEN_CREDENTIAL_INVALID) {
         return UserAuthResultCode::AUTH_TOKEN_CREDENTIAL_INVALID;
     }
+    if (result == ResultCode::AUTH_TOKEN_CALLER_MISMATCH) {
+        return UserAuthResultCode::AUTH_TOKEN_CALLER_MISMATCH;
+    }
     if (result == ResultCode::INVALID_PARAMETERS) {
         return UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
@@ -189,7 +230,7 @@ bool UserAuthHelper::CheckUserAuthType(int32_t authType)
     }
     return true;
 }
- 
+
 bool UserAuthHelper::CheckAuthTrustLevel(uint32_t authTrustLevel)
 {
     if (authTrustLevel != AuthTrustLevel::ATL1 && authTrustLevel != AuthTrustLevel::ATL2 &&
@@ -217,122 +258,212 @@ bool UserAuthHelper::CheckChallengeParam(const std::vector<uint8_t> &challenge)
     }
     return true;
 }
-bool UserAuthHelper::SetTokenScheduleAttr(const std::optional<TokenSchedule> &schedule, Attributes &extraInfo)
+
+bool UserAuthHelper::ConvertAllowableDuration(double allowableDuration, uint64_t &out)
 {
-    if (!schedule.has_value()) {
+    constexpr double noLimitDuration = -1;
+    constexpr double maxAllowableDuration = 24 * 60 * 60 * 1000;
+    if (allowableDuration == noLimitDuration) {
+        out = INFINITE_DURATION;
         return true;
     }
-    if (schedule->hasValidStartTime &&
-        !extraInfo.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, schedule->validStartTime)) {
+    if (std::isnan(allowableDuration) || std::isinf(allowableDuration) ||
+        std::trunc(allowableDuration) != allowableDuration || allowableDuration <= 0 ||
+        allowableDuration > maxAllowableDuration) {
+        IAM_LOGE("allowableDuration check fail:%{public}f", allowableDuration);
+        return false;
+    }
+    out = static_cast<uint64_t>(allowableDuration);
+    return true;
+}
+
+bool UserAuthHelper::TokenScheduleToAttr(const TokenSchedule &schedule, Attributes &attr)
+{
+    if (schedule.hasValidStartTime &&
+        !attr.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, schedule.validStartTime)) {
         IAM_LOGE("set schedule attr fail");
         return false;
     }
-    if (schedule->hasValidEndTime &&
-        !extraInfo.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END, schedule->validEndTime)) {
+    if (schedule.hasValidEndTime &&
+        !attr.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END, schedule.validEndTime)) {
         IAM_LOGE("set schedule attr fail");
         return false;
     }
-    if (!schedule->windowConfig.has_value()) {
+    if (!schedule.windowConfig.has_value()) {
         return true;
     }
-    if (!extraInfo.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL,
-        schedule->windowConfig->repeatInterval)) {
+    if (!attr.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL,
+        schedule.windowConfig->repeatInterval)) {
         IAM_LOGE("set schedule repeatInterval fail");
         return false;
     }
-    if (!extraInfo.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION,
-        schedule->windowConfig->windowDuration)) {
+    if (!attr.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION,
+        schedule.windowConfig->windowDuration)) {
         IAM_LOGE("set schedule windowDuration fail");
         return false;
     }
     return true;
 }
 
-bool UserAuthHelper::GetTokenScheduleAttr(const Attributes &extraInfo, TokenSchedule &schedule)
+bool UserAuthHelper::SetTokenSchedulesAttr(const std::vector<TokenSchedule> &schedules, Attributes &attr)
 {
-    int64_t validStartTime = 0;
-    int64_t validEndTime = 0;
-    int64_t repeatInterval = 0;
-    schedule.hasValidStartTime =
-        extraInfo.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, validStartTime);
-    schedule.hasValidEndTime = extraInfo.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END, validEndTime);
-    bool hasRepeatInterval =
-        extraInfo.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL, repeatInterval);
-    if (!schedule.hasValidStartTime && !schedule.hasValidEndTime && !hasRepeatInterval) {
-        return false;
-    }
-    schedule.validStartTime = validStartTime;
-    schedule.validEndTime = validEndTime;
-    schedule.windowConfig = std::nullopt;
-    if (!hasRepeatInterval) {
+    if (schedules.empty()) {
         return true;
     }
-    RedemptionWindow window = {};
-    window.repeatInterval = repeatInterval;
-    int64_t windowDuration = 0;
-    if (!extraInfo.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION, windowDuration)) {
-        IAM_LOGE("get schedule windowDuration fail");
+    std::vector<Attributes> scheduleList;
+    scheduleList.reserve(schedules.size());
+    for (const TokenSchedule &schedule : schedules) {
+        Attributes item;
+        if (!TokenScheduleToAttr(schedule, item)) {
+            return false;
+        }
+        scheduleList.push_back(Attributes(item.Serialize()));
+    }
+    return attr.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, scheduleList);
+}
+
+bool UserAuthHelper::AttrToTokenSchedule(const Attributes &attr, TokenSchedule &schedule)
+{
+    schedule = {};
+    if (attr.HasAttribute(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START)) {
+        if (!attr.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, schedule.validStartTime)) {
+            IAM_LOGE("get schedule validStartTime fail");
+            return false;
+        }
+        schedule.hasValidStartTime = true;
+    }
+    if (attr.HasAttribute(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END)) {
+        if (!attr.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END, schedule.validEndTime)) {
+            IAM_LOGE("get schedule validEndTime fail");
+            return false;
+        }
+        schedule.hasValidEndTime = true;
+    }
+    bool hasRepeatInterval = attr.HasAttribute(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL);
+    bool hasWindowDuration = attr.HasAttribute(Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION);
+    if (!hasRepeatInterval && !hasWindowDuration) {
+        return true;
+    }
+    if (!hasRepeatInterval || !hasWindowDuration) {
+        IAM_LOGE("schedule window attrs are unpaired");
         return false;
     }
-    window.windowDuration = windowDuration;
+    RedemptionWindow window = {};
+    if (!attr.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL, window.repeatInterval) ||
+        !attr.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION, window.windowDuration)) {
+        IAM_LOGE("get schedule window attrs fail");
+        return false;
+    }
     schedule.windowConfig = window;
     return true;
 }
 
-int32_t UserAuthHelper::CheckTokenSchedule(const std::optional<TokenSchedule> &schedule, std::string &errorDesc)
+bool UserAuthHelper::GetTokenSchedulesAttr(const Attributes &attr, std::vector<TokenSchedule> &schedules)
+{
+    schedules.clear();
+    std::vector<Attributes> scheduleList;
+    if (!attr.GetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, scheduleList) || scheduleList.empty() ||
+        scheduleList.size() > MAX_TOKEN_SCHEDULE_COUNT) {
+        return false;
+    }
+    std::vector<TokenSchedule> decoded;
+    decoded.reserve(scheduleList.size());
+    for (const Attributes &item : scheduleList) {
+        TokenSchedule schedule = {};
+        if (!AttrToTokenSchedule(item, schedule)) {
+            return false;
+        }
+        decoded.push_back(schedule);
+    }
+    schedules = std::move(decoded);
+    return true;
+}
+
+int32_t UserAuthHelper::CheckTokenScheduleCount(size_t count, std::string &errorDesc)
+{
+    if (count == 0 || count > MAX_TOKEN_SCHEDULE_COUNT) {
+        errorDesc = LogScheduleErrorDesc("Parameter error. The number of elements in \"scheduledAuthTokenOptions\""
+            " must be between 1 and " + std::to_string(MAX_TOKEN_SCHEDULE_COUNT) + ".");
+        return INVALID_PARAMETERS;
+    }
+    return SUCCESS;
+}
+
+int32_t UserAuthHelper::CheckTokenSchedules(const std::vector<TokenSchedule> &schedules, std::string &errorDesc)
 {
     errorDesc.clear();
-    if (!schedule.has_value()) {
+    if (schedules.empty()) {
         return SUCCESS;
     }
-    const std::string startDesc = schedule->hasValidStartTime ? "\"validStartTime\"" : "the current time";
-    bool hasSpan = schedule->hasValidEndTime;
-    int64_t span = 0;
-    if (hasSpan) {
-        int64_t startTime = schedule->hasValidStartTime ? schedule->validStartTime : GetNowTimeMs();
-        if (schedule->validEndTime <= startTime) {
-            errorDesc = LogScheduleErrorDesc("Parameter error. \"validEndTime\" must be greater than " +
-                startDesc + ".");
-            return INVALID_PARAMETERS;
-        }
-        if (__builtin_sub_overflow(schedule->validEndTime, startTime, &span)) {
-            errorDesc = LogScheduleErrorDesc("Parameter error. The difference between \"validEndTime\" and " +
-                startDesc + " is out of range.");
+    if (CheckTokenScheduleCount(schedules.size(), errorDesc) != SUCCESS) {
+        return INVALID_PARAMETERS;
+    }
+    const int64_t nowWallTime = GetCurrentWallClockTimeMs();
+    for (size_t i = 0; i < schedules.size(); ++i) {
+        if (CheckOneTokenSchedule(schedules[i], nowWallTime, errorDesc) != SUCCESS) {
+            IAM_LOGE("schedule[%{public}zu] value check fail", i);
             return INVALID_PARAMETERS;
         }
     }
-    if (!schedule->windowConfig.has_value()) {
-        constexpr int64_t maxScheduleSpanMs = 25LL * 60 * 60 * 1000; // 25h
-        if (hasSpan && span > maxScheduleSpanMs) {
-            errorDesc = LogScheduleErrorDesc("Parameter error. The difference between \"validEndTime\" and " +
-                startDesc + " must not exceed 90000000.");
+    for (size_t i = 1; i < schedules.size(); ++i) {
+        if (schedules[i - 1].hasValidEndTime &&
+            ScheduleStartTime(schedules[i], nowWallTime) < schedules[i - 1].validEndTime) {
+            IAM_LOGE("schedule[%{public}zu] starts before schedule[%{public}zu] ends", i, i - 1);
+            errorDesc = LogScheduleErrorDesc("Parameter error. The elements of \"scheduledAuthTokenOptions\" must be"
+                " arranged in chronological order and must not overlap.");
             return INVALID_PARAMETERS;
         }
-        return SUCCESS;
     }
-    return CheckRedemptionWindow(schedule->windowConfig.value(), hasSpan, span, startDesc, errorDesc);
+    for (size_t i = 0; i + 1 < schedules.size(); ++i) {
+        if (!schedules[i].hasValidEndTime) {
+            errorDesc = LogScheduleErrorDesc("Parameter error. A schedule whose \"validEndTime\" is not specified"
+                " can only be the last element of \"scheduledAuthTokenOptions\".");
+            return INVALID_PARAMETERS;
+        }
+    }
+    return SUCCESS;
 }
 
-int32_t UserAuthHelper::CheckTokenSchedule(const std::optional<TokenSchedule> &schedule)
+int32_t UserAuthHelper::CheckTokenSchedules(const std::vector<TokenSchedule> &schedules)
 {
     std::string errorDesc;
-    return CheckTokenSchedule(schedule, errorDesc);
+    return CheckTokenSchedules(schedules, errorDesc);
 }
 
-std::string UserAuthHelper::TokenScheduleToString(const std::optional<TokenSchedule> &schedule)
+bool UserAuthHelper::CheckTokenScheduleAuthType(AuthType authType)
 {
-    if (!schedule.has_value()) {
+    if (authType != AuthType::PIN && authType != AuthType::FACE && authType != AuthType::FINGERPRINT) {
+        IAM_LOGE("schedule token authType check fail:%{public}d", static_cast<int32_t>(authType));
+        return false;
+    }
+    return true;
+}
+
+std::string UserAuthHelper::TokenScheduleToString(const TokenSchedule &schedule)
+{
+    std::ostringstream oss;
+    oss << "[validStartTime:" << (schedule.hasValidStartTime ? std::to_string(schedule.validStartTime) : "unset")
+        << " validEndTime:" << (schedule.hasValidEndTime ? std::to_string(schedule.validEndTime) : "unset")
+        << " window:";
+    if (schedule.windowConfig.has_value()) {
+        oss << "{repeatInterval:" << schedule.windowConfig->repeatInterval
+            << ", windowDuration:" << schedule.windowConfig->windowDuration << "}";
+    } else {
+        oss << "none";
+    }
+    oss << "]";
+    return oss.str();
+}
+
+std::string UserAuthHelper::TokenSchedulesToString(const std::vector<TokenSchedule> &schedules)
+{
+    if (schedules.empty()) {
         return "not set";
     }
     std::ostringstream oss;
-    oss << "validStartTime:" << (schedule->hasValidStartTime ? std::to_string(schedule->validStartTime) : "unset")
-        << " validEndTime:" << (schedule->hasValidEndTime ? std::to_string(schedule->validEndTime) : "unset")
-        << " window:";
-    if (schedule->windowConfig.has_value()) {
-        oss << "{repeatInterval:" << schedule->windowConfig->repeatInterval
-            << ", windowDuration:" << schedule->windowConfig->windowDuration << "}";
-    } else {
-        oss << "none";
+    oss << "count:" << schedules.size();
+    for (const TokenSchedule &schedule : schedules) {
+        oss << " " << TokenScheduleToString(schedule);
     }
     return oss.str();
 }

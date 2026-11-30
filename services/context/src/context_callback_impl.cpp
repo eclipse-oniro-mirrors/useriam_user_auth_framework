@@ -271,9 +271,9 @@ void ContextCallbackImpl::SetTraceAuthIntent(int32_t authIntent)
     metaData_.authIntent = authIntent;
 }
 
-void ContextCallbackImpl::SetTraceTokenSchedule(const TokenSchedule &schedule)
+void ContextCallbackImpl::SetTraceTokenSchedule(const std::vector<TokenSchedule> &schedules)
 {
-    metaData_.tokenSchedule = schedule;
+    metaData_.tokenSchedules = schedules;
 }
 
 void ContextCallbackImpl::SetTraceAuthWidgetType(uint32_t authWidgetType)
