@@ -121,8 +121,8 @@ int32_t UserIdmService::OnBackup(MessageParcel &data, MessageParcel &reply)
 
     EngUserAuthTokenPlain tokenPlain = {};
     EngUserAuthTokenExtraInfo extraInfo = {};
-    const uint32_t TEN_MINUTE = 10 * 60 * 1000;
-    int32_t result = GetUserAuthEngine().VerifyAuthToken(userId, token, TEN_MINUTE, tokenPlain, extraInfo);
+    const uint32_t ONE_HOUR = 1 * 60 * 60 * 1000;
+    int32_t result = GetUserAuthEngine().VerifyAuthToken(userId, token, ONE_HOUR, tokenPlain, extraInfo);
     if (result != SUCCESS) {
         IAM_LOGE("VerifyAuthToken failed, result:%{public}d", result);
         return result;
