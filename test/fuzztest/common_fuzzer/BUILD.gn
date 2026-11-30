@@ -118,12 +118,17 @@ ohos_source_set("userauth_service_core_fuzzer") {
   include_dirs = [
     "../../../services/core/inc",
     "../../../services/core/src",
+    "../dummy/screenlock_mock",
   ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
   sources = userauth_test_services_core_sources +
             userauth_test_screenlock_sources + userauth_test_os_account_sources
+
+  if (screenlock_client_enable) {
+    sources += [ "../dummy/screenlock_mock/mock_screenlock_manager.cpp" ]
+  }
 
   deps = [
     "../../../frameworks/native/client:userauth_client",
@@ -154,12 +159,6 @@ ohos_source_set("userauth_service_core_fuzzer") {
     "samgr:samgr_proxy",
   ]
 
-  defines = []
-  if (screenlock_client_enable) {
-    external_deps += [ "eventhandler:libeventhandler" ] +
-                     userauth_test_screenlock_external_deps
-  }
-
   if (has_os_account_part) {
     cflags_cc = [ "-DHAS_OS_ACCOUNT_PART" ]
     external_deps += [ "os_account:os_account_innerkits" ]
@@ -183,6 +182,7 @@ ohos_source_set("userauth_service_context_fuzzer") {
   include_dirs = [
     "inc",
     "../dummy",
+    "../dummy/screenlock_mock",
     "../../../frameworks/common/inc",
     "../../../frameworks/native/client/inc",
   ]
@@ -225,7 +225,6 @@ ohos_source_set("userauth_service_context_fuzzer") {
 
   defines = []
   if (screenlock_client_enable) {
-    external_deps += [ "screenlock_mgr:screenlock_client" ]
     defines += [ "SCREENLOCK_CLIENT_ENABLE" ]
   }
 

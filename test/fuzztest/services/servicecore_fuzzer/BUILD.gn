@@ -40,6 +40,7 @@ ohos_fuzztest("ServiceCoreFuzzTest") {
     "../../../../common/utils",
     "../../../../common/logs",
     "../../dummy",
+    "../../dummy/screenlock_mock",
   ]
 
   sources = [

@@ -15,11 +15,13 @@
 
 #include "risk_event_manager_fuzzer.h"
 
+#include "context_appstate_observer.h"
 #include "os_accounts_manager.h"
 #include "iam_fuzz_test.h"
 #include "iam_logger.h"
 #include "iam_ptr.h"
 #include "risk_event_manager.h"
+#include "screenlock_manager.h"
 #include "screenlock_status_listener.h"
 #include "strong_auth_status_manager.h"
 
@@ -84,11 +86,30 @@ void FuzzHandleStrongAuthEvent(Parcel &parcel)
     IAM_LOGI("end");
 }
 
+int32_t GetFuzzStrongAuthReason(Parcel &parcel)
+{
+    static constexpr int32_t reasonList[] = {
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::NONE),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::AFTER_BOOT),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::AFTER_TIMEOUT),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::ACTIVE_REQUEST),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::DPM_RESTRICT),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::SECURITY_ENHANCEMENT),
+        static_cast<int32_t>(ScreenLock::StrongAuthReasonFlags::AFTER_CREDENTIAL_CHANGED),
+    };
+    uint32_t index = parcel.ReadUint32() % (sizeof(reasonList) / sizeof(reasonList[0]));
+    return reasonList[index];
+}
+
 void FuzzStrongAuthStatusManager(Parcel &parcel)
 {
     IAM_LOGI("begin");
     int32_t mainUserId = 100;
     int32_t inValidUserId = -1;
+    ScreenLock::ScreenLockManager::SetStrongAuthReason(GetFuzzStrongAuthReason(parcel));
+    ScreenLock::ScreenLockManager::SetScreenLocked(parcel.ReadBool());
+    ScreenLock::ScreenLockManager::SetRegisterStrongAuthResult(parcel.ReadInt32());
+    ScreenLock::ScreenLockManager::SetUnRegisterStrongAuthResult(parcel.ReadInt32());
     StrongAuthStatusManager::Instance().RegisterStrongAuthListener();
     StrongAuthStatusManager::Instance().RegisterStrongAuthListener();
     StrongAuthStatusManager::Instance().SyncStrongAuthStatusForAllAccounts();
@@ -96,6 +117,7 @@ void FuzzStrongAuthStatusManager(Parcel &parcel)
     StrongAuthStatusManager::Instance().UnRegisterStrongAuthListener();
     StrongAuthStatusManager::Instance().StartSubscribe();
     StrongAuthStatusManager::Instance().StartSubscribe();
+    ContextAppStateObserverManager::GetInstance().IsScreenLocked();
     StrongAuthStatusManager::Instance().IsScreenLockStrongAuth(mainUserId);
     StrongAuthStatusManager::Instance().IsScreenLockStrongAuth(inValidUserId);
     IAM_LOGI("end");
