@@ -42,6 +42,28 @@ bool ContextAdmissionPolicy::BearsPin(const Context &ctx)
     return false;
 }
 
+bool ContextAdmissionPolicy::IsSceneboardPinRequest(const Context &ctx)
+{
+    return ctx.IsSceneboardCaller() && ContextAdmissionPolicy::BearsPin(ctx);
+}
+
+bool ContextAdmissionPolicy::YieldsToSceneboardPin(const Context &self, const Context &newRequest)
+{
+    if (!newRequest.IsPrimaryContext() || !ContextAdmissionPolicy::IsAuthContext(newRequest.GetContextType())) {
+        return false;
+    }
+    if (!ContextAdmissionPolicy::IsSceneboardPinRequest(newRequest)) {
+        return false;
+    }
+    if (!ContextAdmissionPolicy::BearsPin(self)) {
+        return false;
+    }
+    IAM_LOGI("context ****%{public}hx yields to sceneboard pin auth ****%{public}hx",
+        static_cast<uint16_t>(self.GetContextId()),
+        static_cast<uint16_t>(newRequest.GetContextId()));
+    return true;
+}
+
 bool ContextAdmissionPolicy::BlockedBySudoPinContention(const Context &self, const Context &predecessor)
 {
     int32_t userId = self.GetUserId();

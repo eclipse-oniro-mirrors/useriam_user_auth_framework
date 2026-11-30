@@ -81,8 +81,18 @@ void PrimePinCredentialAndExecutor(int32_t remainTimes, int32_t freezingTime)
         });
 }
 
+class TestableAuthContext : public SimpleAuthContext {
+public:
+    using SimpleAuthContext::SimpleAuthContext;
+    void MarkSceneboardCaller()
+    {
+        isSceneboardCaller_ = true;
+    }
+};
+
 std::shared_ptr<SimpleAuthContext> MakeSimpleAuth(uint64_t contextId, int32_t userId, AuthType authType,
-    bool isPrimary, std::shared_ptr<MockAuthentication> &authOut, std::shared_ptr<MockContextCallback> &cbOut)
+    bool isPrimary, std::shared_ptr<MockAuthentication> &authOut, std::shared_ptr<MockContextCallback> &cbOut,
+    bool isSceneboardCaller = false)
 {
     auto auth = Common::MakeShared<MockAuthentication>();
     auto node = Common::MakeShared<MockScheduleNode>();
@@ -104,7 +114,11 @@ std::shared_ptr<SimpleAuthContext> MakeSimpleAuth(uint64_t contextId, int32_t us
     ON_CALL(*auth, GetAccessTokenId()).WillByDefault(Return(1U));
     ON_CALL(*auth, GetLatestError()).WillByDefault(Return(GENERAL_ERROR));
     auto callback = Common::MakeShared<MockContextCallback>();
-    auto context = Common::MakeShared<SimpleAuthContext>(contextId, auth, false, isPrimary, callback);
+    auto context = Common::MakeShared<TestableAuthContext>(contextId, auth, false, isPrimary, callback);
+    EXPECT_NE(context, nullptr);
+    if (context != nullptr && isSceneboardCaller) {
+        context->MarkSceneboardCaller();
+    }
     authOut = auth;
     cbOut = callback;
     return context;
@@ -260,8 +274,10 @@ public:
         return ContextPool::Instance().Schedule(stub) && phase_ != PHASE_END;
     }
 };
-// helper: a primary PIN-bearing widget mock that waits by the real policy
-std::shared_ptr<MockContext> MakeWaitingWidgetMock(uint64_t contextId, int32_t userId, int &startCount)
+// helper: a primary widget mock that waits by the real policy; authType decides
+// whether the session bears PIN (default) or not
+std::shared_ptr<MockContext> MakeWaitingWidgetMock(uint64_t contextId, int32_t userId, int &startCount,
+    AuthType authType = AuthType::PIN)
 {
     auto context = MockContext::CreateWithContextId(contextId);
     EXPECT_NE(context, nullptr);
@@ -269,14 +285,17 @@ std::shared_ptr<MockContext> MakeWaitingWidgetMock(uint64_t contextId, int32_t u
     ON_CALL(*mock, GetContextType()).WillByDefault(Return(ContextType::WIDGET_AUTH_CONTEXT));
     ON_CALL(*mock, IsPrimaryContext()).WillByDefault(Return(true));
     ON_CALL(*mock, GetUserId()).WillByDefault(Return(userId));
-    ON_CALL(*mock, GetAuthType()).WillByDefault(Return(AuthType::PIN));
+    ON_CALL(*mock, GetAuthType()).WillByDefault(Return(authType));
     ON_CALL(*mock, CanStart(_)).WillByDefault(
         [raw = mock.get()](const std::vector<std::weak_ptr<Context>> &predecessors) {
             return ContextAdmissionPolicy::CanStart(*raw, predecessors);
         });
-    // same rule as WidgetContext: the session only ever yields to a newer
-    // widget session (replace-only, no user check), never to other newcomers
-    ON_CALL(*mock, GetPreemptDecision(_)).WillByDefault([](const Context &newRequest) {
+    // same rule as WidgetContext: the session yields to a newer widget session
+    // (replace-only, no user check) or to a Sceneboard pin auth, never otherwise
+    ON_CALL(*mock, GetPreemptDecision(_)).WillByDefault([raw = mock.get()](const Context &newRequest) {
+        if (ContextAdmissionPolicy::YieldsToSceneboardPin(*raw, newRequest)) {
+            return PreemptDecision::STOP_NOW;
+        }
         if (newRequest.GetContextType() != ContextType::WIDGET_AUTH_CONTEXT) {
             return PreemptDecision::KEEP_RUNNING;
         }
@@ -1230,7 +1249,7 @@ HWTEST_F(ContextArbitrationTest, PinSlotInvalidUserIdNeverLocks, TestSize.Level0
     Mock::VerifyAndClearExpectations(authB.get());
 }
 
-// the SystemUI window is replace-only: a new widget session stops the live one
+// the Sceneboard window is replace-only: a new widget session stops the live one
 // as a preemption victim and starts in the same round (the yield itself is
 // WidgetContext::GetPreemptDecision, mocked here for the pool flow)
 HWTEST_F(ContextArbitrationTest, WidgetSessionTakesOverLiveWidget, TestSize.Level0)
@@ -1469,6 +1488,228 @@ HWTEST_F(ContextArbitrationTest, NewWidgetRetiresLiveWidgetAndRunsCrossUser, Tes
     EXPECT_TRUE(pool.Delete(sudoId));
     EXPECT_TRUE(pool.Delete(w2Id));
     DrainSerialThread();
+}
+
+// the Sceneboard-hosted pin auth preempts any pin-bearing member of the pool,
+// regardless of user: a cross-user running pin auth is sentenced (its auth
+// canceled) and the Sceneboard request starts in the same round
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthPreemptsCrossUserRunningPinAuth, TestSize.Level0)
+{
+    constexpr uint64_t victimId = 3001;
+    constexpr uint64_t newcomerId = 3002;
+    constexpr int32_t victimUser = 201;
+    constexpr int32_t sceneboardUser = 202;
+    auto &pool = ContextPool::Instance();
+    std::shared_ptr<MockAuthentication> authA;
+    std::shared_ptr<MockContextCallback> cbA;
+    auto victim = MakeSimpleAuth(victimId, victimUser, PIN, true, authA, cbA);
+    ON_CALL(*cbA, GetCallerName()).WillByDefault(Return("victim_caller"));
+    EXPECT_CALL(*authA, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(victim));
+    Track(victimId);
+    DrainSerialThread();
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, sceneboardUser, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*authA, Cancel()).Times(1);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// same-user takeover follows the same rule: distinct caller names keep the
+// same-caller supersede path out so the Sceneboard yield is what is exercised
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthPreemptsSameUserRunningPinAuth, TestSize.Level0)
+{
+    constexpr uint64_t victimId = 3013;
+    constexpr uint64_t newcomerId = 3014;
+    constexpr int32_t user = 212;
+    auto &pool = ContextPool::Instance();
+    std::shared_ptr<MockAuthentication> authA;
+    std::shared_ptr<MockContextCallback> cbA;
+    auto victim = MakeSimpleAuth(victimId, user, PIN, true, authA, cbA);
+    ON_CALL(*cbA, GetCallerName()).WillByDefault(Return("victim_caller"));
+    ASSERT_TRUE(pool.Schedule(victim));
+    Track(victimId);
+    DrainSerialThread();
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, user, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*authA, Cancel()).Times(1);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// Sceneboard identity preempts only pin-bearing contexts: a running face auth
+// is untouched and the Sceneboard pin request runs beside it
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthDoesNotPreemptNonPinAuth, TestSize.Level0)
+{
+    constexpr uint64_t faceId = 3015;
+    constexpr uint64_t newcomerId = 3016;
+    constexpr int32_t faceUser = 213;
+    constexpr int32_t sceneboardUser = 214;
+    auto &pool = ContextPool::Instance();
+    std::shared_ptr<MockAuthentication> authA;
+    std::shared_ptr<MockContextCallback> cbA;
+    auto face = MakeSimpleAuth(faceId, faceUser, FACE, true, authA, cbA);
+    ASSERT_TRUE(pool.Schedule(face));
+    Track(faceId);
+    DrainSerialThread();
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, sceneboardUser, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*authA, Cancel()).Times(0);
+    EXPECT_CALL(*cbA, OnResult(_, _)).Times(0);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_NE(pool.Select(faceId).lock(), nullptr);
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// regression guard: without the Sceneboard identity pin auths keep running side
+// by side (PinSlotSameUserNormalAuthsNoMutex), even when the flag is explicit
+HWTEST_F(ContextArbitrationTest, NonSceneboardPinAuthDoesNotPreemptRunningPinAuth, TestSize.Level0)
+{
+    constexpr uint64_t victimId = 3017;
+    constexpr uint64_t newcomerId = 3018;
+    constexpr int32_t user = 215;
+    auto &pool = ContextPool::Instance();
+    std::shared_ptr<MockAuthentication> authA;
+    std::shared_ptr<MockContextCallback> cbA;
+    auto victim = MakeSimpleAuth(victimId, user, PIN, true, authA, cbA);
+    ON_CALL(*cbA, GetCallerName()).WillByDefault(Return("first_caller"));
+    ASSERT_TRUE(pool.Schedule(victim));
+    Track(victimId);
+    DrainSerialThread();
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, user, PIN, true, authB, cbB);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("second_caller"));
+    EXPECT_CALL(*authA, Cancel()).Times(0);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_NE(pool.Select(victimId).lock(), nullptr);
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// a pre-dialog SUDO holds the pin slot: a same-user Sceneboard pin auth queues
+// behind it and only starts once the SUDO finishes naturally — the Sceneboard
+// identity buys no preemptive takeover of the silent/query phase
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthWaitsForPreDialogSudo, TestSize.Level0)
+{
+    constexpr uint64_t sudoId = 3019;
+    constexpr uint64_t newcomerId = 3020;
+    constexpr int32_t user = 216;
+    // remain=4 routes the SUDO to the silent branch: no dialog, seat held
+    PrimePinCredentialAndExecutor(REMAIN_SUFFICIENT, 0);
+    auto &pool = ContextPool::Instance();
+    std::shared_ptr<MockContextCallback> sudoCb;
+    auto sudo = MakeSudo(sudoId, user, sudoCb);
+    ASSERT_TRUE(pool.Schedule(sudo));
+    Track(sudoId);
+    DrainSerialThread();
+    EXPECT_EQ(sudo->silentBranchCount, 1);
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, user, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(0);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    ASSERT_TRUE(Mock::VerifyAndClearExpectations(authB.get()));
+
+    // the SUDO finishes naturally; the queued Sceneboard pin auth starts after
+    EXPECT_CALL(*sudoCb, OnResult(ResultCode::CANCELED, _)).Times(1);
+    sudo->OnChildResult(ResultCode::CANCELED, {});
+    pool.Delete(sudoId);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    DrainSerialThread();
+    EXPECT_EQ(pool.Select(sudoId).lock(), nullptr);
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// a pinned widget session yields to the Sceneboard pin auth like any other
+// pin-bearing member; the mock victim mirrors BaseContext::Stop by leaving the
+// pool with CANCELED
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthPreemptsWidgetPinSession, TestSize.Level0)
+{
+    constexpr uint64_t widgetId = 3021;
+    constexpr uint64_t newcomerId = 3022;
+    constexpr int32_t widgetUser = 218;
+    constexpr int32_t sceneboardUser = 219;
+    auto &pool = ContextPool::Instance();
+    int widgetStart = 0;
+    auto widget = MakeWaitingWidgetMock(widgetId, widgetUser, widgetStart);
+    ON_CALL(*widget, Stop()).WillByDefault([weakWidget = std::weak_ptr<MockContext>(widget), widgetId]() {
+        ContextPool::Instance().Delete(widgetId);
+        if (auto locked = weakWidget.lock()) {
+            locked->OnStartFailed(ResultCode::CANCELED);
+        }
+        return true;
+    });
+    ASSERT_TRUE(pool.Schedule(widget));
+    Track(widgetId);
+    DrainSerialThread();
+    EXPECT_EQ(widgetStart, 1);
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, sceneboardUser, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*widget, OnStartFailed(ResultCode::CANCELED)).Times(1);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_EQ(pool.Select(widgetId).lock(), nullptr);
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
+}
+
+// a face-only widget session does not bear pin: the Sceneboard pin auth runs
+// beside it instead of taking the window
+HWTEST_F(ContextArbitrationTest, SceneboardPinAuthDoesNotPreemptWidgetFaceSession, TestSize.Level0)
+{
+    constexpr uint64_t widgetId = 3023;
+    constexpr uint64_t newcomerId = 3024;
+    constexpr int32_t widgetUser = 220;
+    constexpr int32_t sceneboardUser = 221;
+    auto &pool = ContextPool::Instance();
+    int widgetStart = 0;
+    auto widget = MakeWaitingWidgetMock(widgetId, widgetUser, widgetStart, AuthType::FACE);
+    ASSERT_TRUE(pool.Schedule(widget));
+    Track(widgetId);
+    DrainSerialThread();
+    EXPECT_EQ(widgetStart, 1);
+
+    std::shared_ptr<MockAuthentication> authB;
+    std::shared_ptr<MockContextCallback> cbB;
+    auto newcomer = MakeSimpleAuth(newcomerId, sceneboardUser, PIN, true, authB, cbB, true);
+    ON_CALL(*cbB, GetCallerName()).WillByDefault(Return("sceneboard_caller"));
+    EXPECT_CALL(*widget, OnStartFailed(_)).Times(0);
+    EXPECT_CALL(*authB, Start(_, _, _)).Times(1);
+    ASSERT_TRUE(pool.Schedule(newcomer));
+    Track(newcomerId);
+    DrainSerialThread();
+    EXPECT_NE(pool.Select(widgetId).lock(), nullptr);
+    EXPECT_NE(pool.Select(newcomerId).lock(), nullptr);
 }
 
 } // namespace UserAuth

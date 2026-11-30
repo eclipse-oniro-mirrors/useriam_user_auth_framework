@@ -48,6 +48,10 @@ public:
     int32_t GetAuthType() const override;
     std::string GetCallerName() const override;
     bool IsPrimaryContext() const override;
+    bool IsSceneboardCaller() const override
+    {
+        return isSceneboardCaller_;
+    }
     void OnStartFailed(int32_t errorCode) override;
 
     void OnScheduleStarted() override;
@@ -69,6 +73,7 @@ protected:
     void SetScheduleList(std::vector<std::shared_ptr<ScheduleNode>> &scheduleList);
     std::shared_ptr<ContextCallback> callback_ = nullptr;
     bool isPrimaryContext_ = false;
+    bool isSceneboardCaller_ = false;
 
 private:
     bool Start() final;

@@ -915,6 +915,37 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0004, TestSize.Level0)
     auto result = context->GetPropertyTemplateIds(resultInfo);
     EXPECT_FALSE(result.has_value());
 }
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextYieldsToSceneboardPinNewcomer, TestSize.Level0)
+{
+    const uint64_t contextId = 3401;
+    std::shared_ptr<MockAuthentication> auth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(auth, nullptr);
+    ON_CALL(*auth, GetUserId()).WillByDefault(Return(1));
+    ON_CALL(*auth, GetAuthType()).WillByDefault(Return(AuthType::PIN));
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    auto context = Common::MakeShared<SimpleAuthContext>(contextId, auth, false, true, contextCallback);
+    ASSERT_NE(context, nullptr);
+
+    const uint64_t newcomerId = contextId + 1;
+    auto newcomer = MockContext::CreateWithContextId(newcomerId);
+    ASSERT_NE(newcomer, nullptr);
+    auto newcomerMock = std::static_pointer_cast<MockContext>(newcomer);
+    ON_CALL(*newcomerMock, GetContextType()).WillByDefault(Return(ContextType::CONTEXT_SIMPLE_AUTH));
+    ON_CALL(*newcomerMock, IsPrimaryContext()).WillByDefault(Return(true));
+    ON_CALL(*newcomerMock, GetUserId()).WillByDefault(Return(2));
+    ON_CALL(*newcomerMock, GetAuthType()).WillByDefault(Return(AuthType::PIN));
+    ON_CALL(*newcomerMock, IsSceneboardCaller()).WillByDefault(Return(true));
+    EXPECT_EQ(context->GetPreemptDecision(*newcomer), PreemptDecision::STOP_NOW);
+
+    // without the Sceneboard identity a plain pin newcomer takes nothing
+    ON_CALL(*newcomerMock, IsSceneboardCaller()).WillByDefault(Return(false));
+    EXPECT_EQ(context->GetPreemptDecision(*newcomer), PreemptDecision::KEEP_RUNNING);
+
+    // Sceneboard identity but the running auth is face: keep running
+    ON_CALL(*newcomerMock, IsSceneboardCaller()).WillByDefault(Return(true));
+    ON_CALL(*auth, GetAuthType()).WillByDefault(Return(AuthType::FACE));
+    EXPECT_EQ(context->GetPreemptDecision(*newcomer), PreemptDecision::KEEP_RUNNING);
+}
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

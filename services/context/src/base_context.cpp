@@ -45,7 +45,9 @@ BaseContext::BaseContext(const std::string &type, uint64_t contextId, bool needS
     nlohmann::json jsonBuf = {};
     LoadConfigJsonBuffer(jsonBuf);
     std::string sceneboardName = "";
-    if (GetSceneboardBundleName(jsonBuf, sceneboardName) && sceneboardName == callback->GetCallerName()) {
+    isSceneboardCaller_ = GetSceneboardBundleName(jsonBuf, sceneboardName) &&
+        sceneboardName == callback->GetCallerName();
+    if (isSceneboardCaller_) {
         IAM_LOGI("no need subscribe state for %{public}s", sceneboardName.c_str());
         needSubscribeAppState = false;
     }

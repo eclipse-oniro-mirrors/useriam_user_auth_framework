@@ -295,7 +295,7 @@ void SudoAuthContext::OnChildResult(int32_t resultCode, const Attributes &finalR
         IAM_LOGI("%{public}s late child result ignored, result: %{public}d", GetDescription(), resultCode);
         return;
     }
-    if (stopping_ || resultCode == ResultCode::CANCELED) {
+    if (stopping_) {
         EndWithResult(ResultCode::CANCELED, finalResult);
         return;
     }

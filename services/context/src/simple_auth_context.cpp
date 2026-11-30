@@ -200,6 +200,14 @@ bool SimpleAuthContext::CanStart(const std::vector<std::weak_ptr<Context>> &pred
     return ContextAdmissionPolicy::CanStart(*this, predecessors);
 }
 
+PreemptDecision SimpleAuthContext::GetPreemptDecision(const Context &newRequest) const
+{
+    if (ContextAdmissionPolicy::YieldsToSceneboardPin(*this, newRequest)) {
+        return PreemptDecision::STOP_NOW;
+    }
+    return PreemptDecision::KEEP_RUNNING;
+}
+
 std::string SimpleAuthContext::GetCallerName() const
 {
     IF_FALSE_LOGE_AND_RETURN_VAL(callback_ != nullptr, "");

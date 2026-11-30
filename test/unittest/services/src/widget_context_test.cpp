@@ -125,7 +125,7 @@ HWTEST_F(WidgetContextTest, WidgetContextTestGetPreemptDecision, TestSize.Level0
     ContextFactory::AuthWidgetContextPara para;
     auto widgetContext = CreateWidgetContext(contextId, para);
 
-    // the SystemUI session is single-seat and replace-only: a new widget request
+    // the Sceneboard session is single-seat and replace-only: a new widget request
     // takes over the window, any other request leaves the live session alone
     const uint64_t widgetReqContextId = 2;
     auto widgetReq = MockContext::CreateWithContextId(widgetReqContextId);
@@ -1544,6 +1544,38 @@ HWTEST_F(WidgetContextTest, RealStartFailureReleasesWithoutCleaner, TestSize.Lev
     DrainSerial();
 }
 
+HWTEST_F(WidgetContextTest, WidgetContextYieldsToSceneboardPinNewcomer, TestSize.Level0)
+{
+    uint64_t contextId = 1;
+    ContextFactory::AuthWidgetContextPara para;
+    para.authTypeList = {AuthType::PIN};
+    auto widgetContext = CreateWidgetContext(contextId, para);
+
+    const uint64_t reqContextId = 2;
+    auto req = MockContext::CreateWithContextId(reqContextId);
+    auto reqMock = std::static_pointer_cast<MockContext>(req);
+    ON_CALL(*reqMock, GetContextType()).WillByDefault(Return(ContextType::CONTEXT_SIMPLE_AUTH));
+    ON_CALL(*reqMock, IsPrimaryContext()).WillByDefault(Return(true));
+    ON_CALL(*reqMock, GetUserId()).WillByDefault(Return(100));
+    ON_CALL(*reqMock, GetAuthType()).WillByDefault(Return(AuthType::PIN));
+    ON_CALL(*reqMock, IsSceneboardCaller()).WillByDefault(Return(true));
+    // the pinned session yields its seat to the Sceneboard pin auth
+    EXPECT_EQ(widgetContext->GetPreemptDecision(*req), PreemptDecision::STOP_NOW);
+
+    // without the Sceneboard identity the live session is untouched
+    ON_CALL(*reqMock, IsSceneboardCaller()).WillByDefault(Return(false));
+    EXPECT_EQ(widgetContext->GetPreemptDecision(*req), PreemptDecision::KEEP_RUNNING);
+
+    // Sceneboard identity but a face-only session: untouched
+    ON_CALL(*reqMock, IsSceneboardCaller()).WillByDefault(Return(true));
+    ContextFactory::AuthWidgetContextPara facePara;
+    facePara.authTypeList = {AuthType::FACE};
+    auto faceContext = CreateWidgetContext(contextId + 10, facePara);
+    EXPECT_EQ(faceContext->GetPreemptDecision(*req), PreemptDecision::KEEP_RUNNING);
+
+    auto handler = ThreadHandler::GetSingleThreadInstance();
+    handler->EnsureTask([]() {});
+}
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

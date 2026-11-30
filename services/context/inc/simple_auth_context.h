@@ -60,6 +60,7 @@ protected:
     std::shared_ptr<Authentication> auth_ = nullptr;
 
 private:
+    PreemptDecision GetPreemptDecision(const Context &newRequest) const override;
     bool UpdateScheduleResult(const std::shared_ptr<Attributes> &scheduleResultAttr,
         Authentication::AuthResultInfo &resultInfo);
     void SendAuthExecutorMsg();
