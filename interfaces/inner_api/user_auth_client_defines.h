@@ -187,6 +187,16 @@ enum PinEncrypAlgoType : uint32_t {
     SM4 = 1,
 };
 
+enum PinDisableDeletion : uint32_t {
+    /** Clear operation: pin deletion unset. */
+    UNSET = 0,
+    /** Set operation: disable pin deletion */
+    ENABLE = 1,
+    /** Set operation: enable pin deletion */
+    DISABLE = 2,
+};
+
+
 /**
  * @brief Global config value.
  */
@@ -201,8 +211,11 @@ union GlobalConfigValue {
      * 1: replace AES with SM4, compared to 0;
      * Others: not support yet. */
     uint32_t pinAlgoType;
-    /** Disable pin deletion. true: disable deletion; false: enable deletion. */
-    bool disablePinDeletion;
+    /** Disable pin deletion, see PinDisableDeletion.
+     * 0 UNSET: unset
+     * 1 ENABLE: set operation, enable
+     * 2 DISABLE: set operation, disable */
+    PinDisableDeletion disablePinDeletion;
 };
 
 /**

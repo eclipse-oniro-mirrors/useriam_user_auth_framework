@@ -214,7 +214,7 @@ union EngGlobalConfigValue {
     int64_t pinExpiredPeriod {};
     bool enableStatus;
     uint32_t pinAlgoType;
-    bool disablePinDeletion;
+    uint32_t disablePinDeletion;
 } __attribute__((aligned(8)));
 
 struct EngGlobalConfigParam {

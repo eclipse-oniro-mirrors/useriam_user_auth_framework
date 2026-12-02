@@ -119,7 +119,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetGlobalConfigParam007, TestSize.L
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
 
     param.type = DISABLE_PIN_DELETION;
-    param.value.disablePinDeletion = true;
+    param.value.disablePinDeletion = PinDisableDeletion::ENABLE;
     param.authTypes.push_back(FACE);
     EXPECT_EQ(service.SetGlobalConfigParam(param), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
@@ -133,7 +133,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetGlobalConfigParam008, TestSize.L
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
 
     param.type = DISABLE_PIN_DELETION;
-    param.value.disablePinDeletion = true;
+    param.value.disablePinDeletion = PinDisableDeletion::ENABLE;
     param.authTypes.push_back(PIN);
     EXPECT_EQ(service.SetGlobalConfigParam(param), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
@@ -234,7 +234,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam003, TestSize.Lev
     EXPECT_EQ(service.SetUserConfigParam(param), ResultCode::INVALID_PARAMETERS);
 
     param.type = DISABLE_PIN_DELETION;
-    param.value.disablePinDeletion = true;
+    param.value.disablePinDeletion = PinDisableDeletion::ENABLE;
     EXPECT_EQ(service.SetUserConfigParam(param), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
@@ -263,7 +263,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam004, TestSize.Lev
     EXPECT_EQ(service.SetUserConfigParam(param), ResultCode::CAPABILITY_NOT_SUPPORTED);
 
     param.type = DISABLE_PIN_DELETION;
-    param.value.disablePinDeletion = true;
+    param.value.disablePinDeletion = PinDisableDeletion::ENABLE;
     EXPECT_EQ(service.SetUserConfigParam(param), ResultCode::CAPABILITY_NOT_SUPPORTED);
 
     param.type = INVALID_GLOBAL_CONFIG_TYPE;

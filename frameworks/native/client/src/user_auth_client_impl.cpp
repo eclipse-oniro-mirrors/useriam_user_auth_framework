@@ -121,7 +121,7 @@ bool IpcToGlobalConfigValue(GlobalConfigType type, const IpcGlobalConfigValue &i
             value.pinExpiredPeriod = ipcValue.pinExpiredPeriod;
             break;
         case GlobalConfigType::DISABLE_PIN_DELETION:
-            value.disablePinDeletion = ipcValue.disablePinDeletion;
+            value.disablePinDeletion = static_cast<PinDisableDeletion>(ipcValue.disablePinDeletion);
             break;
         default:
             IAM_LOGE("bad global config type, type:%{public}d", static_cast<int32_t>(type));
@@ -143,7 +143,7 @@ void GlobalConfigValueToIpc(GlobalConfigType type, const GlobalConfigValue &valu
             ipcValue.pinAlgoType = value.pinAlgoType;
             break;
         case GlobalConfigType::DISABLE_PIN_DELETION:
-            ipcValue.disablePinDeletion = value.disablePinDeletion;
+            ipcValue.disablePinDeletion = static_cast<uint32_t>(value.disablePinDeletion);
             break;
         default:
             IAM_LOGE("bad global config type, type:%{public}d", static_cast<int32_t>(type));
