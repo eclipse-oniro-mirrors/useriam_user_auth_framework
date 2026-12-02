@@ -58,8 +58,11 @@ struct IpcGlobalConfigValue {
     boolean enableStatus;
     /** Pin encryption algorithm type. */
     unsigned int pinAlgoType;
-    /** Disable pin deletion. */
-    boolean disablePinDeletion;
+    /** Disable pin deletion
+     * 0 UNSET: unset
+     * 1 ENABLE: set operation, enable
+     * 2 DISABLE: set operation, disable */
+    unsigned int disablePinDeletion;
 };
 
 /**
@@ -231,7 +234,7 @@ struct IpcSecUserInfo {
  */
 struct IpcCredChangeEventInfo {
     /** The callerName who make cred change. */
-    String callerName; 
+    String callerName;
     /** The callerType who make cred change. */
     int callerType;
     /** New credentialId when ADD_CRED or UPDATE_CRED. */

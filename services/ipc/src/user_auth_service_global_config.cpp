@@ -41,6 +41,17 @@ bool CheckPinAlgoType(uint32_t pinAlgoType)
     return true;
 }
 
+bool CheckPinDisableDeletion(uint32_t disablePinDeletion)
+{
+    if (disablePinDeletion != PinDisableDeletion::UNSET &&
+        disablePinDeletion != PinDisableDeletion::ENABLE &&
+        disablePinDeletion != PinDisableDeletion::DISABLE) {
+        IAM_LOGE("bad disablePinDeletion value:%{public}u", disablePinDeletion);
+        return false;
+    }
+    return true;
+}
+
 bool CheckParam(const IpcGlobalConfigParam &ipcGlobalConfigParam)
 {
     if (ipcGlobalConfigParam.userIds.size() > MAX_USER || ipcGlobalConfigParam.authTypes.size() > MAX_AUTH_TYPE_SIZE ||
@@ -80,6 +91,8 @@ bool FillGlobalConfigValue(const IpcGlobalConfigParam &ipcGlobalConfigParam, Eng
             value.pinAlgoType = ipcGlobalConfigParam.value.pinAlgoType;
             break;
         case GlobalConfigType::DISABLE_PIN_DELETION:
+            IF_FALSE_LOGE_AND_RETURN_VAL(CheckPinDisableDeletion(ipcGlobalConfigParam.value.disablePinDeletion),
+                false);
             value.disablePinDeletion = ipcGlobalConfigParam.value.disablePinDeletion;
             break;
         default:
@@ -187,6 +200,7 @@ int32_t UserAuthService::GetUserConfigParamInner(int32_t userId, int32_t authTyp
             IAM_LOGE("bad global config type, type=%{public}d", type);
             return INVALID_PARAMETERS;
     }
+
     return SUCCESS;
 }
 
