@@ -136,11 +136,15 @@ HWTEST_F(ServiceInitManagerTest, AlreadyInitedDoesNotRetrigger, TestSize.Level0)
     EXPECT_TRUE(manager.fwkReady_);
 }
 
-// OnAccessTokenReady 置 accessTokenReady_
+// OnAccessTokenReady sets accessTokenReady_ after fwk ready
 HWTEST_F(ServiceInitManagerTest, OnAccessTokenReadySetsFlag, TestSize.Level0)
 {
     auto &manager = ServiceInitManager::GetInstance();
-    EXPECT_FALSE(manager.accessTokenReady_);
+    manager.OnIdmServiceStart();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    DrainSingleThread();
+    EXPECT_TRUE(manager.fwkReady_);
     manager.OnAccessTokenReady();
     DrainSingleThread();
     EXPECT_TRUE(manager.accessTokenReady_);

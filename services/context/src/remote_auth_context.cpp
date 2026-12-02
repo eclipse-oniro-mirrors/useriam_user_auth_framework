@@ -198,9 +198,7 @@ void RemoteAuthContext::StartAuthDelayed()
     bool ret = StartAuth();
     if (!ret) {
         IAM_LOGE("%{public}s StartAuth failed, latest error %{public}d", GetDescription(), GetLatestError());
-        Attributes attr;
-        callback_->SetTraceAuthFinishReason("RemoteAuthContext StartAuthDelayed fail");
-        callback_->OnResult(GetLatestError(), attr);
+        NotifyResult(GetLatestError(), "RemoteAuthContext StartAuthDelayed fail");
         return;
     }
     IAM_LOGI("%{public}s success", GetDescription());
@@ -242,9 +240,7 @@ bool RemoteAuthContext::SendQueryExecutorInfoMsg()
             std::stringstream ss;
             ss << "RemoteAuthContext SendQueryExecutorInfoMsg QUERY_EXECUTOR_INFO fail " << resultCode;
             IAM_LOGE("%{public}s %{public}s", GetDescription(), ss.str().c_str());
-            callback_->SetTraceAuthFinishReason(ss.str());
-            Attributes attr;
-            callback_->OnResult(resultCode, attr);
+            NotifyResult(resultCode, ss.str());
             return;
         }
 
@@ -301,19 +297,16 @@ void RemoteAuthContext::OnConnectStatus(const std::string &connectionName, Conne
     IF_FALSE_LOGE_AND_RETURN(connectionName_ == connectionName);
     IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
 
-    Attributes attr;
     if (connectStatus == ConnectStatus::DISCONNECTED) {
         IAM_LOGI("%{public}s connection is disconnected", GetDescription());
-        callback_->SetTraceAuthFinishReason("RemoteAuthContext OnConnectStatus disconnected");
-        callback_->OnResult(REMOTE_DEVICE_CONNECTION_FAIL, attr);
+        NotifyResult(REMOTE_DEVICE_CONNECTION_FAIL, "RemoteAuthContext OnConnectStatus disconnected");
         return;
     } else {
         IAM_LOGI("%{public}s connection is connected", GetDescription());
         bool sendMsgRet = SendQueryExecutorInfoMsg();
         if (!sendMsgRet) {
             IAM_LOGE("%{public}s SendQueryExecutorInfoMsg failed", GetDescription());
-            callback_->SetTraceAuthFinishReason("RemoteAuthContext OnConnectStatus send message fail");
-            callback_->OnResult(GENERAL_ERROR, attr);
+            NotifyResult(GENERAL_ERROR, "RemoteAuthContext OnConnectStatus send message fail");
             return;
         }
         IAM_LOGI("%{public}s connection is connected processed", GetDescription());
@@ -323,11 +316,7 @@ void RemoteAuthContext::OnConnectStatus(const std::string &connectionName, Conne
 void RemoteAuthContext::OnTimeOut()
 {
     IAM_LOGI("%{public}s timeout", GetDescription());
-    IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
-
-    Attributes attr;
-    callback_->SetTraceAuthFinishReason("RemoteAuthContext OnTimeOut");
-    callback_->OnResult(TIMEOUT, attr);
+    NotifyResult(TIMEOUT, "RemoteAuthContext OnTimeOut");
 }
 } // namespace UserAuth
 } // namespace UserIam

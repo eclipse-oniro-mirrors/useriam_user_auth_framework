@@ -205,7 +205,9 @@ void EnrollContext::InvokeResultCallback(int32_t resultCode, const uint64_t cred
         }
     }
 
-    callback_->OnResult(resultCode, finalResult);
+    if (AcquireCompletion()) {
+        callback_->OnResult(resultCode, finalResult);
+    }
     IAM_LOGI("%{public}s invoke result callback success", GetDescription());
 }
 } // namespace UserAuth

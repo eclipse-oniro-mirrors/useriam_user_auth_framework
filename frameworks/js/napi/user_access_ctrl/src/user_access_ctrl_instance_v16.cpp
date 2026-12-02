@@ -38,10 +38,12 @@ bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vecto
     napi_status tokenStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0],
         UserAuth::MAX_AUTH_TOKEN_LEN, tokenIn);
     if (tokenStatus != napi_ok) {
-        IAM_LOGE("GetUint8ArrayValue fail");
-        std::string msgStr = "Parameter error. The length of \"authToken\" cannot exceed 1024.";
+        IAM_LOGE("GetUint8ArrayValue fail:%{public}d", tokenStatus);
         auto resultCode = tokenStatus == napi_generic_failure ?
             UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED : UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = resultCode == UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM
+            ? "Parameter error. The type of \"authToken\" must be Uint8Array."
+            : "Parameter error. The length of \"authToken\" cannot exceed 1024.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
         return false;
     }
@@ -66,6 +68,39 @@ bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vecto
             " less than or equal to 86400000.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
             UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+        return false;
+    }
+    return true;
+}
+bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
+    std::vector<uint8_t> &challenge, std::vector<uint8_t> &scheduleToken)
+{
+    napi_status challengeStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0],
+        UserAuth::MAX_CHALLENG_LEN, challenge);
+    if (challengeStatus == napi_array_expected || challengeStatus == napi_invalid_arg) {
+        IAM_LOGE("challenge type invalid:%{public}d", challengeStatus);
+        std::string msgStr = "Parameter error. The type of \"challenge\" must be Uint8Array.";
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
+        UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
+        return false;
+    }
+    if (challengeStatus != napi_ok || challenge.empty()) {
+        IAM_LOGE("challenge is empty or too long:%{public}d", challengeStatus);
+        std::string msgStr = "Parameter error. \"challenge\" must be non-empty and cannot exceed 32 bytes.";
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
+        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+        return false;
+    }
+    napi_status tokenStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM1],
+        UserAuth::MAX_AUTH_TOKEN_LEN, scheduleToken);
+    if (tokenStatus != napi_ok) {
+        IAM_LOGE("GetUint8ArrayValue fail:%{public}d", tokenStatus);
+        auto resultCode = tokenStatus == napi_generic_failure ?
+            UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED : UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = resultCode == UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM
+            ? "Parameter error. The type of \"scheduledAuthToken\" must be Uint8Array."
+            : "Parameter error. The length of \"scheduledAuthToken\" cannot exceed 1024.";
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
         return false;
     }
     return true;
@@ -118,22 +153,8 @@ napi_value UserAccessCtrlInstanceV16::RedeemScheduledAuthToken(napi_env env, nap
         return nullptr;
     }
     std::vector<uint8_t> challenge;
-    if (UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0], UserAuth::MAX_CHALLENG_LEN,
-        challenge) != napi_ok || challenge.empty()) {
-        IAM_LOGE("challenge is empty or invalid");
-        std::string msgStr = "Parameter error. \"challenge\" must be non-empty and cannot exceed 32 bytes.";
-        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
-        return nullptr;
-    }
     std::vector<uint8_t> scheduleToken;
-    if (UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM1], UserAuth::MAX_AUTH_TOKEN_LEN,
-        scheduleToken) !=
-        napi_ok) {
-        IAM_LOGE("GetUint8ArrayValue fail");
-        std::string msgStr = "Parameter error. The length of \"scheduledAuthToken\" cannot exceed 1024.";
-        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+    if (!ParseRedeemScheduledAuthTokenParams(env, argv, challenge, scheduleToken)) {
         return nullptr;
     }
     napi_value retPromise = nullptr;

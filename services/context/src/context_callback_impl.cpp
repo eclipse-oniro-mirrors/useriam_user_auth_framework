@@ -14,6 +14,8 @@
  */
 #include "context_callback_impl.h"
 
+#include <cstdlib>
+#include <new>
 #include <sstream>
 
 #include "event_listener_manager.h"
@@ -137,6 +139,10 @@ void ContextCallbackImpl::ProcessAuthResult(int32_t tip, const std::vector<uint8
 
 void ContextCallbackImpl::OnResult(int32_t resultCode, const Attributes &finalResult)
 {
+    if (isResultDelivered_.exchange(true)) {
+        IAM_LOGW("result already delivered, ignore redundant resultCode: %{public}d", resultCode);
+        return;
+    }
     int32_t remainTime;
     int32_t freezingTime;
     metaData_.operationResult = resultCode;
@@ -371,18 +377,30 @@ void ContextCallbackImpl::ExitWait(StageId id)
 
 ContextCallbackNotifyListener &ContextCallbackNotifyListener::GetInstance()
 {
-    static ContextCallbackNotifyListener contextCallbackNotifyListener;
-    return contextCallbackNotifyListener;
+    // Leaked singleton: the leaked iam_relative_timer thread may invoke Process during
+    // static destruction at process exit; never run the destructor on this object.
+    static ContextCallbackNotifyListener *instance = new (std::nothrow) ContextCallbackNotifyListener();
+    if (instance == nullptr) {
+        IAM_LOGE("ContextCallbackNotifyListener is null, abort");
+        std::abort();
+    }
+    return *instance;
 }
 
 void ContextCallbackNotifyListener::AddNotifier(const Notify &notify)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     notifierList_.emplace_back(notify);
 }
 
 void ContextCallbackNotifyListener::Process(const MetaData &metaData)
 {
-    for (const auto &notify : notifierList_) {
+    std::vector<Notify> notifiers;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        notifiers = notifierList_;
+    }
+    for (const auto &notify : notifiers) {
         if (notify != nullptr) {
             notify(metaData);
         }

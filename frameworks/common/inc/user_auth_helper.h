@@ -47,6 +47,8 @@ public:
     static int32_t GetResultCodeV21(int32_t result);
     static bool CheckReuseUnlockResult(ReuseUnlockResult reuseUnlockResult);
     static size_t GetUtf8CharCount(const std::string &str);
+    static bool IsSystemApiCaller();
+    static bool IsPermissionGranted(const std::string &permission);
 private:
     static std::string TokenScheduleToString(const TokenSchedule &schedule);
     static bool TokenScheduleToAttr(const TokenSchedule &schedule, Attributes &attr);

@@ -115,7 +115,7 @@ private:
     // members
     ScheduleInfo info_;
     std::shared_ptr<FiniteStateMachine> machine_;
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
     std::shared_ptr<IamHitraceHelper> iamHitraceHelper_;
     // result
     int32_t executorResultCode_ {GENERAL_ERROR};

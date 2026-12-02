@@ -153,7 +153,9 @@ void DeleteContext::InvokeResultCallback(int32_t resultCode) const
     IAM_LOGI("%{public}s start", GetDescription());
     IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
     Attributes finalResult;
-    callback_->OnResult(resultCode, finalResult);
+    if (AcquireCompletion()) {
+        callback_->OnResult(resultCode, finalResult);
+    }
     IAM_LOGI("%{public}s invoke result callback success", GetDescription());
 }
 } // namespace UserAuth

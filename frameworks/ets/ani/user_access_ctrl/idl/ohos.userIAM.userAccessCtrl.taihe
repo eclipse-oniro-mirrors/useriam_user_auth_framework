@@ -38,7 +38,7 @@ struct AuthToken {
     secureUid: Optional<i64>;
     enrolledId: Optional<i64>;
     credentialId: Optional<i64>;
-    schedule: Optional<Array<TokenRedemptionSchedule>>;
+    schedules: Optional<Array<TokenRedemptionSchedule>>;
 }
 
 function verifyAuthTokenSync(authToken: @typedarray Array<u8>, allowableDuration: i32): AuthToken;

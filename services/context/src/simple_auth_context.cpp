@@ -355,6 +355,10 @@ void SimpleAuthContext::InvokeResultCallback(const Authentication::AuthResultInf
     IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
     Attributes finalResult;
     SetAuthResultAttributes(resultInfo, finalResult);
+    if (!AcquireCompletion()) {
+        IAM_LOGI("%{public}s already completed, drop result %{public}d", GetDescription(), resultInfo.result);
+        return;
+    }
     PostEvent(EVENT_AUTH_RESULT,
         {static_cast<int32_t>(resultInfo.result), std::make_optional(resultInfo.credentialId),
             std::make_optional(resultInfo.authTrustLevel)});

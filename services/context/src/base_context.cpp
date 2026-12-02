@@ -18,6 +18,7 @@
 
 #include "iam_framework_stages.h"
 #include "context_death_recipient.h"
+#include "context_pool.h"
 #include "iam_check.h"
 #include "iam_logger.h"
 #include "iam_para2str.h"
@@ -125,13 +126,9 @@ bool BaseContext::Start()
 void BaseContext::OnStartFailed(int32_t errorCode)
 {
     IAM_LOGE("%{public}s start fail, errorCode:%{public}d", GetDescription(), errorCode);
-    {
-        std::lock_guard<std::recursive_mutex> guard(mutex_);
-        if (startFailDelivered_) {
-            IAM_LOGI("%{public}s start fail result already delivered", GetDescription());
-            return;
-        }
-        startFailDelivered_ = true;
+    if (!AcquireCompletion()) {
+        IAM_LOGI("%{public}s start fail result already delivered", GetDescription());
+        return;
     }
     IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
     callback_->SetTraceAuthFinishReason("BaseContext start context fail");
@@ -170,8 +167,15 @@ std::vector<std::shared_ptr<ScheduleNode>> BaseContext::GetScheduleList() const
 
 void BaseContext::SetScheduleList(std::vector<std::shared_ptr<ScheduleNode>> &scheduleList)
 {
-    std::lock_guard<std::recursive_mutex> guard(mutex_);
-    scheduleList_ = scheduleList;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        scheduleList_ = scheduleList;
+    }
+    for (const auto &schedule : scheduleList) {
+        if (schedule != nullptr) {
+            ContextPool::Instance().RegisterSchedule(schedule->GetScheduleId(), GetContextId());
+        }
+    }
 }
 
 std::shared_ptr<ScheduleNode> BaseContext::GetScheduleNode(uint64_t scheduleId) const
@@ -204,6 +208,34 @@ void BaseContext::OnScheduleStoped(int32_t resultCode, const std::shared_ptr<Att
 {
     OnResult(resultCode, finalResult);
     return;
+}
+
+bool BaseContext::AcquireCompletion() const
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    if (completed_) {
+        IAM_LOGW("%{public}s already completed", GetDescription());
+        return false;
+    }
+    completed_ = true;
+    return true;
+}
+
+bool BaseContext::NotifyResult(int32_t resultCode, const std::string &finishReason,
+    const Attributes &finalResult) const
+{
+    std::shared_ptr<ContextCallback> callback;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        IF_FALSE_LOGE_AND_RETURN_VAL(callback_ != nullptr, false);
+        callback = callback_;
+    }
+    if (!AcquireCompletion()) {
+        return true;
+    }
+    callback->SetTraceAuthFinishReason(finishReason);
+    callback->OnResult(resultCode, finalResult);
+    return true;
 }
 
 const char *BaseContext::GetDescription() const

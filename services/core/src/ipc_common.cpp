@@ -324,6 +324,7 @@ bool IpcCommon::CheckDirectCallerAndFirstCallerIfSet(IPCObjectStub &stub, const 
     using namespace Security::AccessToken;
     if ((firstTokenId != 0 && AccessTokenKit::VerifyAccessToken(firstTokenId, permission) != RET_SUCCESS) ||
         AccessTokenKit::VerifyAccessToken(callingTokenId, permission) != RET_SUCCESS) {
+        IAM_LOGE("failed to check permission %{public}s", permission.c_str());
         return false;
     }
     return true;
@@ -351,6 +352,7 @@ bool IpcCommon::CheckCallerIsSystemApp(IPCObjectStub &stub)
         IAM_LOGI("the caller is system application");
         return true;
     }
+    IAM_LOGE("the caller is not system application, callingType = %{public}d", callingType);
     return false;
 }
 

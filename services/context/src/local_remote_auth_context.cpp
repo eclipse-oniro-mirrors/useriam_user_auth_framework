@@ -90,11 +90,7 @@ bool LocalRemoteAuthContext::OnStart()
 void LocalRemoteAuthContext::OnTimeOut()
 {
     IAM_LOGI("%{public}s timeout", GetDescription());
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
-    Attributes attr;
-    callback_->SetTraceAuthFinishReason("LocalRemoteAuthContext OnTimeOut");
-    callback_->OnResult(ResultCode::TIMEOUT, attr);
+    NotifyResult(ResultCode::TIMEOUT, "LocalRemoteAuthContext OnTimeOut");
 }
 
 } // namespace UserAuth

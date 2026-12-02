@@ -65,6 +65,7 @@ public:
     {
         return nullptr;
     };
+    void RegisterSchedule(uint64_t scheduleId, uint64_t contextId) {};
     void StartSubscribeOsAccountSaStatus() {};
 #ifdef IAM_TEST_ENABLE
     std::vector<std::weak_ptr<Context>> SelectAll() const

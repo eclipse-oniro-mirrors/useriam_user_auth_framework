@@ -85,6 +85,9 @@ HWTEST_F(ExecutorMessengerServiceTest, ExecutorMessengerServiceTest002, TestSize
     auto context = MockContext::CreateContextWithScheduleNode(testContextId, scheduleNodeSet);
     EXPECT_NE(context, nullptr);
     EXPECT_TRUE(ContextPool::Instance().Schedule(context));
+    for (const auto &node : scheduleNodeSet) {
+        ContextPool::Instance().RegisterSchedule(node->GetScheduleId(), testContextId);
+    }
 
     result1 = service->SendData(testScheduleId1, testDstRole, testMsg);
     EXPECT_EQ(result1, GENERAL_ERROR);

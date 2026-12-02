@@ -214,7 +214,7 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
             ret = napi_set_element(env_, scheduleArr, static_cast<uint32_t>(i), scheduleObj);
             IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
         }
-        ret = napi_set_named_property(env_, eventInfo, "schedule", scheduleArr);
+        ret = napi_set_named_property(env_, eventInfo, "schedules", scheduleArr);
         IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
     }
     ret = napi_resolve_deferred(env_, promise_, eventInfo);

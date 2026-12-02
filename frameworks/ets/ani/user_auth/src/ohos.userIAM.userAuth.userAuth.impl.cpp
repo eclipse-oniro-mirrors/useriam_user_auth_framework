@@ -654,6 +654,7 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
     if (authParamInner.authTypes.size() != 1) {
         IAM_LOGE("authType must contain exactly one authentication type, typeCount:%{public}zu",
             authParamInner.authTypes.size());
+        initErrorMsg = "Parameter error. \"authType\" must contain exactly one authentication type.";
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
     if (authParamInner.remoteAuthParam.has_value() && !authParamInner.tokenSchedules.empty()) {
@@ -667,7 +668,7 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
     if (!authParamInner.tokenSchedules.empty() &&
         !UserAuth::UserAuthHelper::CheckTokenScheduleAuthType(authParamInner.authTypes[0])) {
         initErrorMsg = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is PIN,"
-            " FACE or FINGERPRINT.";
+            " FACE, FINGERPRINT or COMPANION_DEVICE.";
         return UserAuth::UserAuthResultCode::TYPE_NOT_SUPPORT;
     }
     return UserAuth::UserAuthResultCode::SUCCESS;
@@ -677,9 +678,15 @@ class SystemUserAuthInstanceImpl {
 public:
     explicit SystemUserAuthInstanceImpl(AuthParam const &authParam)
     {
-        if (!UserAuth::UserAuthAniHelper::IsSystemApiCaller()) {
+        if (!UserAuth::UserAuthHelper::IsSystemApiCaller()) {
             IAM_LOGE("getSystemUserAuthInstance is system api only");
             initResult_ = UserAuth::UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED;
+            return;
+        }
+        if (!UserAuth::UserAuthHelper::IsPermissionGranted(
+            "ohos.permission.ACCESS_USER_AUTH_INTERNAL")) {
+            IAM_LOGE("getSystemUserAuthInstance permission denied");
+            initResult_ = UserAuth::UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED;
             return;
         }
         authParamInner_.authTrustLevel = UserAuth::AuthTrustLevel::ATL1;

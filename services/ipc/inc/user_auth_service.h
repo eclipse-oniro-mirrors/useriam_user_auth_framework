@@ -149,8 +149,8 @@ private:
         const std::shared_ptr<ContextCallback> &contextCallback);
     int32_t CheckAuthPermissionAndParam(int32_t authType, const int32_t &callerType, const std::string &callerName,
         AuthTrustLevel authTrustLevel);
-    bool CheckAuthPermissionAndParam(AuthType authType, AuthTrustLevel authTrustLevel,
-        const std::shared_ptr<ContextCallback> &contextCallback, Attributes &extraInfo);
+    int32_t CheckAuthPermissionAndParam(AuthType authType, AuthTrustLevel authTrustLevel,
+        const std::shared_ptr<ContextCallback> &contextCallback);
     int32_t CheckSystemOnlyAuthParam(const IpcAuthParamInner &ipcAuthParamInner, bool hasRemoteAuthParam = false);
     int32_t CheckAuthUserParam(const IpcAuthParamInner &ipcAuthParamInner, const AuthParamInner &authParam,
         const std::optional<RemoteAuthParam> &remoteAuthParam,

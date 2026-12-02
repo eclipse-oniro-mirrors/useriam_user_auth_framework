@@ -96,7 +96,7 @@ private:
     void ProcessMessage(std::shared_ptr<SoftBusMessage> softBusMessage, std::shared_ptr<Attributes> response);
     void RefreshTraceInfo(const std::string &connectionName, int32_t msgType, bool ack, uint32_t messageSeq);
 
-    std::recursive_mutex callbackMutex_;
+    std::recursive_mutex mutex_;
     /* <messageSeq, CallbackInfo> */
     std::map<uint32_t, CallbackInfo> callbackMap_;
 

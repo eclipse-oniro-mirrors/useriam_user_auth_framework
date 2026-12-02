@@ -20,6 +20,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <vector>
 
@@ -72,6 +73,7 @@ public:
     void Process(const MetaData &metaData);
 
 private:
+    std::recursive_mutex mutex_;
     std::vector<Notify> notifierList_;
 };
 

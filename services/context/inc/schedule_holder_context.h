@@ -27,9 +27,7 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ScheduleHolderContext : public Context,
-                              public std::enable_shared_from_this<ScheduleHolderContext>,
-                              public NoCopyable {
+class ScheduleHolderContext : public Context, public NoCopyable {
 public:
     ScheduleHolderContext(uint64_t contextId, std::shared_ptr<ScheduleNode> scheduleNode);
     ~ScheduleHolderContext() override = default;

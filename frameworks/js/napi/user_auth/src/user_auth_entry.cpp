@@ -754,46 +754,47 @@ napi_value GetUserAuthInstanceV10(napi_env env, napi_callback_info info)
     return userAuthInstanceV10;
 }
 
+napi_value ReportSystemInstanceFailure(napi_env env, UserAuthApiEventReporter &reporter,
+    UserAuthResultCode code)
+{
+    napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, code));
+    reporter.ReportFailed(code);
+    return nullptr;
+}
+
 napi_value GetSystemUserAuthInstanceV10(napi_env env, napi_callback_info info)
 {
     IAM_LOGI("start");
     UserAuthApiEventReporter reporter("getSystemUserAuthInstance");
-    if (!UserAuthNapiHelper::IsSystemApiCaller()) {
+    if (!UserAuthHelper::IsSystemApiCaller()) {
         IAM_LOGE("getSystemUserAuthInstance is system api only");
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env,
-            UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED));
-        reporter.ReportFailed(UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED);
-        return nullptr;
+        return ReportSystemInstanceFailure(env, reporter, UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED);
+    }
+    if (!UserAuthHelper::IsPermissionGranted("ohos.permission.ACCESS_USER_AUTH_INTERNAL")) {
+        IAM_LOGE("getSystemUserAuthInstance permission denied");
+        return ReportSystemInstanceFailure(env, reporter, UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED);
     }
     napi_value systemUserAuthInstanceV10;
     napi_status ret = napi_new_instance(env, SystemUserAuthInstanceV10Class(env), 0, nullptr,
         &systemUserAuthInstanceV10);
     if (ret != napi_ok) {
         IAM_LOGE("napi_new_instance fail:%{public}d", ret);
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, UserAuthResultCode::GENERAL_ERROR));
-        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
-        return nullptr;
+        return ReportSystemInstanceFailure(env, reporter, UserAuthResultCode::GENERAL_ERROR);
     }
     SystemUserAuthInstanceNapi *systemUserAuthInstance = nullptr;
     ret = napi_unwrap(env, systemUserAuthInstanceV10, reinterpret_cast<void **>(&systemUserAuthInstance));
     if (ret != napi_ok) {
         IAM_LOGE("napi_unwrap fail");
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, UserAuthResultCode::GENERAL_ERROR));
-        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
-        return nullptr;
+        return ReportSystemInstanceFailure(env, reporter, UserAuthResultCode::GENERAL_ERROR);
     }
     if (systemUserAuthInstance == nullptr) {
         IAM_LOGE("systemUserAuthInstance is null");
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, UserAuthResultCode::GENERAL_ERROR));
-        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
-        return nullptr;
+        return ReportSystemInstanceFailure(env, reporter, UserAuthResultCode::GENERAL_ERROR);
     }
     UserAuthResultCode code = systemUserAuthInstance->Init(env, info);
     if (code != UserAuthResultCode::SUCCESS) {
         IAM_LOGE("Init fail:%{public}d", static_cast<int32_t>(code));
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, code));
-        reporter.ReportFailed(code);
-        return nullptr;
+        return ReportSystemInstanceFailure(env, reporter, code);
     }
 
     IAM_LOGI("GetSystemUserAuthInstanceV10 SUCCESS");

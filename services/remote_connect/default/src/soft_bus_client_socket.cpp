@@ -39,6 +39,7 @@ ClientSocket::ClientSocket(const int32_t socketId)
 
 ClientSocket::~ClientSocket()
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (keepAliveTimerId_.has_value()) {
         RelativeTimer::GetInstance().Unregister(keepAliveTimerId_.value());
     }
@@ -132,6 +133,7 @@ void ClientSocket::SetNetworkId(const std::string &networkId)
 
 void ClientSocket::RefreshKeepAliveTimer()
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (keepAliveTimerId_.has_value()) {
         RelativeTimer::GetInstance().Unregister(keepAliveTimerId_.value());
     }

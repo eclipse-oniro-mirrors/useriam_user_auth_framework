@@ -1030,6 +1030,8 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuth005, TestSize.Level0)
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
     IpcCommon::SetSkipUserFlag(true);
     ret = service->Auth(testApiVersion, ipcAuthParamInner, callbackInterface, contextId);
+    // the HAP caller with a skipped (non-foreground) application check is rejected
+    // before caller-id resolution
     EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
     IpcCommon::SetSkipUserFlag(false);
     IpcCommon::DeleteAllPermission();
@@ -1039,7 +1041,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser001, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
-        .userId = 125,
+        .userId = INVALID_USER_ID,
         .challenge = {1, 2, 3, 4},
         .authType = FACE,
         .authTrustLevel = ATL2,
@@ -1064,7 +1066,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser002, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
-        .userId = 125,
+        .userId = INVALID_USER_ID,
         .challenge = {1, 2, 3, 4},
         .authType = FACE,
         .authTrustLevel = ATL2,
@@ -1082,10 +1084,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser002, TestSize.Level0)
 
     testCallback = sptr<MockUserAuthCallback>(new (std::nothrow) MockUserAuthCallback());
     EXPECT_NE(testCallback, nullptr);
+    EXPECT_CALL(*testCallback, OnResult(TRUST_LEVEL_NOT_SUPPORT, _)).Times(1);
     authParam.authTrustLevel = static_cast<AuthTrustLevel>(90000);
     callbackInterface = testCallback;
     ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
+    EXPECT_EQ(ret, TRUST_LEVEL_NOT_SUPPORT);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     IpcCommon::DeleteAllPermission();
 }
@@ -1115,7 +1118,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser003, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
-        .userId = 125,
+        .userId = INVALID_USER_ID,
         .challenge = {1, 2, 3, 4},
         .authType = FACE,
         .authTrustLevel = ATL2,
@@ -1448,11 +1451,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceIdentify002, TestSize.Level0)
 
     testCallback = sptr<MockUserAuthCallback>(new (std::nothrow) MockUserAuthCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnResult(_, _)).Times(1);
+    EXPECT_CALL(*testCallback, OnResult(TYPE_NOT_SUPPORT, _)).Times(1);
     testAuthType = PIN;
     callbackInterface = testCallback;
-    ret =  service.Identify(testChallenge, testAuthType, callbackInterface, contextId);
-    EXPECT_EQ(ret, GENERAL_ERROR);
+    ret = service.Identify(testChallenge, testAuthType, callbackInterface, contextId);
+    EXPECT_EQ(ret, TYPE_NOT_SUPPORT);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     IpcCommon::DeleteAllPermission();
 }
@@ -2111,9 +2114,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceQueryReusableAuthResultTest, TestSi
     ipcAuthParamInner.userId = 110;
     ipcAuthParamInner.authTrustLevel = ATL3;
     IpcCommon::SetSkipUserFlag(true);
-    EXPECT_EQ(service->QueryReusableAuthResult(ipcAuthParamInner, token), GENERAL_ERROR);
+    // a non-invalid userId counts as specified even with the flag cleared, so caller-id
+    // resolution is skipped and the empty reuse store rejects with INVALID_PARAMETERS
+    EXPECT_EQ(service->QueryReusableAuthResult(ipcAuthParamInner, token), INVALID_PARAMETERS);
     IpcCommon::SetSkipUserFlag(false);
-    EXPECT_EQ(service->QueryReusableAuthResult(ipcAuthParamInner, token), GENERAL_ERROR);
+    EXPECT_EQ(service->QueryReusableAuthResult(ipcAuthParamInner, token), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
 } // namespace UserAuth

@@ -289,7 +289,7 @@ ResultCode VerifyAuthTokenSyncInner(array_view<uint8_t> authToken, double allowa
         std::vector<userAuth::TokenRedemptionSchedule> schedules;
         IF_FALSE_LOGE_AND_RETURN_VAL(FillAniTokenSchedules(verifyAuthTokenResult.extraInfo, schedules),
             ResultCode::GENERAL_ERROR);
-        authTokenOut.schedule = taihe::optional<taihe::array<userAuth::TokenRedemptionSchedule>>(
+        authTokenOut.schedules = taihe::optional<taihe::array<userAuth::TokenRedemptionSchedule>>(
             std::in_place_t{}, taihe::copy_data_t{}, schedules.data(), schedules.size());
     }
 

@@ -316,7 +316,7 @@ constexpr uint64_t INFINITE_DURATION = UINT64_MAX;
  * @brief Repeated windows in which a scheduled auth token can be redeemed.
  */
 struct RedemptionWindow {
-    /** Epoch ms; must not be less than 3600000 (1 hour). */
+    /** Duration in milliseconds; must not be less than 3600000 (1 hour). */
     int64_t repeatInterval {0};
     /** Duration of each window: in (0, repeatInterval) and not greater than min(600000, 15% of repeatInterval). */
     int64_t windowDuration {0};
@@ -324,15 +324,17 @@ struct RedemptionWindow {
 
 /**
  * @brief One schedule declared by a scheduled auth token.
+ * Start and end use local wall-clock milliseconds (Unix time in milliseconds plus the local UTC offset).
+ * Schedules may overlap and appear in any order. Only the last entry may omit its end time.
  */
 struct TokenSchedule {
     /** false = schedule starts at issuance. */
     bool hasValidStartTime {false};
-    /** Start time S, epoch ms; valid only when hasValidStartTime. */
+    /** Start time S, local wall-clock ms; valid only when hasValidStartTime. */
     int64_t validStartTime {0};
     /** false = no time limit. */
     bool hasValidEndTime {false};
-    /** End time (exclusive) E, epoch ms; valid only when hasValidEndTime. */
+    /** End time (exclusive) E, local wall-clock ms; valid only when hasValidEndTime. */
     int64_t validEndTime {0};
     /** Nullopt = [S, E) is a single window; E - S must not exceed 86400000 (24 hours). */
     std::optional<RedemptionWindow> windowConfig;

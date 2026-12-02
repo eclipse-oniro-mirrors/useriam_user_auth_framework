@@ -110,11 +110,11 @@ struct IpcExecutorRegisterInfo {
 struct IpcTokenSchedule {
     /** Whether validStartTime is specified; false means the schedule starts at issuance */
     boolean hasValidStartTime;
-    /** Schedule window valid start time, epoch milliseconds */
+    /** Schedule window valid start time, local wall-clock milliseconds */
     long validStartTime;
     /** Whether validEndTime is specified; false means no time limit */
     boolean hasValidEndTime;
-    /** Schedule window valid end time (exclusive), epoch milliseconds */
+    /** Schedule window valid end time (exclusive), local wall-clock milliseconds */
     long validEndTime;
     /** Whether the schedule declares windowConfig (repeated redemption windows) */
     boolean hasWindowConfig;

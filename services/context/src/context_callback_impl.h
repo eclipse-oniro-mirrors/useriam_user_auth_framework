@@ -16,6 +16,8 @@
 #ifndef CONTEXT_CALLBACK_IMPL_H
 #define CONTEXT_CALLBACK_IMPL_H
 
+#include <atomic>
+
 #include "iam_hitrace_helper.h"
 #include "iam_defines.h"
 #include "timing_tracer.h"
@@ -74,6 +76,7 @@ private:
     ContextCallbackNotifyListener::MetaData metaData_;
     std::shared_ptr<IamHitraceHelper> iamHitraceHelper_;
     TimingTracer timingTracer_;
+    std::atomic<bool> isResultDelivered_ {false};
 };
 } // namespace UserAuth
 } // namespace UserIam

@@ -553,7 +553,6 @@ int32_t UserAuthService::Auth(int32_t apiVersion, const IpcAuthParamInner &ipcAu
         IAM_LOGE("contextCallback is nullptr");
         return GENERAL_ERROR;
     }
-    Attributes extraInfo;
     Authentication::AuthenticationPara para = {};
     if ((!IpcCommon::GetCallerName(*this, para.callerName, para.callerType))) {
         IAM_LOGE("get bundle name fail");
@@ -574,9 +573,7 @@ int32_t UserAuthService::Auth(int32_t apiVersion, const IpcAuthParamInner &ipcAu
     int32_t userId = INVALID_USER_ID;
     if (IpcCommon::GetCallingUserId(*this, userId) != SUCCESS) {
         IAM_LOGE("get callingUserId failed");
-        contextCallback->SetTraceAuthFinishReason("UserAuthService Auth GetCallingUserId fail");
-        contextCallback->OnResult(GENERAL_ERROR, extraInfo);
-        return CHECK_PERMISSION_FAILED;
+        return NotifyAuthFail(contextCallback, GENERAL_ERROR, "UserAuthService Auth GetCallingUserId fail");
     }
     contextCallback->SetTraceUserId(userId);
     para.tokenId = IpcCommon::GetAccessTokenId(*this);
@@ -657,35 +654,34 @@ uint64_t UserAuthService::StartLocalRemoteAuthContext(Authentication::Authentica
     return context->GetContextId();
 }
 
-bool UserAuthService::CheckAuthPermissionAndParam(AuthType authType, AuthTrustLevel authTrustLevel,
-    const std::shared_ptr<ContextCallback> &contextCallback, Attributes &extraInfo)
+int32_t UserAuthService::CheckAuthPermissionAndParam(AuthType authType, AuthTrustLevel authTrustLevel,
+    const std::shared_ptr<ContextCallback> &contextCallback)
 {
     if (!CheckAuthTrustLevel(authTrustLevel, authType)) {
         IAM_LOGE("authTrustLevel is not in correct range");
-        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser CheckAuthTrustLevel fail");
-        contextCallback->OnResult(TRUST_LEVEL_NOT_SUPPORT, extraInfo);
-        return false;
+        return NotifyAuthFail(contextCallback, TRUST_LEVEL_NOT_SUPPORT,
+            "UserAuthService AuthUser CheckAuthTrustLevel fail");
     }
     if (!IpcCommon::CheckPermission(*this, ACCESS_USER_AUTH_INTERNAL_PERMISSION)) {
         IAM_LOGE("failed to check permission");
-        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser CheckPermission fail");
-        contextCallback->OnResult(CHECK_PERMISSION_FAILED, extraInfo);
-        return false;
+        return NotifyAuthFail(contextCallback, CHECK_PERMISSION_FAILED,
+            "UserAuthService AuthUser CheckPermission fail");
     }
-    return true;
+    return SUCCESS;
 }
 
 int32_t UserAuthService::CheckSystemOnlyAuthParam(const IpcAuthParamInner &ipcAuthParamInner, bool hasRemoteAuthParam)
 {
-    bool hasSystemOnlyField = ipcAuthParamInner.hasAdditionalInfo || !ipcAuthParamInner.tokenSchedules.empty() ||
-        ipcAuthParamInner.authIntent >= AuthIntent::QUESTION_AUTH || !ipcAuthParamInner.credentialIdList.empty() ||
-        hasRemoteAuthParam;
     bool isSudoNativeRootCaller = ipcAuthParamInner.authIntent == AuthIntent::SUDO_PIN_AUTH &&
         IpcCommon::IsCallingNativeRoot();
+    bool hasSystemOnlyField = ipcAuthParamInner.hasAdditionalInfo ||
+        !ipcAuthParamInner.tokenSchedules.empty() ||
+        ipcAuthParamInner.authIntent >= AuthIntent::QUESTION_AUTH || !ipcAuthParamInner.credentialIdList.empty() ||
+        hasRemoteAuthParam;
     if (hasSystemOnlyField && !IpcCommon::IsSystemCaller(*this) && !isSudoNativeRootCaller) {
         IAM_LOGE("system-only auth param rejected: not system caller nor sudo native root, "
-            "hasAdditionalInfo:%{public}d, scheduleCount:%{public}zu, authIntent:%{public}d, "
-            "credentialIdCount:%{public}zu, hasRemoteAuthParam:%{public}d",
+            "hasAdditionalInfo:%{public}d, scheduleCount:%{public}zu, "
+            "authIntent:%{public}d, credentialIdCount:%{public}zu, hasRemoteAuthParam:%{public}d",
             ipcAuthParamInner.hasAdditionalInfo,
             ipcAuthParamInner.tokenSchedules.size(), ipcAuthParamInner.authIntent,
             ipcAuthParamInner.credentialIdList.size(), hasRemoteAuthParam);
@@ -830,9 +826,9 @@ int32_t UserAuthService::FillAuthenticationPara(const AuthParamInner &authParam,
     }
     contextCallback->SetTraceCallerName(para.callerName);
     contextCallback->SetTraceCallerType(para.callerType);
-    if (CheckAuthPermissionAndParam(authParam.authType, authParam.authTrustLevel, contextCallback,
-        extraInfo) == false) {
-        return CHECK_PERMISSION_FAILED;
+    int32_t checkRet = CheckAuthPermissionAndParam(authParam.authType, authParam.authTrustLevel, contextCallback);
+    if (checkRet != SUCCESS) {
+        return checkRet;
     }
     para.tokenId = IpcCommon::GetAccessTokenId(*this);
     if (authParam.userId == INVALID_USER_ID) {
@@ -1119,9 +1115,7 @@ int32_t UserAuthService::Identify(const std::vector<uint8_t> &challenge, int32_t
     contextCallback->SetSystemApiCaller(IpcCommon::IsSystemCaller(*this) || IpcCommon::IsCallingNativeRoot());
     if (static_cast<AuthType>(authType) == PIN) {
         IAM_LOGE("type not support %{public}d", authType);
-        contextCallback->SetTraceAuthFinishReason("UserAuthService Identify IsAuthTypeEnable fail");
-        contextCallback->OnResult(TYPE_NOT_SUPPORT, extraInfo);
-        return GENERAL_ERROR;
+        return NotifyAuthFail(contextCallback, TYPE_NOT_SUPPORT, "UserAuthService Identify IsAuthTypeEnable fail");
     }
     if (!IpcCommon::CheckPermission(*this, ACCESS_USER_AUTH_INTERNAL_PERMISSION)) {
         IAM_LOGE("failed to check permission");
@@ -2129,7 +2123,7 @@ int32_t UserAuthService::NotifyEnterpriseAccountAuthSuccess(int32_t userId, cons
 void UserAuthService::InitAuthParam(const IpcAuthParamInner &ipcAuthParam, AuthParamInner &authParam)
 {
     authParam.userId = ipcAuthParam.userId;
-    authParam.isUserIdSpecified = ipcAuthParam.isUserIdSpecified;
+    authParam.isUserIdSpecified = ipcAuthParam.isUserIdSpecified || ipcAuthParam.userId != INVALID_USER_ID;
     authParam.challenge = ipcAuthParam.challenge;
     authParam.authType = static_cast<AuthType>(ipcAuthParam.authType);
     authParam.authTypes.resize(ipcAuthParam.authTypes.size());

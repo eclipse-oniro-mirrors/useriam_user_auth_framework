@@ -126,16 +126,21 @@ HWTEST_F(ContextPoolTest, ContextSelectScheduleNodeByScheduleId, TestSize.Level0
     auto &pool = ContextPool::Instance();
     auto context1 = MockContext::CreateContextWithScheduleNode(CONTEXT_ID1, {SCHEDULE_ID1});
     EXPECT_EQ(pool.Schedule(context1), true);
-    auto context2 = MockContext::CreateContextWithScheduleNode(CONTEXT_ID2, {SCHEDULE_ID2});
+    EXPECT_NO_THROW(pool.RegisterSchedule(SCHEDULE_ID1, CONTEXT_ID1));
+    const std::set<uint64_t> scheduleIds {SCHEDULE_ID1, SCHEDULE_ID2};
+    auto context2 = MockContext::CreateContextWithScheduleNode(CONTEXT_ID2, scheduleIds);
     EXPECT_EQ(pool.Schedule(context2), true);
+    EXPECT_NO_THROW(pool.RegisterSchedule(SCHEDULE_ID2, CONTEXT_ID2));
 
     EXPECT_EQ(pool.SelectScheduleNodeByScheduleId(302), nullptr);
     EXPECT_NE(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID1), nullptr);
+    pool.RegisterSchedule(SCHEDULE_ID1, CONTEXT_ID2);
     EXPECT_EQ(pool.Delete(CONTEXT_ID1), true);
-    EXPECT_EQ(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID1), nullptr);
+    EXPECT_NE(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID1), nullptr);
 
     EXPECT_NE(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID2), nullptr);
     EXPECT_EQ(pool.Delete(CONTEXT_ID2), true);
+    EXPECT_EQ(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID1), nullptr);
     EXPECT_EQ(pool.SelectScheduleNodeByScheduleId(SCHEDULE_ID2), nullptr);
 }
 

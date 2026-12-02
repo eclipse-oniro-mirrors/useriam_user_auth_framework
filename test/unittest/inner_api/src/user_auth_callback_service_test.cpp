@@ -119,6 +119,26 @@ HWTEST_F(UserAuthCallbackServiceTest, UserAuthCallbackServiceTest003, TestSize.L
     service->OnAcquireInfo(testModule, testAcquireInfo, testExtraInfo.Serialize());
 }
 
+HWTEST_F(UserAuthCallbackServiceTest, UserAuthCallbackServiceTest004, TestSize.Level0)
+{
+    int32_t testResult = FAIL;
+    Attributes testExtraInfo;
+
+    auto authCallback = Common::MakeShared<MockAuthenticationCallback>();
+    EXPECT_NE(authCallback, nullptr);
+    EXPECT_CALL(*authCallback, OnResult(_, _)).Times(1);
+    ON_CALL(*authCallback, OnResult)
+        .WillByDefault(
+            [&testResult](int32_t result, const Attributes &extraInfo) {
+                EXPECT_EQ(result, testResult);
+            }
+        );
+    auto service = Common::MakeShared<UserAuthCallbackService>(authCallback);
+    EXPECT_NE(service, nullptr);
+    service->OnResult(testResult, testExtraInfo.Serialize());
+    service->OnResult(testResult, testExtraInfo.Serialize());
+}
+
 void UserAuthCallbackServiceTest::OnAcquireInfoForWait(int32_t testAcquireInfo,
     const std::shared_ptr<UserAuthModalInnerCallback> &modalInnerCallback)
 {

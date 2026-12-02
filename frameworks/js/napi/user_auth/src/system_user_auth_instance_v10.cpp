@@ -81,7 +81,7 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Init(napi_env env, napi_callback_
     }
     if (!authParam_.tokenSchedules.empty() && !UserAuthHelper::CheckTokenScheduleAuthType(authParam_.authTypes[0])) {
         std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is"
-            " PIN, FACE or FINGERPRINT.";
+            " PIN, FACE, FINGERPRINT or COMPANION_DEVICE.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::TYPE_NOT_SUPPORT, msgStr);
     }
 

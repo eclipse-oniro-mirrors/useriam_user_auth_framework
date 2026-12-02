@@ -282,6 +282,7 @@ int32_t RemoteExecutorStub::ProcBeginExecuteRequest(Attributes &attr, RemoteExec
     bool addContextRet = ContextPool::Instance().Schedule(context);
     IF_FALSE_LOGE_AND_RETURN_VAL(addContextRet, GENERAL_ERROR);
     contextId_ = context->GetContextId();
+    ContextPool::Instance().RegisterSchedule(scheduleInfo.scheduleId, contextId_.value());
 
     bool setExtraInfo = attr.SetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, scheduleInfo.executorMessages[0]);
     IF_FALSE_LOGE_AND_RETURN_VAL(setExtraInfo, GENERAL_ERROR);

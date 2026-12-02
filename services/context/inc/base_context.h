@@ -71,6 +71,9 @@ protected:
     void ExitWait(StageId id);
     std::vector<std::shared_ptr<ScheduleNode>> GetScheduleList() const;
     void SetScheduleList(std::vector<std::shared_ptr<ScheduleNode>> &scheduleList);
+    bool AcquireCompletion() const;
+    bool NotifyResult(int32_t resultCode, const std::string &finishReason,
+        const Attributes &finalResult = Attributes()) const;
     std::shared_ptr<ContextCallback> callback_ = nullptr;
     bool isPrimaryContext_ = false;
     bool isSceneboardCaller_ = false;
@@ -82,7 +85,7 @@ private:
     std::string description_;
     bool hasStarted_ = false;
     bool stopRequested_ = false;
-    bool startFailDelivered_ = false;
+    mutable bool completed_ = false;
     mutable std::recursive_mutex mutex_;
     int32_t latestError_ = ResultCode::GENERAL_ERROR;
     std::vector<std::shared_ptr<ScheduleNode>> scheduleList_;

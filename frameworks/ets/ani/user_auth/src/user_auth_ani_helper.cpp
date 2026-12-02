@@ -100,20 +100,6 @@ bool UserAuthAniHelper::ConvertUserAuthTipCode(int32_t userAuthTipCode, userAuth
     }
 }
 
-bool UserAuthAniHelper::IsSystemApiCaller()
-{
-    uint64_t fullTokenId = IPCSkeleton::GetSelfTokenID();
-    Security::AccessToken::AccessTokenID tokenId =
-        static_cast<Security::AccessToken::AccessTokenID>(fullTokenId);
-    if (Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
-        Security::AccessToken::TOKEN_NATIVE) {
-        return true;
-    }
-    return Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(fullTokenId) &&
-        Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
-        Security::AccessToken::TOKEN_HAP;
-}
-
 UserAuthResultCode UserAuthAniHelper::ThrowBusinessError(UserAuthResultCode error)
 {
     return ThrowBusinessError(error, "");
