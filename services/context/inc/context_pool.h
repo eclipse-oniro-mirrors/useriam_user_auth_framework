@@ -45,6 +45,7 @@ public:
     virtual std::weak_ptr<Context> Select(uint64_t contextId) const = 0;
     virtual std::vector<std::weak_ptr<Context>> Select(ContextType contextType) const = 0;
     virtual std::shared_ptr<ScheduleNode> SelectScheduleNodeByScheduleId(uint64_t scheduleId) = 0;
+    virtual void RegisterSchedule(uint64_t scheduleId, uint64_t contextId) = 0;
     virtual void StartSubscribeOsAccountSaStatus() = 0;
 #ifdef IAM_TEST_ENABLE
     virtual std::vector<std::weak_ptr<Context>> SelectAll() const = 0;

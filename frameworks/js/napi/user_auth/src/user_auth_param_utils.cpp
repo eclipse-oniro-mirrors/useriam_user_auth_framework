@@ -110,6 +110,39 @@ bool IsNullOrUndefined(napi_env env, napi_value value)
         UserAuthNapiHelper::CheckNapiType(env, value, napi_undefined) == napi_ok;
 }
 
+UserAuthResultCode InitWidgetTexts(napi_env env, napi_value value,
+    SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt)
+{
+    if (!UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_TITLE)) {
+        IAM_LOGE("propertyName: %{public}s not exists.", WIDGET_PARAM_TITLE.c_str());
+        std::string msgStr = "Parameter error. \"title\" is a mandatory parameter and is left unspecified.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
+    std::string title = UserAuthNapiHelper::GetStringPropertyUtf8(env, value, WIDGET_PARAM_TITLE);
+    if (title == "" || UserAuthHelper::GetUtf8CharCount(title) > TITLE_MAX) {
+        IAM_LOGE("title is invalid. size: %{public}zu", UserAuthHelper::GetUtf8CharCount(title));
+        std::string msgStr = title == ""
+            ? "Parameter error. The type of \"title\" must be string."
+            : "Parameter error. The length of \"title\" cannot exceed 500.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
+    widgetParamExt.title = title;
+
+    if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_NAVIBTNTEXT)) {
+        std::string naviBtnTxt = UserAuthNapiHelper::GetStringPropertyUtf8(env, value, WIDGET_PARAM_NAVIBTNTEXT);
+        if (naviBtnTxt == "" || UserAuthHelper::GetUtf8CharCount(naviBtnTxt) > WidgetType::BUTTON_MAX) {
+            IAM_LOGE("navigation button text is invalid, size: %{public}zu",
+                UserAuthHelper::GetUtf8CharCount(naviBtnTxt));
+            std::string msgStr = naviBtnTxt == ""
+                ? "Parameter error. The type of \"navigationButtonText\" must be string."
+                : "Parameter error. The length of \"navigationButtonText\" cannot exceed 60.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        }
+        widgetParamExt.navigationButtonText = naviBtnTxt;
+    }
+    return UserAuthResultCode::SUCCESS;
+}
+
 UserAuthParamUtils::UserAuthParamUtils(AuthApiContract contract) : contract_(contract)
 {
 }
@@ -125,16 +158,19 @@ UserAuthResultCode UserAuthParamUtils::ParamVerifyFailedCode() const
 UserAuthResultCode UserAuthParamUtils::InitChallenge(napi_env env, napi_value value, AuthParamInner &authParam)
 {
     authParam.challenge.clear();
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, value, napi_null);
-    if (ret == napi_ok) {
-        IAM_LOGI("challenge is null");
+    if (IsNullOrUndefined(env, value)) {
+        IAM_LOGI("challenge is null or undefined");
         std::string msgStr = "Parameter error. The type of \"challenge\" must be Uint8Array.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    ret = UserAuthNapiHelper::GetUint8ArrayValue(env, value, MAX_CHALLENG_LEN, authParam.challenge);
+    napi_status ret = UserAuthNapiHelper::GetUint8ArrayValue(env, value, MAX_CHALLENG_LEN, authParam.challenge);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint8ArrayValue fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The length of \"challenge\" connot exceed 32.";
+        if (ret == napi_array_expected || ret == napi_invalid_arg) {
+            std::string msgStr = "Parameter error. The type of \"challenge\" must be Uint8Array.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        }
+        std::string msgStr = "Parameter error. The length of \"challenge\" cannot exceed 32.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     IAM_LOGI("challenge size:%{public}zu", authParam.challenge.size());
@@ -193,14 +229,13 @@ UserAuthResultCode UserAuthParamUtils::InitAuthType(napi_env env, napi_value val
 
 UserAuthResultCode UserAuthParamUtils::InitAuthTrustLevel(napi_env env, napi_value value, AuthParamInner &authParam)
 {
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, value, napi_null);
-    if (ret == napi_ok) {
-        IAM_LOGI("authTrustLevel is null");
+    if (IsNullOrUndefined(env, value)) {
+        IAM_LOGI("authTrustLevel is null or undefined");
         std::string msgStr = "Parameter error. The type of \"authTrustLevel\" must be number.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     uint32_t authTrustLevel;
-    ret = UserAuthNapiHelper::GetUint32Value(env, value, authTrustLevel);
+    napi_status ret = UserAuthNapiHelper::GetUint32Value(env, value, authTrustLevel);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
         std::string msgStr = "Parameter error. The type of \"authTrustLevel\" must be number.";
@@ -289,9 +324,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessUserId(napi_env env, napi_value va
 
 UserAuthResultCode UserAuthParamUtils::InitAuthParam(napi_env env, napi_value value, AuthParamInner &authParam)
 {
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, value, napi_null);
-    if (ret == napi_ok) {
-        IAM_LOGI("authParam is null");
+    if (IsNullOrUndefined(env, value)) {
+        IAM_LOGI("authParam is null or undefined");
         std::string msgStr = "Parameter error. \"authParam\" is a mandatory parameter and is left unspecified.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
@@ -408,45 +442,25 @@ UserAuthResultCode UserAuthParamUtils::InitWidgetParam(napi_env env, napi_value 
     SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt,
     std::shared_ptr<AbilityRuntime::Context> &abilityContext, sptr<OHOS::Rosen::Window> &window)
 {
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, value, napi_null);
-    if (ret == napi_ok) {
-        IAM_LOGE("widgetParam is null");
+    if (IsNullOrUndefined(env, value)) {
+        IAM_LOGE("widgetParam is null or undefined");
         std::string msgStr = "Parameter error. \"widgetParam\" is a mandatory parameter and is left unspecified.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 
-    if (!UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_TITLE)) {
-        IAM_LOGE("propertyName: %{public}s not exists.", WIDGET_PARAM_TITLE.c_str());
-        std::string msgStr = "Parameter error. \"title\" is a mandatory parameter and is left unspecified.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
-    }
-    std::string title = UserAuthNapiHelper::GetStringPropertyUtf8(env, value, WIDGET_PARAM_TITLE);
-    if (title == "" || UserAuthHelper::GetUtf8CharCount(title) > TITLE_MAX) {
-        IAM_LOGE("title is invalid. size: %{public}zu", UserAuthHelper::GetUtf8CharCount(title));
-        std::string msgStr = "Parameter error. The length of \"title\" connot exceed 500.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
-    }
-    widgetParamExt.title = title;
-
-    if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_NAVIBTNTEXT)) {
-        std::string naviBtnTxt = UserAuthNapiHelper::GetStringPropertyUtf8(env, value, WIDGET_PARAM_NAVIBTNTEXT);
-        if (naviBtnTxt == "" || UserAuthHelper::GetUtf8CharCount(naviBtnTxt) > WidgetType::BUTTON_MAX) {
-            IAM_LOGE("navigation button text is invalid, size: %{public}zu",
-                UserAuthHelper::GetUtf8CharCount(naviBtnTxt));
-            std::string msgStr = "Parameter error. The length of \"navigationButtonText\" connot exceed 60.";
-            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
-        }
-        widgetParamExt.navigationButtonText = naviBtnTxt;
+    UserAuthResultCode errorCode = InitWidgetTexts(env, value, widgetParamExt);
+    if (errorCode != UserAuthResultCode::SUCCESS) {
+        return errorCode;
     }
 
-    UserAuthResultCode errorCode = ProcessWindowMode(env, value, widgetParamExt);
+    errorCode = ProcessWindowMode(env, value, widgetParamExt);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
 
     // appWindow is system-api-only and never crosses IPC; reject non-system callers here.
     if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_WINDOW) &&
-        !UserAuthNapiHelper::IsSystemApiCaller()) {
+        !UserAuthHelper::IsSystemApiCaller()) {
         IAM_LOGE("appWindow used by non-system caller");
         std::string msgStr = "Permission denied. \"appWindow\" is a system api only parameter.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED, msgStr);

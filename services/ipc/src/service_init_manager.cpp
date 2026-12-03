@@ -299,6 +299,11 @@ void ServiceInitManager::OnEngineUnavailableImpl()
 
 void ServiceInitManager::OnAccessTokenReadyImpl()
 {
+    if (!fwkReady_) {
+        // Ignore late event arrived after deinit
+        IAM_LOGI("access token ready while fwk not ready, ignore");
+        return;
+    }
     IAM_LOGI("access token ready");
     accessTokenReady_ = true;
     CheckAllFlags();

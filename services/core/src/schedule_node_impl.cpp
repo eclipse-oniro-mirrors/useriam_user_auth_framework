@@ -168,7 +168,7 @@ ScheduleNode::State ScheduleNodeImpl::GetCurrentScheduleState() const
 
 std::shared_ptr<ScheduleNodeCallback> ScheduleNodeImpl::GetScheduleCallback()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     return info_.callback;
 }
 
@@ -179,7 +179,7 @@ int32_t ScheduleNodeImpl::GetAuthIntent() const
 
 void ScheduleNodeImpl::ClearScheduleCallback()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     info_.callback = nullptr;
 }
 
@@ -187,7 +187,7 @@ bool ScheduleNodeImpl::StartSchedule()
 {
     iamHitraceHelper_ = Common::MakeShared<IamHitraceHelper>(GetDescription());
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         resourceNodePoolListener_ = Common::MakeShared<ScheduleResourceNodeListener>(weak_from_this());
         IF_FALSE_LOGE_AND_RETURN_VAL(resourceNodePoolListener_ != nullptr, false);
         bool registerRet = ResourceNodePool::Instance().RegisterResourceNodePoolListener(resourceNodePoolListener_);
@@ -207,7 +207,7 @@ bool ScheduleNodeImpl::StopSchedule()
 
 bool ScheduleNodeImpl::StopSchedule(ResultCode errorCode)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
 
     SetFwkResultCode(errorCode);
     IAM_LOGI("stop schedule %{public}s, error code %{public}d", GET_MASKED_STRING(info_.scheduleId).c_str(),
@@ -252,7 +252,7 @@ bool ScheduleNodeImpl::SendMessage(ExecutorRole dstRole, const std::vector<uint8
 
 bool ScheduleNodeImpl::ContinueSchedule(ResultCode resultCode, const std::shared_ptr<Attributes> &finalResult)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     SetExecutorResultCode(resultCode);
     SetScheduleResult(finalResult);
     return TryKickMachine(E_SCHEDULE_RESULT_RECEIVED);
@@ -353,22 +353,25 @@ bool ScheduleNodeImpl::TryKickMachine(Event event)
 
 void ScheduleNodeImpl::SetFwkResultCode(int32_t resultCode)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     fwkResultCode_ = resultCode;
 }
 
 void ScheduleNodeImpl::SetExecutorResultCode(int32_t resultCode)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     executorResultCode_ = resultCode;
 }
 
 void ScheduleNodeImpl::SetScheduleResult(const std::shared_ptr<Attributes> &scheduleResult)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     scheduleResult_ = scheduleResult;
 }
 
 void ScheduleNodeImpl::StartTimer()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (info_.expiredTime == 0 || timerId_ != 0) {
         return;
     }
@@ -379,7 +382,7 @@ void ScheduleNodeImpl::StartTimer()
             if (self == nullptr) {
                 return;
             }
-            std::lock_guard<std::mutex> lock(self->mutex_);
+            std::lock_guard<std::recursive_mutex> lock(self->mutex_);
             self->SetFwkResultCode(TIMEOUT);
             self->TryKickMachine(E_TIME_OUT);
         },
@@ -388,7 +391,7 @@ void ScheduleNodeImpl::StartTimer()
 
 void ScheduleNodeImpl::StopTimer()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (timerId_ == 0) {
         return;
     }
@@ -549,9 +552,15 @@ void ScheduleNodeImpl::OnScheduleFinished(FiniteStateMachine &machine, uint32_t 
 
     iamHitraceHelper_ = nullptr;
 
-    int32_t result = fwkResultCode_.value_or(executorResultCode_);
+    int32_t result;
+    std::shared_ptr<Attributes> scheduleResult;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        result = fwkResultCode_.value_or(executorResultCode_);
+        scheduleResult = scheduleResult_;
+    }
     IAM_LOGD("schedule result = %{public}d", result);
-    callback->OnScheduleStoped(result, scheduleResult_);
+    callback->OnScheduleStoped(result, scheduleResult);
     ClearScheduleCallback();
 }
 } // namespace UserAuth

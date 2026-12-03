@@ -424,7 +424,7 @@ UserAuthResultCode UserAuthParamUtils::InitWidgetParam(userAuth::WidgetParam con
     }
 
     // appWindow is system-api-only and never crosses IPC; reject non-system callers here.
-    if (widgetParam.appWindow.has_value() && !UserAuthAniHelper::IsSystemApiCaller()) {
+    if (widgetParam.appWindow.has_value() && !UserAuthHelper::IsSystemApiCaller()) {
         IAM_LOGE("appWindow used by non-system caller");
         return UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED;
     }

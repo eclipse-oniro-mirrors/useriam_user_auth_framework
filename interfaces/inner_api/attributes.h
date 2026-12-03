@@ -220,9 +220,11 @@ public:
         ATTR_CAMERA_STATUS  = 100097,
         /* Pin abandon flag, the value type is bool */
         ATTR_ABANDON_FLAG = 100098,
-        /** Schedule window valid start time of a scheduled auth token, the value type is int64_t (epoch ms). */
+        /** Schedule window valid start time of a scheduled auth token, the value type is int64_t
+         * (local wall-clock ms). */
         ATTR_TOKEN_SCHEDULE_VALID_START = 100099,
-        /** Schedule window valid end time of a scheduled auth token, the value type is int64_t (epoch ms). */
+        /** Schedule window valid end time of a scheduled auth token, the value type is int64_t
+         * (local wall-clock ms). */
         ATTR_TOKEN_SCHEDULE_VALID_END = 100100,
         /** Repeat interval between schedule windows, the value type is int64_t (ms). */
         ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL = 100101,

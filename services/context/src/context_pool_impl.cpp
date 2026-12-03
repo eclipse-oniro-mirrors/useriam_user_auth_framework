@@ -68,6 +68,7 @@ public:
     std::weak_ptr<Context> Select(uint64_t contextId) const override;
     std::vector<std::weak_ptr<Context>> Select(ContextType contextType) const override;
     std::shared_ptr<ScheduleNode> SelectScheduleNodeByScheduleId(uint64_t scheduleId) override;
+    void RegisterSchedule(uint64_t scheduleId, uint64_t contextId) override;
     void StartSubscribeOsAccountSaStatus() override;
 #ifdef IAM_TEST_ENABLE
     std::vector<std::weak_ptr<Context>> SelectAll() const override;
@@ -86,9 +87,11 @@ private:
     static bool StopIfPooled(uint64_t contextId);
     static void StartIfPooled(uint64_t contextId);
     std::weak_ptr<Context> SelectLocked(uint64_t contextId) const;
+    void ForgetSchedules(const std::shared_ptr<Context> &context);
 
     mutable std::recursive_mutex poolMutex_;
     std::unordered_map<uint64_t, std::shared_ptr<Context>> runningContexts_;
+    std::unordered_map<uint64_t, std::weak_ptr<Context>> scheduleId2Context_;
     sptr<SystemAbilityListener> accountSaStatusListener_ {nullptr};
     std::deque<std::shared_ptr<Context>> waitingFifo_;
     std::unordered_set<uint64_t> cancelRequestedIds_;
@@ -208,10 +211,34 @@ bool ContextPoolImpl::Delete(uint64_t contextId)
             IAM_LOGE("context not found");
             return false;
         }
+        ForgetSchedules(detached);
         AdmitWaitingContextsLocked(plan);
     }
     ExecutePlan(std::move(plan));
     return true;
+}
+
+void ContextPoolImpl::RegisterSchedule(uint64_t scheduleId, uint64_t contextId)
+{
+    std::lock_guard<std::recursive_mutex> lock(poolMutex_);
+    auto context = SelectLocked(contextId).lock();
+    if (context == nullptr) {
+        return;
+    }
+    scheduleId2Context_[scheduleId] = context;
+}
+
+void ContextPoolImpl::ForgetSchedules(const std::shared_ptr<Context> &context)
+{
+    IF_FALSE_LOGE_AND_RETURN(context != nullptr);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex_);
+    for (auto iter = scheduleId2Context_.begin(); iter != scheduleId2Context_.end();) {
+        if (iter->second.lock() == context) {
+            iter = scheduleId2Context_.erase(iter);
+        } else {
+            ++iter;
+        }
+    }
 }
 
 void ContextPoolImpl::CancelAll()
@@ -280,19 +307,26 @@ std::vector<std::weak_ptr<Context>> ContextPoolImpl::Select(ContextType contextT
 
 std::shared_ptr<ScheduleNode> ContextPoolImpl::SelectScheduleNodeByScheduleId(uint64_t scheduleId)
 {
-    std::lock_guard<std::recursive_mutex> lock(poolMutex_);
-    for (const auto &[contextId, context] : runningContexts_) {
-        if (context == nullptr) {
-            continue;
-        }
-        auto node = context->GetScheduleNode(scheduleId);
-        if (node != nullptr) {
-            return node;
+    std::shared_ptr<Context> context;
+    {
+        std::lock_guard<std::recursive_mutex> lock(poolMutex_);
+        auto iter = scheduleId2Context_.find(scheduleId);
+        if (iter != scheduleId2Context_.end()) {
+            context = iter->second.lock();
+            if (context == nullptr) {
+                scheduleId2Context_.erase(iter);
+            }
         }
     }
-
-    IAM_LOGE("not found");
-    return nullptr;
+    if (context == nullptr) {
+        IAM_LOGE("not found");
+        return nullptr;
+    }
+    auto node = context->GetScheduleNode(scheduleId);
+    if (node == nullptr) {
+        IAM_LOGE("not found");
+    }
+    return node;
 }
 
 void ContextPoolImpl::StartSubscribeOsAccountSaStatus()

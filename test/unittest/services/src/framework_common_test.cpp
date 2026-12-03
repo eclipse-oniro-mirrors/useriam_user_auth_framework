@@ -16,6 +16,7 @@
 #include <chrono>
 #include <climits>
 #include <cstdint>
+#include <ctime>
 #include <gtest/gtest.h>
 
 #include "attributes.h"
@@ -52,6 +53,15 @@ namespace {
 constexpr int64_t MIN_REPEAT_INTERVAL_MS = 60LL * 60 * 1000; // 1h
 constexpr int64_t MAX_WINDOW_DURATION_MS = 10LL * 60 * 1000; // 10min
 constexpr int64_t TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT = 15;
+
+int64_t GetLocalWallClockTimeMs()
+{
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    const std::time_t seconds = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+    std::tm localTime {};
+    EXPECT_NE(localtime_r(&seconds, &localTime), nullptr);
+    return std::chrono::duration_cast<std::chrono::milliseconds>(now).count() + localTime.tm_gmtoff * 1000LL;
+}
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperGetUtf8CharCount, TestSize.Level0)
@@ -344,8 +354,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_001, TestSize.Le
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({windowed}), SUCCESS);
 
     // unset start = from issuance (checked against now); unset end = no limit; windowless span capped at 24h
-    int64_t nowWallTime = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+    const int64_t nowWallTime = GetLocalWallClockTimeMs();
     TokenSchedule openEnded;
     openEnded.hasValidEndTime = true;
     openEnded.validEndTime = nowWallTime + 60 * 1000;
@@ -744,20 +753,20 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
 {
     constexpr int64_t minuteMs = 60 * 1000;
     constexpr int64_t hourMs = 60 * minuteMs;
-    const std::string orderDesc =
-        "The elements of \"scheduledAuthTokenOptions\" must be arranged in chronological order and must not overlap.";
     const std::string lastElementDesc = "A schedule whose \"validEndTime\" is not specified can only be the last"
         " element of \"scheduledAuthTokenOptions\".";
 
-    // chronological and non-overlapping on the half-open [S, E): touching is allowed, gaps are allowed
+    // element order and overlap are not restricted
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeScheduleWithTimes(3000, 4000), MakeScheduleWithTimes(1000, 2000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeScheduleWithTimes(1000, 9000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(1000, 3000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(5000, 6000)}), SUCCESS);
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(1000, 2001), MakeScheduleWithTimes(2000, 3000)}, orderDesc);
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(3000, 4000), MakeScheduleWithTimes(1000, 2000)}, orderDesc);
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(1000, 9000), MakeScheduleWithTimes(2000, 3000)}, orderDesc);
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(1000, 3000)}, orderDesc);
 
     // an open-ended schedule can only be the last element
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeOpenEndedSchedule(1000)}), SUCCESS);
@@ -773,26 +782,26 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
         lastElementDesc);
 
     // a non-first element may omit validStartTime: it starts at issuance (now)
-    int64_t nowWallTime = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+    const int64_t nowWallTime = GetLocalWallClockTimeMs();
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(nowWallTime - 2 * hourMs, nowWallTime - hourMs), TokenSchedule {}}), SUCCESS);
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(nowWallTime + minuteMs, nowWallTime + 2 * minuteMs),
-        TokenSchedule {}}, orderDesc);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeScheduleWithTimes(nowWallTime + minuteMs, nowWallTime + 2 * minuteMs), TokenSchedule {}}), SUCCESS);
     TokenSchedule fromNow;
     fromNow.hasValidEndTime = true;
     fromNow.validEndTime = nowWallTime + hourMs;
-    ExpectTokenSchedulesRejected({fromNow, TokenSchedule {}}, orderDesc); // both start at now
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({fromNow, TokenSchedule {}}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeScheduleWithTimes(nowWallTime - 2 * hourMs,
         nowWallTime - hourMs), fromNow, MakeScheduleWithTimes(nowWallTime + 2 * hourMs, nowWallTime + 3 * hourMs)}),
         SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({TokenSchedule {}}), SUCCESS);
 
-    // element rules are reported before the arrangement rules, lowest index first
+    // element rules are reported before the last-element rule, lowest index first
     ExpectTokenSchedulesRejected({MakeScheduleWithTimes(2000, 1000), MakeOpenEndedSchedule(1000)},
         "must be greater than \"validStartTime\".");
     ExpectTokenSchedulesRejected(
-        {MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}, orderDesc);
+        {MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)},
+        lastElementDesc);
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenScheduleCount001, TestSize.Level0)
@@ -986,8 +995,9 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenScheduleAuthType_001, Test
     EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(PIN));
     EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(FACE));
     EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(FINGERPRINT));
+    EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(COMPANION_DEVICE));
 
-    for (AuthType authType : { ALL, INVALID_AUTH_TYPE, RECOVERY_KEY, PRIVATE_PIN, TUI_PIN, COMPANION_DEVICE,
+    for (AuthType authType : { ALL, INVALID_AUTH_TYPE, RECOVERY_KEY, PRIVATE_PIN, TUI_PIN,
         CUSTOM_AUTH, ENTERPRISE_ACCOUNT }) {
         EXPECT_FALSE(UserAuthHelper::CheckTokenScheduleAuthType(authType)) << "authType:" << authType;
     }

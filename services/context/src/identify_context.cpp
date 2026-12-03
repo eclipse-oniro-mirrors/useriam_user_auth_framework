@@ -129,7 +129,9 @@ void IdentifyContext::InvokeResultCallback(const Identification::IdentifyResultI
         IF_FALSE_LOGE_AND_RETURN(setSignatureResult == true);
     }
 
-    callback_->OnResult(resultInfo.result, finalResult);
+    if (AcquireCompletion()) {
+        callback_->OnResult(resultInfo.result, finalResult);
+    }
     IAM_LOGI("%{public}s invoke result callback success", GetDescription());
 }
 } // namespace UserAuth

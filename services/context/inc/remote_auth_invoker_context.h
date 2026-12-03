@@ -75,7 +75,6 @@ private:
     uint32_t collectorTokenId_ = 0;
     std::string callerName_;
     int32_t callerType_ = -1;
-    std::shared_ptr<ContextCallback> callback_ {nullptr};
 
     std::recursive_mutex mutex_;
     std::shared_ptr<Attributes> request_ = nullptr;

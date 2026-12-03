@@ -16,6 +16,9 @@
 #ifndef USER_AUTH_CALLBACK_SERVICE_H
 #define USER_AUTH_CALLBACK_SERVICE_H
 
+#include <atomic>
+#include <memory>
+
 #include "iam_callback_stub.h"
 
 #include "iam_hitrace_helper.h"
@@ -46,6 +49,7 @@ private:
     std::shared_ptr<IdentificationCallback> identifyCallback_ {nullptr};
     std::shared_ptr<PrepareRemoteAuthCallback> prepareRemoteAuthCallback_ {nullptr};
     std::shared_ptr<UserIam::UserAuth::IamHitraceHelper> iamHitraceHelper_ {nullptr};
+    std::shared_ptr<std::atomic<bool>> resultDelivered_ {std::make_shared<std::atomic<bool>>(false)};
 };
 
 class GetExecutorPropertyCallbackService : public GetExecutorPropertyCallbackStub {

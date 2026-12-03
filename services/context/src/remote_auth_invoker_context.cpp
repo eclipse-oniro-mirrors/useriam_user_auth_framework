@@ -99,8 +99,7 @@ RemoteAuthInvokerContext::RemoteAuthInvokerContext(uint64_t contextId, AuthParam
       tokenId_(param.tokenId),
       collectorTokenId_(param.collectorTokenId),
       callerName_(param.callerName),
-      callerType_(param.callerType),
-      callback_(callback)
+      callerType_(param.callerType)
 {
     endPointName_ = REMOTE_AUTH_INVOKER_CONTEXT_ENDPOINT_NAME;
     ThreadHandlerManager::GetInstance().CreateThreadHandler(connectionName_);
@@ -131,8 +130,6 @@ uint32_t RemoteAuthInvokerContext::GetTokenId() const
 void RemoteAuthInvokerContext::OnMessage(const std::string &connectionName, const std::string &srcEndPoint,
     const std::shared_ptr<Attributes> &request, std::shared_ptr<Attributes> &reply)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-
     int32_t msgType;
     IF_FALSE_LOGE_AND_RETURN(request->GetInt32Value(Attributes::ATTR_MSG_TYPE, msgType));
 
@@ -157,16 +154,16 @@ void RemoteAuthInvokerContext::OnMessage(const std::string &connectionName, cons
 
 void RemoteAuthInvokerContext::OnConnectStatus(const std::string &connectionName, ConnectStatus connectStatus)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    IAM_LOGI("%{public}s start", GetDescription());
-    IF_FALSE_LOGE_AND_RETURN(connectionName_ == connectionName);
-    IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        IAM_LOGI("%{public}s start", GetDescription());
+        IF_FALSE_LOGE_AND_RETURN(connectionName_ == connectionName);
+        IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
+    }
 
-    Attributes attr;
     if (connectStatus == ConnectStatus::DISCONNECTED) {
         IAM_LOGI("%{public}s connection is disconnected", GetDescription());
-        callback_->SetTraceAuthFinishReason("RemoteAuthInvokerContext OnConnectStatus disconnected");
-        callback_->OnResult(REMOTE_DEVICE_CONNECTION_FAIL, attr);
+        NotifyResult(REMOTE_DEVICE_CONNECTION_FAIL, "RemoteAuthInvokerContext OnConnectStatus disconnected");
         return;
     } else {
         IAM_LOGI("%{public}s connection is connected", GetDescription());
@@ -175,8 +172,7 @@ void RemoteAuthInvokerContext::OnConnectStatus(const std::string &connectionName
             std::stringstream ss;
             ss << "RemoteAuthInvokerContext OnConnectStatus send message fail " << GetLatestError();
             IAM_LOGE("%{public}s %{public}s", GetDescription(), ss.str().c_str());
-            callback_->SetTraceAuthFinishReason(ss.str());
-            callback_->OnResult(GetLatestError(), attr);
+            NotifyResult(GetLatestError(), ss.str());
             return;
         }
         IAM_LOGI("%{public}s connection is connected processed", GetDescription());
@@ -273,9 +269,7 @@ bool RemoteAuthInvokerContext::SendRequest()
 
         if (resultCode != ResultCode::SUCCESS) {
             IAM_LOGE("%{public}s start remote auth failed %{public}d", GetDescription(), resultCode);
-            Attributes attr;
-            callback_->SetTraceAuthFinishReason("RemoteAuthInvokerContext START_REMOTE_AUTH fail");
-            callback_->OnResult(resultCode, attr);
+            NotifyResult(resultCode, "RemoteAuthInvokerContext START_REMOTE_AUTH fail");
             return;
         }
 
@@ -302,33 +296,32 @@ void RemoteAuthInvokerContext::OnResult(int32_t resultCode, const std::shared_pt
 
 bool RemoteAuthInvokerContext::OnStop()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
     IAM_LOGI("%{public}s canceled", GetDescription());
-    Attributes attr;
-    IF_FALSE_LOGE_AND_RETURN_VAL(callback_ != nullptr, false);
-    callback_->SetTraceAuthFinishReason("RemoteAuthInvokerContext OnStop");
-    callback_->OnResult(ResultCode::CANCELED, attr);
-    // other module is canceled by disconnecting the connection
-
-    IAM_LOGI("%{public}s success", GetDescription());
-    return true;
+    // Other modules are canceled by disconnecting the connection.
+    return NotifyResult(ResultCode::CANCELED, "RemoteAuthInvokerContext OnStop");
 }
 
 int32_t RemoteAuthInvokerContext::ProcAuthTipMsg(Attributes &message)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    IAM_LOGI("%{public}s start", GetDescription());
+    int32_t destRole = 0;
+    int32_t tipInfo = 0;
+    std::shared_ptr<ContextCallback> callback;
+    std::vector<uint8_t> acquireMsg;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        IAM_LOGI("%{public}s start", GetDescription());
 
-    int32_t destRole;
-    bool getDestRoleRet = message.GetInt32Value(Attributes::ATTR_DEST_ROLE, destRole);
-    IF_FALSE_LOGE_AND_RETURN_VAL(getDestRoleRet, ResultCode::GENERAL_ERROR);
+        bool getDestRoleRet = message.GetInt32Value(Attributes::ATTR_DEST_ROLE, destRole);
+        IF_FALSE_LOGE_AND_RETURN_VAL(getDestRoleRet, ResultCode::GENERAL_ERROR);
 
-    int32_t tipInfo;
-    bool getAcquireInfoRet = message.GetInt32Value(Attributes::ATTR_TIP_INFO, tipInfo);
-    IF_FALSE_LOGE_AND_RETURN_VAL(getAcquireInfoRet, ResultCode::GENERAL_ERROR);
+        bool getAcquireInfoRet = message.GetInt32Value(Attributes::ATTR_TIP_INFO, tipInfo);
+        IF_FALSE_LOGE_AND_RETURN_VAL(getAcquireInfoRet, ResultCode::GENERAL_ERROR);
 
-    IF_FALSE_LOGE_AND_RETURN_VAL(callback_ != nullptr, ResultCode::GENERAL_ERROR);
-    callback_->OnAcquireInfo(static_cast<ExecutorRole>(destRole), tipInfo, message.Serialize());
+        callback = callback_;
+        IF_FALSE_LOGE_AND_RETURN_VAL(callback != nullptr, ResultCode::GENERAL_ERROR);
+        acquireMsg = message.Serialize();
+    }
+    callback->OnAcquireInfo(static_cast<ExecutorRole>(destRole), tipInfo, acquireMsg);
 
     IAM_LOGI("%{public}s success", GetDescription());
     return ResultCode::SUCCESS;
@@ -382,16 +375,16 @@ int32_t RemoteAuthInvokerContext::ProcAuthResultMsgInner(Attributes &message, in
 
 int32_t RemoteAuthInvokerContext::ProcAuthResultMsg(Attributes &message)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
     IAM_LOGI("%{public}s start", GetDescription());
 
     int32_t authResultCode = GENERAL_ERROR;
     Attributes attr;
-
-    int32_t ret = ProcAuthResultMsgInner(message, authResultCode, attr);
-
-    callback_->SetTraceAuthFinishReason("RemoteAuthInvokerContext ProcAuthResultMsg");
-    callback_->OnResult(authResultCode, attr);
+    int32_t ret;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        ret = ProcAuthResultMsgInner(message, authResultCode, attr);
+    }
+    NotifyResult(authResultCode, "RemoteAuthInvokerContext ProcAuthResultMsg", attr);
 
     IAM_LOGI("%{public}s success", GetDescription());
     return ret;
@@ -400,11 +393,7 @@ int32_t RemoteAuthInvokerContext::ProcAuthResultMsg(Attributes &message)
 void RemoteAuthInvokerContext::OnTimeOut()
 {
     IAM_LOGI("%{public}s timeout", GetDescription());
-    IF_FALSE_LOGE_AND_RETURN(callback_ != nullptr);
-
-    Attributes attr;
-    callback_->SetTraceAuthFinishReason("RemoteAuthInvokerContext OnTimeOut");
-    callback_->OnResult(TIMEOUT, attr);
+    NotifyResult(TIMEOUT, "RemoteAuthInvokerContext OnTimeOut");
 }
 } // namespace UserAuth
 } // namespace UserIam

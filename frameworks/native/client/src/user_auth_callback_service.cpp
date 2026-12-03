@@ -30,8 +30,8 @@ UserAuthCallbackService::UserAuthCallbackService(const std::shared_ptr<Authentic
     : authCallback_(impl),
     iamHitraceHelper_(Common::MakeShared<UserIam::UserAuth::IamHitraceHelper>("UserAuth InnerKit"))
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, auth callback return default result to caller");
             Attributes extraInfo;
             impl->OnResult(GENERAL_ERROR, extraInfo);
@@ -45,8 +45,8 @@ UserAuthCallbackService::UserAuthCallbackService(const std::shared_ptr<Authentic
     : authCallback_(impl), modalCallback_(modalCallback),
     iamHitraceHelper_(Common::MakeShared<UserIam::UserAuth::IamHitraceHelper>("UserAuth InnerKit"))
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, auth callback return default result to caller");
             Attributes extraInfo;
             impl->OnResult(GENERAL_ERROR, extraInfo);
@@ -59,8 +59,8 @@ UserAuthCallbackService::UserAuthCallbackService(const std::shared_ptr<Identific
     : identifyCallback_(impl),
     iamHitraceHelper_(Common::MakeShared<UserIam::UserAuth::IamHitraceHelper>("UserAuth InnerKit"))
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, identify callback return default result to caller");
             Attributes extraInfo;
             impl->OnResult(GENERAL_ERROR, extraInfo);
@@ -73,8 +73,8 @@ UserAuthCallbackService::UserAuthCallbackService(const std::shared_ptr<PrepareRe
     : prepareRemoteAuthCallback_(impl),
     iamHitraceHelper_(Common::MakeShared<UserIam::UserAuth::IamHitraceHelper>("UserAuth InnerKit"))
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, prepare remote auth callback return default result to caller");
             impl->OnResult(GENERAL_ERROR);
         }
@@ -92,6 +92,11 @@ UserAuthCallbackService::~UserAuthCallbackService()
 int32_t UserAuthCallbackService::OnResult(int32_t resultCode, const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGD("start, result:%{public}d", resultCode);
+    // first-wins: safe because pre-start failures report the same code via callback and sync return (NotifyAuthFail)
+    if (resultDelivered_->exchange(true)) {
+        IAM_LOGI("duplicated result %{public}d ignored", resultCode);
+        return SUCCESS;
+    }
     Attributes attribute(extraInfo);
     if (authCallback_ != nullptr) {
         if (modalCallback_ != nullptr) {

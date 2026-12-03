@@ -54,6 +54,7 @@ int32_t BaseSocket::GetSocketId()
 
 RemoteConnectFaultTrace BaseSocket::GetCurrTraceInfo()
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     return currTraceInfo_;
 }
 
@@ -63,7 +64,7 @@ void BaseSocket::InsertMsgCallback(uint32_t messageSeq, const std::string &conne
     IAM_LOGD("start. messageSeq:%{public}u, timerId:%{public}u", messageSeq, timerId);
     IF_FALSE_LOGE_AND_RETURN(callback != nullptr);
 
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     CallbackInfo callbackInfo = {
         .connectionName = connectionName,
         .msgCallback = callback,
@@ -76,14 +77,14 @@ void BaseSocket::InsertMsgCallback(uint32_t messageSeq, const std::string &conne
 void BaseSocket::RemoveMsgCallback(uint32_t messageSeq)
 {
     IAM_LOGD("start. messageSeq:%{public}u", messageSeq);
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     callbackMap_.erase(messageSeq);
 }
 
 std::string BaseSocket::GetConnectionName(uint32_t messageSeq)
 {
     IAM_LOGD("start. messageSeq:%{public}u", messageSeq);
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::string connectionName;
     auto iter = callbackMap_.find(messageSeq);
     if (iter != callbackMap_.end()) {
@@ -95,7 +96,7 @@ std::string BaseSocket::GetConnectionName(uint32_t messageSeq)
 MsgCallback BaseSocket::GetMsgCallback(uint32_t messageSeq)
 {
     IAM_LOGD("start. messageSeq:%{public}u", messageSeq);
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     MsgCallback callback = nullptr;
     auto iter = callbackMap_.find(messageSeq);
     if (iter != callbackMap_.end()) {
@@ -106,7 +107,7 @@ MsgCallback BaseSocket::GetMsgCallback(uint32_t messageSeq)
 
 void BaseSocket::PrintTransferDuration(uint32_t messageSeq)
 {
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto iter = callbackMap_.find(messageSeq);
     if (iter == callbackMap_.end()) {
         IAM_LOGE("message seq not found");
@@ -122,7 +123,7 @@ void BaseSocket::PrintTransferDuration(uint32_t messageSeq)
 uint32_t BaseSocket::GetReplyTimer(uint32_t messageSeq)
 {
     IAM_LOGD("start. messageSeq:%{public}u", messageSeq);
-    std::lock_guard<std::recursive_mutex> lock(callbackMutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     uint32_t timerId = 0;
     auto iter = callbackMap_.find(messageSeq);
     if (iter != callbackMap_.end()) {
@@ -174,8 +175,11 @@ void BaseSocket::ReplyTimerTimeOut(uint32_t messageSeq)
         IAM_LOGE("GetMsgCallback connectionName fail");
         return;
     }
-    currTraceInfo_.reason = "ack time out";
-    ReportConnectFaultTrace(currTraceInfo_);
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        currTraceInfo_.reason = "ack time out";
+        ReportConnectFaultTrace(currTraceInfo_);
+    }
 
     RemoteConnectListenerManager::GetInstance().OnConnectionDown(connectionName);
     RemoveMsgCallback(messageSeq);
@@ -206,6 +210,7 @@ ResultCode BaseSocket::SetDeviceNetworkId(const std::string networkId, std::shar
 
 void BaseSocket::RefreshTraceInfo(const std::string &connectionName, int32_t msgType, bool ack, uint32_t messageSeq)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     currTraceInfo_.connectionName = connectionName;
     currTraceInfo_.msgType = msgType;
     currTraceInfo_.ack = ack;

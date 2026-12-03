@@ -427,6 +427,7 @@ uint64_t UserAuthClientImpl::BeginAuthenticationInner(const AuthParam &authParam
             " atl: %{public}u, authIntent: %{public}u, remoteAuthParamHasValue:%{public}s", ret,
             authParam.userId, authParam.authType, authParam.authTrustLevel, authParam.authIntent,
             Common::GetBoolStr(authParam.remoteAuthParam.has_value()));
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;
@@ -477,6 +478,7 @@ uint64_t UserAuthClientImpl::BeginNorthAuthentication(int32_t apiVersion, const 
     if (ret != SUCCESS) {
         HILOG_COMM_ERROR("north auth fail, ret:%{public}d, authType:%{public}d atl:%{public}u,"
             " ctxId: %{public}s", ret, authType, atl, Common::GetMaskedString(contextId).c_str());
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;
@@ -524,6 +526,7 @@ uint64_t UserAuthClientImpl::BeginIdentification(const std::vector<uint8_t> &cha
     auto ret = proxy->Identify(challenge, static_cast<int32_t>(authType), wrapper, contextId);
     if (ret != SUCCESS) {
         IAM_LOGE("Identify fail, ret:%{public}d", ret);
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;
@@ -768,6 +771,7 @@ uint64_t UserAuthClientImpl::BeginWidgetAuthInner(int32_t apiVersion, const Auth
     if (ret != SUCCESS) {
         HILOG_COMM_ERROR("auth widget fail, ret:%{public}d, authTypeSize: %{public}zu, authTrustLevel: %{public}u",
             ret, authParam.authTypes.size(), authParam.authTrustLevel);
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;

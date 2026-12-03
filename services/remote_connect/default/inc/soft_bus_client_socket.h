@@ -16,6 +16,7 @@
 #ifndef IAM_SOFT_CLIENT_SOCKET_H
 #define IAM_SOFT_CLIENT_SOCKET_H
 
+#include <mutex>
 #include <optional>
 
 #include "soft_bus_base_socket.h"
@@ -48,6 +49,7 @@ private:
     std::string connectionName_;
     std::string endPointName_;
     std::string networkId_;
+    std::recursive_mutex mutex_;
     std::optional<uint32_t> keepAliveTimerId_ = std::nullopt;
 };
 } // namespace UserAuth

@@ -46,20 +46,6 @@ struct DeleteRefHolder {
 };
 } // namespace
 
-bool UserAuthNapiHelper::IsSystemApiCaller()
-{
-    uint64_t fullTokenId = IPCSkeleton::GetSelfTokenID();
-    Security::AccessToken::AccessTokenID tokenId =
-        static_cast<Security::AccessToken::AccessTokenID>(fullTokenId);
-    if (Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
-        Security::AccessToken::TOKEN_NATIVE) {
-        return true;
-    }
-    return Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(fullTokenId) &&
-        Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
-        Security::AccessToken::TOKEN_HAP;
-}
-
 JsRefHolder::JsRefHolder(napi_env env, napi_value value)
 {
     if (env == nullptr || value == nullptr) {

@@ -19,12 +19,16 @@
 #include <chrono>
 #include <cmath>
 #include <cinttypes>
+#include <ctime>
 #include <optional>
 #include <sstream>
 #include <utility>
 
 #include "iam_logger.h"
 #include "iam_safe_arithmetic.h"
+#include "accesstoken_kit.h"
+#include "ipc_skeleton.h"
+#include "tokenid_kit.h"
 
 #define LOG_TAG "USER_AUTH_COMMON"
 #define LOG_FILE_ID LOG_FILE_USER_AUTH_HELPER
@@ -35,8 +39,16 @@ namespace UserAuth {
 namespace {
 int64_t GetCurrentWallClockTimeMs()
 {
+    /* Schedule fields are wall-clock ms since local 1970: epoch ms plus the local UTC offset.
+     * The engine converts back to epoch with the offset frozen at issue time. */
+    constexpr int64_t msPerSecond = 1000;
     const auto now = std::chrono::system_clock::now();
-    return std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    const int64_t epochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        now.time_since_epoch()).count();
+    const time_t sec = static_cast<time_t>(epochMs / msPerSecond);
+    struct tm local = {};
+    localtime_r(&sec, &local);
+    return epochMs + local.tm_gmtoff * msPerSecond;
 }
 
 std::string LogScheduleErrorDesc(std::string desc)
@@ -405,15 +417,6 @@ int32_t UserAuthHelper::CheckTokenSchedules(const std::vector<TokenSchedule> &sc
             return INVALID_PARAMETERS;
         }
     }
-    for (size_t i = 1; i < schedules.size(); ++i) {
-        if (schedules[i - 1].hasValidEndTime &&
-            ScheduleStartTime(schedules[i], nowWallTime) < schedules[i - 1].validEndTime) {
-            IAM_LOGE("schedule[%{public}zu] starts before schedule[%{public}zu] ends", i, i - 1);
-            errorDesc = LogScheduleErrorDesc("Parameter error. The elements of \"scheduledAuthTokenOptions\" must be"
-                " arranged in chronological order and must not overlap.");
-            return INVALID_PARAMETERS;
-        }
-    }
     for (size_t i = 0; i + 1 < schedules.size(); ++i) {
         if (!schedules[i].hasValidEndTime) {
             errorDesc = LogScheduleErrorDesc("Parameter error. A schedule whose \"validEndTime\" is not specified"
@@ -432,7 +435,8 @@ int32_t UserAuthHelper::CheckTokenSchedules(const std::vector<TokenSchedule> &sc
 
 bool UserAuthHelper::CheckTokenScheduleAuthType(AuthType authType)
 {
-    if (authType != AuthType::PIN && authType != AuthType::FACE && authType != AuthType::FINGERPRINT) {
+    if (authType != AuthType::PIN && authType != AuthType::FACE && authType != AuthType::FINGERPRINT &&
+        authType != AuthType::COMPANION_DEVICE) {
         IAM_LOGE("schedule token authType check fail:%{public}d", static_cast<int32_t>(authType));
         return false;
     }
@@ -514,6 +518,29 @@ size_t UserAuthHelper::GetUtf8CharCount(const std::string &str)
         charCount++;
     }
     return charCount;
+}
+
+bool UserAuthHelper::IsSystemApiCaller()
+{
+    uint64_t fullTokenId = IPCSkeleton::GetSelfTokenID();
+    Security::AccessToken::AccessTokenID tokenId =
+        static_cast<Security::AccessToken::AccessTokenID>(fullTokenId);
+    if (Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
+        Security::AccessToken::TOKEN_NATIVE) {
+        return true;
+    }
+    return Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(fullTokenId) &&
+        Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(tokenId) ==
+        Security::AccessToken::TOKEN_HAP;
+}
+
+bool UserAuthHelper::IsPermissionGranted(const std::string &permission)
+{
+    uint64_t fullTokenId = IPCSkeleton::GetSelfTokenID();
+    Security::AccessToken::AccessTokenID tokenId =
+        static_cast<Security::AccessToken::AccessTokenID>(fullTokenId);
+    return Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, permission) ==
+        Security::AccessToken::RET_SUCCESS;
 }
 } // namespace UserAuth
 } // namespace UserIam

@@ -46,7 +46,6 @@ struct ResultInfo {
 class UserAuthNapiHelper {
 public:
     static bool CheckAuthType(int32_t authType);
-    static bool IsSystemApiCaller();
     static napi_value GenerateBusinessErrorV9(napi_env env, UserAuthResultCode result);
     static napi_value GenerateBusinessErrorV21(napi_env env, UserAuthResultCode result);
     static napi_value GenerateErrorMsg(napi_env env, UserAuthResultCode result, std::string errorMsg);

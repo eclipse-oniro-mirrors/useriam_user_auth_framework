@@ -179,6 +179,7 @@ uint64_t UserAuthNapiClientImpl::BeginWidgetAuthInner(int32_t apiVersion, const 
     auto ret = proxy->AuthWidget(apiVersion, ipcAuthParam, ipcWidgetParam, wrapper, wrapperModal, contextId);
     if (ret != SUCCESS) {
         IAM_LOGE("AuthWidget fail, ret:%{public}d", ret);
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;
@@ -295,8 +296,7 @@ uint64_t UserAuthNapiClientImpl::BeginAuthentication(int32_t apiVersion, const A
     auto ret = proxy->AuthUser(ipcAuthParam, ipcRemoteAuthParam, wrapper, contextId);
     if (ret != SUCCESS) {
         IAM_LOGE("AuthUser fail, ret:%{public}d", ret);
-        Attributes extraInfo;
-        callback->OnResult(ret, extraInfo);
+        wrapper->OnResult(ret, std::vector<uint8_t>());
         return BAD_CONTEXT_ID;
     }
     return contextId;

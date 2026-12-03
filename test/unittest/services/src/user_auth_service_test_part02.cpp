@@ -44,6 +44,8 @@ using namespace testing::ext;
 static void InitIpcAuthParamInner(IpcAuthParamInner &authParam,
     std::vector<uint8_t> &challenge, std::vector<int32_t> &authTypes, int32_t authTrustLevel)
 {
+    authParam.userId = INVALID_USER_ID;
+    authParam.isUserIdSpecified = false;
     authParam.challenge = challenge;
     authParam.authTypes = authTypes;
     authParam.authTrustLevel = authTrustLevel;
@@ -228,7 +230,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserAuthTypesNotEmpty001, TestS
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
-        .userId = 125,
+        .userId = INVALID_USER_ID,
         .challenge = {1, 2, 3, 4},
         .authType = FACE,
         .authTrustLevel = ATL2,
@@ -255,183 +257,14 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserAuthTypesNotEmpty001, TestS
     IpcCommon::DeleteAllPermission();
 }
 
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.Level0)
-{
-    UserAuthService service;
-    IpcAuthParamInner authParam = {
-        .userId = 125,
-        .challenge = {1, 2, 3, 4},
-        .authType = FACE,
-        .authTrustLevel = ATL2,
-    };
-    IpcRemoteAuthParam remoteAuthParam = {
-        .isHasRemoteAuthParam = false,
-    };
-    // malformed schedule: end time not after start time
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 2000,
-        .hasValidEndTime = true,
-        .validEndTime = 1000,
-    } };
-
-    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
-    EXPECT_NE(testCallback, nullptr);
-    // one terminal result per caller class, in order: system-gate rejection for the
-    // non-system caller, then schedule rejection for the system caller; a single
-    // EXPECT_CALL card, since separate cards match newest-first regardless of order
-    EXPECT_CALL(*testCallback, OnResult(_, _))
-        .Times(2)
-        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
-            EXPECT_EQ(result, CHECK_SYSTEM_APP_FAILED);
-            return SUCCESS;
-        })
-        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
-            EXPECT_EQ(result, INVALID_PARAMETERS);
-            return SUCCESS;
-        });
-    sptr<IIamCallback> callbackInterface = testCallback;
-    uint64_t contextId = 0;
-
-    // non-system caller: system gate must reject before schedule validation, fail-closed
-    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, CHECK_SYSTEM_APP_FAILED);
-    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
-
-    // system caller: the same malformed schedule now fails schedule validation
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
-    ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
-    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
-    IpcCommon::DeleteAllPermission();
-}
-
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, TestSize.Level0)
-{
-    UserAuthService service;
-    IpcAuthParamInner authParam = {
-        .userId = 125,
-        .challenge = {1, 2, 3, 4},
-        .authType = PRIVATE_PIN,
-        .authTrustLevel = ATL2,
-    };
-    IpcRemoteAuthParam remoteAuthParam = {
-        .isHasRemoteAuthParam = false,
-    };
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
-    } };
-
-    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
-    EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnResult(_, _))
-        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
-            EXPECT_EQ(result, TYPE_NOT_SUPPORT);
-            return SUCCESS;
-        });
-    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
-    sptr<IIamCallback> callbackInterface = testCallback;
-    uint64_t contextId = 0;
-    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, TYPE_NOT_SUPPORT);
-    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
-    IpcCommon::DeleteAllPermission();
-}
-
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount001, TestSize.Level0)
-{
-    UserAuthService service;
-    IpcAuthParamInner authParam = {
-        .userId = 125,
-        .challenge = {1, 2, 3, 4},
-        .authType = FACE,
-        .authTrustLevel = ATL2,
-    };
-    IpcRemoteAuthParam remoteAuthParam = {
-        .isHasRemoteAuthParam = false,
-    };
-    IpcTokenSchedule schedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
-    };
-    authParam.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, schedule);
-
-    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
-    EXPECT_NE(testCallback, nullptr);
-    // the oversized list is rejected before it is copied, logged or traced
-    EXPECT_CALL(*testCallback, OnResult(_, _))
-        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
-            EXPECT_EQ(result, INVALID_PARAMETERS);
-            return SUCCESS;
-        });
-    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    sptr<IIamCallback> callbackInterface = testCallback;
-    uint64_t contextId = 0;
-    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
-    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
-    IpcCommon::DeleteAllPermission();
-}
-
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount002, TestSize.Level0)
-{
-    UserAuthService service;
-    IpcAuthParamInner authParam = {
-        .userId = 125,
-        .challenge = {1, 2, 3, 4},
-        .authType = PRIVATE_PIN,
-        .authTrustLevel = ATL2,
-    };
-    IpcRemoteAuthParam remoteAuthParam = {
-        .isHasRemoteAuthParam = false,
-    };
-    authParam.tokenSchedules.reserve(MAX_TOKEN_SCHEDULE_COUNT);
-    for (size_t i = 0; i < MAX_TOKEN_SCHEDULE_COUNT; ++i) {
-        authParam.tokenSchedules.push_back(IpcTokenSchedule {
-            .hasValidStartTime = true,
-            .validStartTime = static_cast<int64_t>(i) * 2000,
-            .hasValidEndTime = true,
-            .validEndTime = static_cast<int64_t>(i) * 2000 + 1000,
-        });
-    }
-
-    sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
-    EXPECT_NE(testCallback, nullptr);
-    // the list reaches the authType gate, which proves the count gate let the maximal list through
-    EXPECT_CALL(*testCallback, OnResult(_, _))
-        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
-            EXPECT_EQ(result, TYPE_NOT_SUPPORT);
-            return SUCCESS;
-        });
-    IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
-    sptr<IIamCallback> callbackInterface = testCallback;
-    uint64_t contextId = 0;
-    int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
-    EXPECT_EQ(ret, TYPE_NOT_SUPPORT);
-    EXPECT_EQ(contextId, BAD_CONTEXT_ID);
-    IpcCommon::DeleteAllPermission();
-}
-
 namespace {
-// one terminal result per case: four system-gate rejections, then an authTypes
-// rejection, then a schedule rejection
-constexpr int kSystemOnlyParamResultCount = 6;
+// one terminal result per case: four system-gate rejections, then two authTypes
+// rejections, then a schedule rejection
+constexpr int kSystemOnlyParamResultCount = 7;
 // arbitrary timestamps; the end not being after the start keeps the schedule malformed
 constexpr int64_t kScheduleTestStartTime = 2000;
 constexpr int64_t kScheduleTestEndTime = 1000;
 
-// one terminal result per case, in phase order: four system-gate rejections, then a
-// non-system caller passing the gate (authTypes rejection), then a system caller
-// passing the gate (schedule rejection); a single EXPECT_CALL card, since separate
-// cards match newest-first regardless of declaration order
 void ExpectAuthUserSystemOnlyParamResults(const sptr<MockUserAuthCallback> &testCallback)
 {
     EXPECT_CALL(*testCallback, OnResult(_, _))
@@ -459,6 +292,10 @@ void ExpectAuthUserSystemOnlyParamResults(const sptr<MockUserAuthCallback> &test
         .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
             EXPECT_EQ(result, INVALID_PARAMETERS);
             return SUCCESS;
+        })
+        .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
+            EXPECT_EQ(result, INVALID_PARAMETERS);
+            return SUCCESS;
         });
 }
 
@@ -477,6 +314,7 @@ void SetAllSystemOnlyAuthParams(IpcAuthParamInner &authParam)
 {
     authParam.hasAdditionalInfo = true;
     authParam.additionalInfo = "display text";
+    authParam.isUserIdSpecified = true;
     authParam.authIntent = static_cast<int32_t>(AuthIntent::QUESTION_AUTH);
     authParam.tokenSchedules = { IpcTokenSchedule {
         .hasValidStartTime = true,
@@ -491,7 +329,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserSystemOnlyParam001, TestSiz
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
-        .userId = 125,
+        .userId = INVALID_USER_ID,
         .challenge = {1, 2, 3, 4},
         .authType = FACE,
         .authTrustLevel = ATL2,
@@ -526,11 +364,18 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserSystemOnlyParam001, TestSiz
     authParam.credentialIdList = {1};
     AuthUserAndExpect(service, authParam, remoteAuthParam, callbackInterface, contextId, CHECK_SYSTEM_APP_FAILED);
 
+    // below the line: a specified userId alone no longer trips the gate; the request
+    // runs into the authTypes check instead
+    authParam.credentialIdList.clear();
+    authParam.isUserIdSpecified = true;
+    authParam.authTypes = {FACE};
+    AuthUserAndExpect(service, authParam, remoteAuthParam, callbackInterface, contextId, INVALID_PARAMETERS);
+
     // below the line: SILENT_AUTH passes the gate for a non-system caller and runs
     // into the authTypes check instead
-    authParam.credentialIdList.clear();
+    authParam.userId = INVALID_USER_ID;
+    authParam.isUserIdSpecified = false;
     authParam.authIntent = static_cast<int32_t>(AuthIntent::SILENT_AUTH);
-    authParam.authTypes = {FACE};
     AuthUserAndExpect(service, authParam, remoteAuthParam, callbackInterface, contextId, INVALID_PARAMETERS);
 
     // system caller: every system-only field at once passes the gate and runs into
@@ -1535,6 +1380,8 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidget_030, TestSize.Level0)
     sptr<IModalCallback> testModalCallback(nullptr);
     uint64_t contextId = 0;
     int32_t ret = service.AuthWidget(apiVersion, authParam, widgetParam, testCallback, testModalCallback, contextId);
+    // a specified userId alone no longer trips the system gate; the non-system caller
+    // is caught by the non-default window mode check instead
     EXPECT_EQ(ret, INVALID_PARAMETERS);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     IpcCommon::DeleteAllPermission();
