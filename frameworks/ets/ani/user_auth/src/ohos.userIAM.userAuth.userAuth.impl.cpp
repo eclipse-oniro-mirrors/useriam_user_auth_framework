@@ -661,6 +661,12 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
         IAM_LOGE("remoteAuthOptions cannot be specified together with scheduledAuthTokenOptions");
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
+    if (authParamInner.authIntent == UserAuth::AuthIntent::SUDO_PIN_AUTH && !authParamInner.tokenSchedules.empty()) {
+        IAM_LOGE("scheduledAuthTokenOptions cannot be specified together with SUDO_PIN_AUTH authIntent");
+        initErrorMsg = "Parameter error. \"scheduledAuthTokenOptions\" cannot be specified together with"
+            " the SUDO_PIN_AUTH \"authIntent\".";
+        return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
+    }
     if (UserAuth::UserAuthHelper::CheckTokenSchedules(authParamInner.tokenSchedules, initErrorMsg) !=
         UserAuth::SUCCESS) {
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;

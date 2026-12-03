@@ -104,10 +104,19 @@ namespace RemoteLimit {
     constexpr size_t MAX_NETWORK_ID_LEN = 64;
 }
 
+bool IsNull(napi_env env, napi_value value)
+{
+    return UserAuthNapiHelper::CheckNapiType(env, value, napi_null) == napi_ok;
+}
+
+bool IsUndefined(napi_env env, napi_value value)
+{
+    return UserAuthNapiHelper::CheckNapiType(env, value, napi_undefined) == napi_ok;
+}
+
 bool IsNullOrUndefined(napi_env env, napi_value value)
 {
-    return UserAuthNapiHelper::CheckNapiType(env, value, napi_null) == napi_ok ||
-        UserAuthNapiHelper::CheckNapiType(env, value, napi_undefined) == napi_ok;
+    return IsNull(env, value) || IsUndefined(env, value);
 }
 
 UserAuthResultCode InitWidgetTexts(napi_env env, napi_value value,
@@ -664,7 +673,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteNetworkId(napi_env env, napi
         return UserAuthResultCode::SUCCESS;
     }
     napi_value networkIdValue = UserAuthNapiHelper::GetNamedProperty(env, remoteValue, propertyName);
-    if (IsNullOrUndefined(env, networkIdValue)) {
+    if (IsUndefined(env, networkIdValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     if (UserAuthNapiHelper::CheckNapiType(env, networkIdValue, napi_string) != napi_ok) {
@@ -690,7 +699,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessCollectorTokenId(napi_env env, nap
     }
     napi_value tokenIdValue = UserAuthNapiHelper::GetNamedProperty(env, remoteValue,
         REMOTE_PARAM_COLLECTOR_TOKEN_ID);
-    if (IsNullOrUndefined(env, tokenIdValue)) {
+    if (IsUndefined(env, tokenIdValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     int32_t tokenId = 0;
@@ -711,8 +720,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteAuthOptions(napi_env env, na
         return UserAuthResultCode::SUCCESS;
     }
     napi_value remoteValue = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_REMOTE_AUTH_OPTIONS);
-    if (IsNullOrUndefined(env, remoteValue)) {
-        IAM_LOGI("remoteAuthOptions is null");
+    if (IsUndefined(env, remoteValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, remoteValue, napi_object);
@@ -737,12 +745,6 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteAuthOptions(napi_env env, na
         return errorCode;
     }
     authParam.remoteAuthParam = remoteAuthParam;
-    if (!remoteAuthParam.verifierNetworkId.has_value() && !remoteAuthParam.collectorNetworkId.has_value() &&
-        !remoteAuthParam.collectorTokenId.has_value()) {
-        IAM_LOGI("remoteAuthOptions has no effective field, treat as absent");
-        authParam.remoteAuthParam = std::nullopt;
-        return UserAuthResultCode::SUCCESS;
-    }
     IAM_LOGI("Init remoteAuthOptions, verifierHasValue:%{public}s, collectorHasValue:%{public}s, "
         "tokenIdHasValue:%{public}s",
         remoteAuthParam.verifierNetworkId.has_value() ? "true" : "false",
@@ -758,8 +760,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessAdditionalInfo(napi_env env, napi_
         return UserAuthResultCode::SUCCESS;
     }
     napi_value additionalInfoValue = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_ADDITIONAL_INFO);
-    if (IsNullOrUndefined(env, additionalInfoValue)) {
-        IAM_LOGI("additionalInfo is null");
+    if (IsUndefined(env, additionalInfoValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     if (UserAuthNapiHelper::CheckNapiType(env, additionalInfoValue, napi_string) != napi_ok) {
@@ -798,7 +799,7 @@ UserAuthResultCode UserAuthParamUtils::ReadOptionalInt64Field(napi_env env, napi
         return UserAuthResultCode::SUCCESS;
     }
     napi_value fieldValue = UserAuthNapiHelper::GetNamedProperty(env, value, propertyName);
-    if (IsNullOrUndefined(env, fieldValue)) {
+    if (IsUndefined(env, fieldValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     UserAuthResultCode errorCode = ReadInt64Field(env, fieldValue, propertyName, out, ParamVerifyFailedCode());
@@ -806,7 +807,7 @@ UserAuthResultCode UserAuthParamUtils::ReadOptionalInt64Field(napi_env env, napi
     return errorCode;
 }
 
-UserAuthResultCode UserAuthParamUtils::ReadWindowConfig(napi_env env, napi_value scheduleValue,
+UserAuthResultCode UserAuthParamUtils::ReadRedemptionWindow(napi_env env, napi_value scheduleValue,
     std::optional<RedemptionWindow> &windowConfig)
 {
     if (!UserAuthNapiHelper::HasNamedProperty(env, scheduleValue, SCHEDULE_PARAM_WINDOW_CONFIG)) {
@@ -814,7 +815,7 @@ UserAuthResultCode UserAuthParamUtils::ReadWindowConfig(napi_env env, napi_value
     }
     napi_value windowConfigValue = UserAuthNapiHelper::GetNamedProperty(env, scheduleValue,
         SCHEDULE_PARAM_WINDOW_CONFIG);
-    if (IsNullOrUndefined(env, windowConfigValue)) {
+    if (IsUndefined(env, windowConfigValue)) {
         return UserAuthResultCode::SUCCESS;
     }
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, windowConfigValue, napi_object);
@@ -849,7 +850,7 @@ UserAuthResultCode UserAuthParamUtils::ReadTokenScheduleItem(napi_env env, napi_
             "]\" must be TokenRedemptionSchedule.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    UserAuthResultCode errorCode = ReadWindowConfig(env, scheduleItem, schedule.windowConfig);
+    UserAuthResultCode errorCode = ReadRedemptionWindow(env, scheduleItem, schedule.windowConfig);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
@@ -874,8 +875,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessScheduledAuthTokenOptions(napi_env
     }
     napi_value scheduleValue = UserAuthNapiHelper::GetNamedProperty(env, value,
         AUTH_PARAM_SCHEDULED_AUTH_TOKEN_OPTIONS);
-    if (IsNullOrUndefined(env, scheduleValue)) {
-        IAM_LOGI("scheduledAuthTokenOptions is null");
+    if (IsUndefined(env, scheduleValue)) {
+        IAM_LOGI("scheduledAuthTokenOptions is undefined");
         return UserAuthResultCode::SUCCESS;
     }
     if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {

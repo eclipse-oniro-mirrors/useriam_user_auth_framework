@@ -75,7 +75,7 @@ private:
         const std::string &propertyName, int64_t &out);
     UserAuthResultCode ReadOptionalInt64Field(napi_env env, napi_value value,
         const std::string &propertyName, bool &hasValue, int64_t &out);
-    UserAuthResultCode ReadWindowConfig(napi_env env, napi_value scheduleValue,
+    UserAuthResultCode ReadRedemptionWindow(napi_env env, napi_value scheduleValue,
         std::optional<RedemptionWindow> &windowConfig);
     UserAuthResultCode ReadTokenScheduleItem(napi_env env, napi_value scheduleItem, uint32_t index,
         TokenSchedule &schedule);

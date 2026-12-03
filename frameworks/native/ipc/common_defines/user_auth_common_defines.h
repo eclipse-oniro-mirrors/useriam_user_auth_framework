@@ -70,7 +70,7 @@ struct AuthParamInner {
     /** Reuse unlock authentication result. */
     ReuseUnlockResult reuseUnlockResult;
     /** Auth intention. */
-    AuthIntent authIntent;
+    AuthIntent authIntent {AuthIntent::DEFAULT};
     /** Skip locked biometric authentication */
     bool skipLockedBiometricAuth {false};
     /** Used to specify the credential Ids for authentication */

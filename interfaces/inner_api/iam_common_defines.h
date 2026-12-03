@@ -325,7 +325,8 @@ struct RedemptionWindow {
 /**
  * @brief One schedule declared by a scheduled auth token.
  * Start and end use local wall-clock milliseconds (Unix time in milliseconds plus the local UTC offset).
- * Schedules may overlap and appear in any order. Only the last entry may omit its end time.
+ * Schedules may overlap and appear in any order. Any entry may omit its end time; an omitted end
+ * time means no deadline for that entry.
  */
 struct TokenSchedule {
     /** false = schedule starts at issuance. */

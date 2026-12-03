@@ -223,11 +223,6 @@ UserAuthResultCode UserAuthParamUtils::InitRemoteAuthOptions(userAuth::AuthParam
             static_cast<uint32_t>(authParam.remoteAuthOptions->collectorTokenId.value());
     }
     authParamInner.remoteAuthParam = remoteAuthParam;
-    if (!remoteAuthParam.verifierNetworkId.has_value() && !remoteAuthParam.collectorNetworkId.has_value() &&
-        !remoteAuthParam.collectorTokenId.has_value()) {
-        IAM_LOGI("remoteAuthOptions has no effective field, treat as absent");
-        authParamInner.remoteAuthParam = std::nullopt;
-    }
     IAM_LOGI("InitRemoteAuthOptions done");
     return UserAuthResultCode::SUCCESS;
 }

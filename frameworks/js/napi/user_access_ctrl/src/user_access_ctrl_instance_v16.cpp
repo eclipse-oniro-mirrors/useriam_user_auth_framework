@@ -39,19 +39,18 @@ bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vecto
         UserAuth::MAX_AUTH_TOKEN_LEN, tokenIn);
     if (tokenStatus != napi_ok) {
         IAM_LOGE("GetUint8ArrayValue fail:%{public}d", tokenStatus);
-        auto resultCode = tokenStatus == napi_generic_failure ?
-            UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED : UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM;
-        std::string msgStr = resultCode == UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM
-            ? "Parameter error. The type of \"authToken\" must be Uint8Array."
-            : "Parameter error. The length of \"authToken\" cannot exceed 1024.";
-        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
+        std::string msgStr = tokenStatus == napi_generic_failure
+            ? "Parameter error. The length of \"authToken\" cannot exceed 1024."
+            : "Parameter error. The type of \"authToken\" must be Uint8Array.";
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
+            UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return false;
     }
     if (tokenIn.empty()) {
         IAM_LOGE("tokenIn is empty");
         std::string msgStr = "Parameter error. \"authToken\" must be non-empty.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+        UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return false;
     }
     double durationValue = 0;
@@ -67,7 +66,7 @@ bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vecto
         std::string msgStr = "Parameter error. The range of \"allowableDuration\" must be -1 or greater than 0 and"
             " less than or equal to 86400000.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-            UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+            UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return false;
     }
     return true;
