@@ -417,13 +417,6 @@ int32_t UserAuthHelper::CheckTokenSchedules(const std::vector<TokenSchedule> &sc
             return INVALID_PARAMETERS;
         }
     }
-    for (size_t i = 0; i + 1 < schedules.size(); ++i) {
-        if (!schedules[i].hasValidEndTime) {
-            errorDesc = LogScheduleErrorDesc("Parameter error. A schedule whose \"validEndTime\" is not specified"
-                " can only be the last element of \"scheduledAuthTokenOptions\".");
-            return INVALID_PARAMETERS;
-        }
-    }
     return SUCCESS;
 }
 

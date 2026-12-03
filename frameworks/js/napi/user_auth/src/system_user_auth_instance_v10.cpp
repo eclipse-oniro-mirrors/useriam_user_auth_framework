@@ -79,6 +79,12 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Init(napi_env env, napi_callback_
             " cannot be specified together.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
+    if (authParam_.authIntent == AuthIntent::SUDO_PIN_AUTH && !authParam_.tokenSchedules.empty()) {
+        IAM_LOGE("scheduledAuthTokenOptions cannot be specified together with SUDO_PIN_AUTH authIntent");
+        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" cannot be specified together with"
+            " the SUDO_PIN_AUTH \"authIntent\".";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
+    }
     if (!authParam_.tokenSchedules.empty() && !UserAuthHelper::CheckTokenScheduleAuthType(authParam_.authTypes[0])) {
         std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is"
             " PIN, FACE, FINGERPRINT or COMPANION_DEVICE.";

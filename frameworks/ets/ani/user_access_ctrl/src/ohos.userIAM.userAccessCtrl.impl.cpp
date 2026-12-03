@@ -322,6 +322,17 @@ userAccessCtrl::AuthToken VerifyAuthTokenSync(array_view<uint8_t> authToken, dou
         userAccessCtrl::AuthTokenType::key_t::TOKEN_TYPE_LOCAL_AUTH,
     };
 
+    std::vector<uint8_t> localAuthToken(authToken.begin(), authToken.end());
+    uint64_t allowableDurationUint64 = 0;
+    if (!CheckAuthTokenLen(localAuthToken) ||
+        !UserAuthHelper::ConvertAllowableDuration(allowableDuration, allowableDurationUint64)) {
+        IAM_LOGE("param check fail, token len:%{public}zu, duration:%{public}f", localAuthToken.size(),
+            allowableDuration);
+        const std::string &errMsg = g_resultV92Str.at(UserAuthResultCode::OHOS_INVALID_PARAM);
+        set_business_error(static_cast<int32_t>(UserAuthResultCode::OHOS_INVALID_PARAM), errMsg);
+        return authTokenOut;
+    }
+
     ResultCode ret = VerifyAuthTokenSyncInner(authToken, allowableDuration, authTokenOut);
     if (ret != ResultCode::SUCCESS) {
         ThrowBusinessError(ret, true);

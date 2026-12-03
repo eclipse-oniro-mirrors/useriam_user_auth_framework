@@ -753,8 +753,6 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
 {
     constexpr int64_t minuteMs = 60 * 1000;
     constexpr int64_t hourMs = 60 * minuteMs;
-    const std::string lastElementDesc = "A schedule whose \"validEndTime\" is not specified can only be the last"
-        " element of \"scheduledAuthTokenOptions\".";
 
     // element order and overlap are not restricted
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
@@ -768,18 +766,21 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(5000, 6000)}), SUCCESS);
 
-    // an open-ended schedule can only be the last element
+    // any element (not only the last, including all) may omit validEndTime
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeOpenEndedSchedule(1000)}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(2000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000)}), SUCCESS);
     TokenSchedule ghostEnd = MakeOpenEndedSchedule(1000);
     ghostEnd.validEndTime = INT64_MAX; // ignored when hasValidEndTime is false
-    ExpectTokenSchedulesRejected({ghostEnd, MakeScheduleWithTimes(2000, 3000)}, lastElementDesc);
-    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}, lastElementDesc);
-    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000)}, lastElementDesc);
-    ExpectTokenSchedulesRejected(
-        {MakeScheduleWithTimes(0, 500), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)},
-        lastElementDesc);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ghostEnd, MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeScheduleWithTimes(0, 500), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {MakeOpenEndedSchedule(1000), MakeOpenEndedSchedule(2000), MakeOpenEndedSchedule(3000)}), SUCCESS);
 
     // a non-first element may omit validStartTime: it starts at issuance (now)
     const int64_t nowWallTime = GetLocalWallClockTimeMs();
@@ -796,12 +797,11 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
         SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({TokenSchedule {}}), SUCCESS);
 
-    // element rules are reported before the last-element rule, lowest index first
+    // element rules are reported lowest index first
     ExpectTokenSchedulesRejected({MakeScheduleWithTimes(2000, 1000), MakeOpenEndedSchedule(1000)},
         "must be greater than \"validStartTime\".");
-    ExpectTokenSchedulesRejected(
-        {MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)},
-        lastElementDesc);
+    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 1000)},
+        "must be greater than \"validStartTime\".");
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenScheduleCount001, TestSize.Level0)
