@@ -2170,14 +2170,6 @@ void UserAuthService::InitRemoteAuthParam(const IpcRemoteAuthParam &ipcRemoteAut
     }
 }
 
-void UserAuthService::InitWidgetParam(const IpcWidgetParamInner &ipcWidgetParam, WidgetParamInner &widgetParam)
-{
-    widgetParam.title = ipcWidgetParam.title;
-    widgetParam.navigationButtonText = ipcWidgetParam.navigationButtonText;
-    widgetParam.windowMode = static_cast<WindowModeType>(ipcWidgetParam.windowMode);
-    widgetParam.hasContext = ipcWidgetParam.hasContext;
-}
-
 int32_t UserAuthService::CallbackEnter(uint32_t code)
 {
     IAM_LOGI("start, code:%{public}u", code);
