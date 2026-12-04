@@ -93,21 +93,12 @@ bool DeleteImpl::Start(std::vector<std::shared_ptr<ScheduleNode>> &scheduleList,
         isStartSchedule = true;
         return StartSchedule(deletePara_.userId, hdiResult.scheduleInfo, scheduleList, callback);
     } else if (hdiResult.operateType == EngCredentialOperateType::PIN_UPDATE) {
-        return HandlePinUpdate(hdiResult.credentialInfos);
+        return HandlePinUpdate(deletePara_.userId, hdiResult.credentialInfos);
     } else if (hdiResult.operateType == EngCredentialOperateType::CREDENTIAL_DELETE) {
         return DeleteCredential(deletePara_.userId, hdiResult.credentialInfos);
     }
 
     return false;
-}
-
-bool DeleteImpl::HandlePinUpdate(std::vector<EngCredentialInfo> &credentialInfos)
-{
-    if (credentialInfos.empty()) {
-        CredentialUpdatedManager::GetInstance().ProcessCredentialDeleted(deletePara_, deletePara_.credentialId, PIN);
-        return true;
-    }
-    return DeleteCredential(deletePara_.userId, credentialInfos);
 }
 
 bool DeleteImpl::Update(const std::vector<uint8_t> &scheduleResult, std::shared_ptr<CredentialInfoInterface> &info)
@@ -161,11 +152,10 @@ bool DeleteImpl::StartSchedule(int32_t userId, EngScheduleInfo &info,
     return true;
 }
 
-bool DeleteImpl::DeleteCredential(int32_t userId, std::vector<EngCredentialInfo> &credentialInfos)
+bool DeleteImpl::NotifyDeleteTemplates(int32_t userId, std::vector<EngCredentialInfo> &credentialInfos)
 {
-    IAM_LOGI("start");
     std::vector<std::shared_ptr<CredentialInfoInterface>> list;
-    for (auto credentialInfo : credentialInfos) {
+    for (const auto &credentialInfo : credentialInfos) {
         auto info = Common::MakeShared<CredentialInfoImpl>(userId, credentialInfo);
         if (info == nullptr) {
             IAM_LOGE("bad alloc");
@@ -180,15 +170,22 @@ bool DeleteImpl::DeleteCredential(int32_t userId, std::vector<EngCredentialInfo>
             IAM_LOGE("NotifyExecutorToDeleteTemplates fail, ret:%{public}d", ret);
         }
     });
-
-    for (const auto &info: list) {
-        if (info == nullptr) {
-            continue;
-        }
-        CredentialUpdatedManager::GetInstance().ProcessCredentialDeleted(deletePara_, info->GetCredentialId(),
-            info->GetAuthType());
-    }
     return true;
+}
+
+bool DeleteImpl::HandlePinUpdate(int32_t userId, std::vector<EngCredentialInfo> &credentialInfos)
+{
+    CredentialUpdatedManager::GetInstance().ProcessCredentialDeleted(deletePara_, deletePara_.credentialId, PIN);
+    return NotifyDeleteTemplates(userId, credentialInfos);
+}
+
+bool DeleteImpl::DeleteCredential(int32_t userId, std::vector<EngCredentialInfo> &credentialInfos)
+{
+    for (const auto &credentialInfo : credentialInfos) {
+        CredentialUpdatedManager::GetInstance().ProcessCredentialDeleted(deletePara_, credentialInfo.credentialId,
+            static_cast<AuthType>(credentialInfo.authType));
+    }
+    return NotifyDeleteTemplates(userId, credentialInfos);
 }
 } // namespace UserAuth
 } // namespace UserIam
