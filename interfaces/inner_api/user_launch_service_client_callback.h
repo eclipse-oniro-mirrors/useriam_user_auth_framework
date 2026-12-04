@@ -55,7 +55,8 @@ public:
  * @brief Callback for querying a list of launch service infos.
  *
  * Used by RegisterLaunchService, GetLaunchServiceInfo, and GetLaunchServiceList
- * to return the result along with the queried list. */
+ * to return the result along with the queried list.
+ */
 class LaunchServiceListCallback {
 public:
     /**
