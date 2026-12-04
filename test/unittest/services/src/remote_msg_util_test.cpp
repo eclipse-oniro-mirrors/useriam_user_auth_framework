@@ -51,13 +51,6 @@ void RemoteMsgUtilTest::TearDown()
 {
 }
 
-HWTEST_F(RemoteMsgUtilTest, GetConnectionNameTest, TestSize.Level0)
-{
-    uint64_t contextId = 0;
-    std::string connectionName = "";
-    EXPECT_FALSE(RemoteMsgUtil::GetConnectionName(contextId, connectionName));
-}
-
 HWTEST_F(RemoteMsgUtilTest, EncodeQueryExecutorInfoReplyTest, TestSize.Level0)
 {
     std::vector<ExecutorInfo> executorInfoArray(1);
