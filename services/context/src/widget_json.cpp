@@ -473,8 +473,11 @@ void from_json(const nlohmann::json &jsonNotice, WidgetNotice &notice)
         jsonNotice.at(JSON_AUTH_VERSION).get_to(notice.version);
     }
     if (jsonNotice.find(JSON_AUTH_TOKEN) != jsonNotice.end() && jsonNotice[JSON_AUTH_TOKEN].is_object()) {
-        for (auto &item : jsonNotice[JSON_AUTH_TOKEN].items()) {
-            notice.authToken.push_back(jsonNotice[JSON_AUTH_TOKEN].at(item.key()).get<uint8_t>());
+        const auto &tokenObj = jsonNotice[JSON_AUTH_TOKEN];
+        for (size_t i = 0; i < tokenObj.size(); ++i) {
+            if (tokenObj.contains(std::to_string(i))) {
+                notice.authToken.push_back(tokenObj[std::to_string(i)].get<uint8_t>());
+            }
         }
     }
     if (isNumberItem(jsonNotice, JSON_RESULT_CODE)) {

@@ -727,8 +727,8 @@ HWTEST_F(UserLaunchServiceClientTest, UserLaunchServiceClientSetDaemonAllowedlis
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, SetDaemonAllowedlist(_, _, _, _)).Times(1);
     ON_CALL(*service, SetDaemonAllowedlist)
-        .WillByDefault(Invoke([](int32_t userId, const std::vector<std::string> &appIdentifiers, bool isAdd,
-            int32_t &funcRet) -> int32_t {
+        .WillByDefault(Invoke([](int32_t userId, const std::vector<std::string> &appIdentifiers,
+            bool isAdd, int32_t &funcRet) -> int32_t {
             return GENERAL_ERROR;
         }));
     sptr<MockRemoteObject> obj(new (std::nothrow) MockRemoteObject());
@@ -807,8 +807,8 @@ HWTEST_F(UserLaunchServiceClientTest, UserLaunchServiceClientSetDaemonForbiddenl
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, SetDaemonForbiddenlist(_, _, _, _)).Times(1);
     ON_CALL(*service, SetDaemonForbiddenlist)
-        .WillByDefault(Invoke([](int32_t userId, const std::vector<std::string> &appIdentifiers, bool isAdd,
-            int32_t &funcRet) -> int32_t {
+        .WillByDefault(Invoke([](int32_t userId, const std::vector<std::string> &appIdentifiers,
+            bool isAdd, int32_t &funcRet) -> int32_t {
             return GENERAL_ERROR;
         }));
     sptr<MockRemoteObject> obj(new (std::nothrow) MockRemoteObject());

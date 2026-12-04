@@ -494,15 +494,70 @@ void FuzzReadCloneDataFromFile(Parcel &parcel)
     IAM_LOGI("end");
 }
 
+class FuzzCloneCredentialInfo : public CredentialInfoInterface {
+public:
+    explicit FuzzCloneCredentialInfo(uint64_t templateId) : templateId_(templateId) {}
+    ~FuzzCloneCredentialInfo() override = default;
+    uint64_t GetCredentialId() const override
+    {
+        return templateId_;
+    }
+    int32_t GetUserId() const override
+    {
+        return 0;
+    }
+    uint64_t GetExecutorIndex() const override
+    {
+        return 0;
+    }
+    uint64_t GetTemplateId() const override
+    {
+        return templateId_;
+    }
+    AuthType GetAuthType() const override
+    {
+        return AuthType::PRIVATE_PIN;
+    }
+    uint32_t GetExecutorSensorHint() const override
+    {
+        return 0;
+    }
+    uint32_t GetExecutorMatcher() const override
+    {
+        return 0;
+    }
+    PinSubType GetAuthSubType() const override
+    {
+        return PinSubType::DEFAULT_PIN_SUB_TYPE;
+    }
+    bool GetAbandonFlag() const override
+    {
+        return false;
+    }
+    int64_t GetValidPeriod() const override
+    {
+        return 0;
+    }
+
+private:
+    uint64_t templateId_;
+};
+
 void FuzzBuildBackupExtraIn(Parcel &parcel)
 {
     IAM_LOGI("begin");
-    int32_t userId = parcel.ReadInt32();
     std::vector<uint8_t> peerUdid;
     FillFuzzUint8Vector(parcel, peerUdid);
     std::vector<uint8_t> executorMsg;
     FillFuzzUint8Vector(parcel, executorMsg);
-    Attributes result = g_userIdmService.BuildBackupExtraIn(userId, peerUdid, executorMsg);
+    std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos;
+    uint32_t credCount = parcel.ReadUint32() % 3; // 0, 1 or 2 credentials
+    for (uint32_t i = 0; i < credCount; ++i) {
+        credentialInfos.push_back(Common::MakeShared<FuzzCloneCredentialInfo>(parcel.ReadUint64()));
+    }
+    Attributes result;
+    int32_t userId = 0;
+    g_userIdmService.BuildBackupExtraIn(userId, peerUdid, executorMsg, credentialInfos, result);
     (void)result.Serialize();
     IAM_LOGI("end");
 }

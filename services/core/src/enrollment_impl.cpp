@@ -92,7 +92,7 @@ int32_t EnrollmentImpl::GetUserId() const
     return enrollPara_.userId;
 }
 
-std::vector<uint8_t> EnrollmentImpl::GetRestoreData() const
+std::optional<std::vector<uint8_t>> EnrollmentImpl::GetRestoreData() const
 {
     return enrollPara_.restoreData;
 }

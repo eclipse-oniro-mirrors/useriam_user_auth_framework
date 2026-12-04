@@ -500,7 +500,7 @@ int32_t HdiEngineImpl::VerifyAuthToken(int32_t userId, const std::vector<uint8_t
     auto hdi = HdiWrapper::GetHdiInstance();
     IF_FALSE_LOGE_AND_RETURN_VAL(hdi != nullptr, ENGINE_UNAVAILABLE);
     HdiUserAuthTokenPlain hdiTokenPlainOut;
-    std::vector<uint8_t> rootSecret;
+    std::vector<uint8_t> rootSecret = {};
     int32_t ret = hdi->VerifyAuthToken(tokenIn, allowableDuration, hdiTokenPlainOut, rootSecret);
     if (ret != HDF_SUCCESS) {
         return HdfCodeToResult(ret);

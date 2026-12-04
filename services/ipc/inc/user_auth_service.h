@@ -33,6 +33,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+using LaunchServiceActivator =
+    std::function<void(int32_t authResult, std::vector<uint8_t> authToken)>;
 class UserAuthService : public SystemAbility, public UserAuthStub, public NoCopyable {
 public:
     DECLARE_SYSTEM_ABILITY(UserAuthService);
@@ -161,8 +163,7 @@ private:
     int32_t CheckAuthWidgetParam(const ContextFactory::AuthWidgetContextPara &para);
     int32_t CheckValidSolution(ContextFactory::AuthWidgetContextPara &para, std::vector<AuthType> &validType);
     int32_t InitAuthWidgetContextPara(const IpcAuthParamInner &ipcAuthParam, const IpcWidgetParamInner &ipcWidgetParam,
-        ContextFactory::AuthWidgetContextPara &para, ReuseUnlockResult &reuseUnlockResult,
-        bool &isUserIdSpecified);
+        ContextFactory::AuthWidgetContextPara &para, ReuseUnlockResult &reuseUnlockResult);
     void SetAuthWidgetContextTrace(const ContextFactory::AuthWidgetContextPara &para,
         const ReuseUnlockResult &reuseUnlockResult, const std::shared_ptr<ContextCallback> &contextCallback);
     void FillGetPropertyKeys(AuthType authType, const std::vector<Attributes::AttributeKey> &keys,
@@ -206,14 +207,10 @@ private:
     void InitAuthParam(const IpcAuthParamInner &ipcAuthParam, AuthParamInner &authParam);
     void InitRemoteAuthParam(const IpcRemoteAuthParam &ipcRemoteAuthParam,
         std::optional<RemoteAuthParam> &remoteAuthParam);
-    void InitWidgetParam(const IpcWidgetParamInner &ipcWidgetParam, WidgetParamInner &widgetParam);
     int32_t CheckSkipLockedBiometricAuth(ContextFactory::AuthWidgetContextPara &para,
         std::vector<AuthType> &validType);
     std::vector<AuthType> GetAuthTypesFromCredentialIds(const ContextFactory::AuthWidgetContextPara &para);
     void FilterFaceNotAvailable(ContextFactory::AuthWidgetContextPara &para, std::vector<AuthType> &validType);
-    static IpcLaunchServiceFlatInfo ConvertToIpcLaunchServiceFlatInfo(const EngLaunchServiceFlatInfo &info);
-    static EngLaunchServiceRegisterInfo ConvertFromIpcLaunchServiceRegisterInfo(
-        const IpcLaunchServiceRegisterInfo &ipcInfo);
     int32_t RegisterLaunchServiceInner(const std::vector<IpcLaunchServiceRegisterInfo> &serviceList,
         std::vector<IpcLaunchServiceFlatInfo> &serviceInfos);
     int32_t UnRegisterLaunchServiceInner(int32_t uid, const std::optional<IpcLaunchServiceKey> &key);
@@ -221,10 +218,11 @@ private:
         std::vector<IpcLaunchServiceFlatInfo> &serviceList);
     int32_t GetLaunchServiceListInner(std::optional<int32_t> optUserId,
         std::vector<IpcLaunchServiceFlatInfo> &serviceList);
-    int32_t AuthWidgetForToken(ContextFactory::AuthWidgetContextPara &para, std::vector<uint8_t> &token);
-    int32_t AdminAuthForToken(int32_t uid, std::vector<uint8_t> &authToken);
-    int32_t GetAuthToken(EngLaunchServiceType serviceType, int32_t uid, ContextFactory::AuthWidgetContextPara &para,
-        std::vector<uint8_t> &authToken);
+    LaunchServiceActivator MakeLaunchServiceActivator(int32_t uid, EngLaunchServiceState engineState,
+        const sptr<ILaunchServiceCallback> &launchServiceCallback);
+    int32_t AuthWidgetForToken(ContextFactory::AuthWidgetContextPara &para,
+        const LaunchServiceActivator &activator);
+    int32_t AdminAuthForToken(int32_t uid, const LaunchServiceActivator &activator);
     static sptr<UserAuthService> instance_;
 };
 } // namespace UserAuth

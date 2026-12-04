@@ -18,7 +18,6 @@
 #include "callback_manager.h"
 #include "iam_common_defines.h"
 #include "iam_logger.h"
-#include "user_launch_service_client_impl.h"
 
 #define LOG_TAG "USER_LAUNCH_SERVICE_SDK"
 #define LOG_FILE_ID LOG_FILE_USER_LAUNCH_SERVICE_CALLBACK_SERVICE

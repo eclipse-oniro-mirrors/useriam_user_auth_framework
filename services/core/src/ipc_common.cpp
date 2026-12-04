@@ -198,17 +198,21 @@ bool IpcCommon::GetRunningAppPid(int32_t uid, int32_t &pid)
 {
     sptr<ISystemAbilityManager> samgrClient = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     if (samgrClient == nullptr) {
-        IAM_LOGI("Get system ability manager failed");
+        IAM_LOGE("Get system ability manager failed");
         return false;
     }
     sptr<AppExecFwk::IAppMgr> iAppManager =
         iface_cast<AppExecFwk::IAppMgr>(samgrClient->GetSystemAbility(APP_MGR_SERVICE_ID));
-    if (iAppManager == nullptr || iAppManager->AsObject() == nullptr) {
-        IAM_LOGE("Failed to get ability manager service or remote object is null");
+    if (iAppManager == nullptr) {
+        IAM_LOGE("Failed to get ability manager service");
         return false;
     }
     std::vector<AppExecFwk::RunningProcessInfo> runningProcesses = {};
-    iAppManager->GetAllRunningProcesses(runningProcesses);
+    ErrCode ret = iAppManager->GetAllRunningProcesses(runningProcesses);
+    if (ret != ERR_OK) {
+        IAM_LOGE("GetAllRunningProcesses failed, ret:%{public}d", ret);
+        return false;
+    }
     auto it = std::find_if(runningProcesses.begin(), runningProcesses.end(), [uid] (const auto &process) {
         return process.uid_ == uid;
     });
@@ -219,7 +223,6 @@ bool IpcCommon::GetRunningAppPid(int32_t uid, int32_t &pid)
     pid = it->pid_;
     return true;
 }
-
 
 bool IpcCommon::CheckPermission(IPCObjectStub &stub, Permission permission)
 {

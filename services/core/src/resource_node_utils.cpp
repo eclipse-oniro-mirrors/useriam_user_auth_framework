@@ -65,7 +65,7 @@ int32_t ResourceNodeUtils::NotifyExecutorToDeleteTemplates(
         properties.SetStringValue(Attributes::ATTR_TEMPLATE_CHANGE_REASON, changeReasonTrace);
         properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, info->GetAbandonFlag());
         IamHitraceHelper traceHelper("NotifyExecutorToDeleteTemplates");
-        Attributes values;
+        Attributes values = {};
         int32_t ret = resourceNode->SetProperty(properties, values);
         if (ret != SUCCESS) {
             IAM_LOGE("failed to set property to ****%{public}hx", static_cast<uint16_t>(executorIndex));
@@ -90,7 +90,7 @@ void ResourceNodeUtils::SendMsgToExecutor(uint64_t executorIndex, int32_t comman
     IF_FALSE_LOGE_AND_RETURN(setAuthPropertyModeRet == true);
     bool setExtraInfoRet = properties.SetUint8ArrayValue(UserIam::UserAuth::Attributes::ATTR_EXTRA_INFO, msg);
     IF_FALSE_LOGE_AND_RETURN(setExtraInfoRet == true);
-    Attributes values;
+    Attributes values = {};
     int32_t ret = resourceNode->SetProperty(properties, values);
     if (ret != SUCCESS) {
         IAM_LOGE("failed to set property to ****%{public}hx", static_cast<uint16_t>(executorIndex));
@@ -122,7 +122,7 @@ void ResourceNodeUtils::SetCachedTemplates(uint64_t executorIndex,
     attr.SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_SET_CACHED_TEMPLATES);
     attr.SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, templateIds);
 
-    Attributes values;
+    Attributes values = {};
     int32_t result = resourceNode->SetProperty(attr, values);
     if (result != SUCCESS) {
         IAM_LOGE("set property failed, result = %{public}d", result);

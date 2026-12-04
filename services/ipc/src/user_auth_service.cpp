@@ -1301,8 +1301,12 @@ bool UserAuthService::CheckAuthWidgetNorthPermission(const ContextFactory::AuthW
         IAM_LOGE("failed to get callingUserId");
         return false;
     }
-    if ((isUserIdSpecified || (para.userId != userId)) && !isSystemApp) {
-        IAM_LOGE("failed to check caller userId");
+    if (isUserIdSpecified && !isSystemApp) {
+        IAM_LOGE("isUserIdSpecified without systemApp");
+        return false;
+    }
+    if (para.userId != userId && para.userId != 0 && !isSystemApp) {
+        IAM_LOGE("bad match userId :%{public}d, :%{public}d", para.userId, userId);
         return false;
     }
     if (para.isBackgroundApplication && (!IpcCommon::CheckPermission(*this, USER_AUTH_FROM_BACKGROUND))) {
@@ -1538,13 +1542,11 @@ int32_t UserAuthService::CheckValidSolution(ContextFactory::AuthWidgetContextPar
 
 int32_t UserAuthService::InitAuthWidgetContextPara(const IpcAuthParamInner &ipcAuthParam,
     const IpcWidgetParamInner &ipcWidgetParam,
-    ContextFactory::AuthWidgetContextPara &para, ReuseUnlockResult &reuseUnlockResult,
-    bool &isUserIdSpecified)
+    ContextFactory::AuthWidgetContextPara &para, ReuseUnlockResult &reuseUnlockResult)
 {
     para.tokenId = IpcCommon::GetAccessTokenId(*this);
     static_cast<void>(IpcCommon::GetCallerName(*this, para.callerName, para.callerType));
     static_cast<void>(IpcCommon::GetCallingAppID(*this, para.callingAppID, para.callingAppIdentifier));
-    isUserIdSpecified = ipcAuthParam.isUserIdSpecified;
 
     para.authTypeList.resize(ipcAuthParam.authTypes.size());
     std::transform(ipcAuthParam.authTypes.begin(), ipcAuthParam.authTypes.end(),
@@ -1710,9 +1712,7 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
     ContextFactory::AuthWidgetContextPara para = {};
     para.sdkVersion = apiVersion;
     ReuseUnlockResult reuseUnlockResult = {};
-    bool isUserIdSpecified = false;
-    int32_t checkRet = InitAuthWidgetContextPara(ipcAuthParam, ipcWidgetParam, para, reuseUnlockResult,
-        isUserIdSpecified);
+    int32_t checkRet = InitAuthWidgetContextPara(ipcAuthParam, ipcWidgetParam, para, reuseUnlockResult);
     SetAuthWidgetContextTrace(para, reuseUnlockResult, contextCallback);
     if (checkRet != SUCCESS) {
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthWidget InitAuthWidgetContextPara fail");
@@ -1731,7 +1731,7 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
             "UserAuthService AuthWidget tokenSchedules not supported");
     }
 
-    checkRet = CheckAuthPermissionAndParam(para, isUserIdSpecified);
+    checkRet = CheckAuthPermissionAndParam(para, ipcAuthParam.isUserIdSpecified);
     if (checkRet != SUCCESS) {
         IAM_LOGE("check permission and auth widget param failed");
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthWidget CheckAuthPermissionAndParam fail");
@@ -2168,14 +2168,6 @@ void UserAuthService::InitRemoteAuthParam(const IpcRemoteAuthParam &ipcRemoteAut
             remoteAuthParam->collectorTokenId = ipcRemoteAuthParam.collectorTokenId;
         }
     }
-}
-
-void UserAuthService::InitWidgetParam(const IpcWidgetParamInner &ipcWidgetParam, WidgetParamInner &widgetParam)
-{
-    widgetParam.title = ipcWidgetParam.title;
-    widgetParam.navigationButtonText = ipcWidgetParam.navigationButtonText;
-    widgetParam.windowMode = static_cast<WindowModeType>(ipcWidgetParam.windowMode);
-    widgetParam.hasContext = ipcWidgetParam.hasContext;
 }
 
 int32_t UserAuthService::CallbackEnter(uint32_t code)

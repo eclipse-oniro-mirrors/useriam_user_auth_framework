@@ -53,15 +53,17 @@ const std::string EXTENSION_BACKUP = "backup";
 const std::string EXTENSION_RESTORE = "restore";
 constexpr int32_t RESTORE_ENROLL_TIMEOUT_MS = 60000;
 constexpr uint32_t EXECUTOR_MSG_LEN = 1024;
-const std::vector<AuthType> SUPPORTED_CLONE_AUTH_TYPES = {AuthType::PRIVATE_PIN};
 
-Attributes::AttributeKey GetCloneAttrKey(AuthType authType)
+const std::vector<AuthType> SUPPORTED_CLONE_AUTH_TYPES = {AuthType::PRIVATE_PIN};
+bool GetCloneAttrKey(AuthType authType, Attributes::AttributeKey &cloneKey)
 {
     switch (authType) {
         case AuthType::PRIVATE_PIN:
-            return Attributes::ATTR_CLONE_PRIVATE_PIN_INFO;
+            cloneKey = Attributes::ATTR_CLONE_PRIVATE_PIN_INFO;
+            return true;
         default:
-            return Attributes::ATTR_ROOT;
+            IAM_LOGE("unsupported authType for clone, authType:%{public}d", authType);
+            return false;
     }
 }
 
@@ -97,19 +99,21 @@ int32_t UserIdmService::OnExtension(const std::string& extension, MessageParcel&
         return CHECK_PERMISSION_FAILED;
     }
 
+    IAM_LOGI("Idm OnExtension :%{public}s started.", extension.c_str());
     int ret = GENERAL_ERROR;
     if (extension == EXTENSION_BACKUP) {
         ret = OnBackup(data, reply);
     } else if (extension == EXTENSION_RESTORE) {
         ret = OnRestore(data, reply);
     }
+
     reply.WriteInt32(ret);
+    IAM_LOGI("Idm OnExtension :%{public}d end.", ret);
     return ret;
 }
 
 int32_t UserIdmService::OnBackup(MessageParcel &data, MessageParcel &reply)
 {
-    IAM_LOGI("Idm OnBackup started.");
     int32_t userId = INVALID_USER_ID;
     std::vector<uint8_t> peerUdid = {};
     std::vector<uint8_t> token = {};
@@ -128,9 +132,21 @@ int32_t UserIdmService::OnBackup(MessageParcel &data, MessageParcel &reply)
         return result;
     }
 
-    Attributes attrIn = BuildBackupExtraIn(userId, peerUdid, extraInfo.executorMsg);
     Attributes attrOut = {};
     for (auto authType : SUPPORTED_CLONE_AUTH_TYPES) {
+        std::vector<std::shared_ptr<CredentialInfoInterface>> creds = {};
+        int32_t ret = UserIdmDatabase::Instance().GetCredentialInfo(userId, authType, creds);
+        if (ret != SUCCESS || creds.empty()) {
+            IAM_LOGI("not enrolled, OnBackup no need to execute, ret:%{public}d", ret);
+            continue;
+        }
+
+        Attributes attrIn = {};
+        ret = BuildBackupExtraIn(userId, peerUdid, extraInfo.executorMsg, creds, attrIn);
+        if (ret != SUCCESS) {
+            IAM_LOGE("BuildBackupExtraIn fail, ret:%{public}d", ret);
+            return ret;
+        }
         ret = OnBackupInner(userId, authType, attrIn, attrOut);
         if (ret != SUCCESS) {
             IAM_LOGE("OnBackupInner fail, ret:%{public}d", ret);
@@ -142,17 +158,16 @@ int32_t UserIdmService::OnBackup(MessageParcel &data, MessageParcel &reply)
     if (ret != SUCCESS) {
         IAM_LOGE("WriteCloneDataToFile fail, ret:%{public}d", ret);
     }
-    IAM_LOGI("Idm onBackup end extraOut:%{public}zu", attrOut.Serialize().size());
     return ret;
 }
 
-int32_t UserIdmService::OnBackupInner(int32_t userId, AuthType authType, const Attributes &attrIn,
-    Attributes &attrOut)
+int32_t UserIdmService::OnBackupInner(int32_t userId, AuthType authType,
+    const Attributes &attrIn, Attributes &attrOut)
 {
-    std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos = {};
-    int32_t ret = UserIdmDatabase::Instance().GetCredentialInfo(userId, authType, credentialInfos);
-    if (ret != SUCCESS || credentialInfos.empty()) {
-        IAM_LOGI("not enrolled, OnBackup no need to execute, ret:%{public}d", ret);
+    std::vector<std::shared_ptr<CredentialInfoInterface>> creds = {};
+    int32_t ret = UserIdmDatabase::Instance().GetCredentialInfo(userId, authType, creds);
+    if (ret != SUCCESS || creds.empty()) {
+        IAM_LOGI("not enrolled, no need to backup, ret:%{public}d", ret);
         return SUCCESS;
     }
 
@@ -164,9 +179,9 @@ int32_t UserIdmService::OnBackupInner(int32_t userId, AuthType authType, const A
         return ret;
     }
 
-    Attributes::AttributeKey cloneKey = GetCloneAttrKey(authType);
-    if (cloneKey == Attributes::ATTR_ROOT) {
-        IAM_LOGE("unsupported authType for clone");
+    Attributes::AttributeKey cloneKey = {};
+    if (!GetCloneAttrKey(authType, cloneKey)) {
+        IAM_LOGE("GetCloneAttrKey fail, authType:%{public}d", authType);
         return GENERAL_ERROR;
     }
     if (!attrOut.SetUint8ArrayValue(cloneKey, executorOut)) {
@@ -176,29 +191,44 @@ int32_t UserIdmService::OnBackupInner(int32_t userId, AuthType authType, const A
     return SUCCESS;
 }
 
-Attributes UserIdmService::BuildBackupExtraIn(int32_t userId, const std::vector<uint8_t> &peerUdid,
-    const std::vector<uint8_t> &executorMsg)
+int32_t UserIdmService::BuildBackupExtraIn(int32_t userId, const std::vector<uint8_t> &peerUdid,
+    const std::vector<uint8_t> &executorMsg,
+    const std::vector<std::shared_ptr<CredentialInfoInterface>> &credInfos, Attributes &backupAttr)
 {
-    Attributes backupAttr = {};
+    if (credInfos.empty()) {
+        IAM_LOGE("credInfos is empty");
+        return GENERAL_ERROR;
+    }
     if (executorMsg.size() > EXECUTOR_MSG_LEN) {
         IAM_LOGE("executorMsg too long, size:%{public}zu", executorMsg.size());
-        return backupAttr;
+        return GENERAL_ERROR;
     }
     if (!backupAttr.SetInt32Value(Attributes::ATTR_USER_ID, userId)) {
         IAM_LOGE("set ATTR_USER_ID fail");
-        return backupAttr;
+        return GENERAL_ERROR;
     }
     if (!backupAttr.SetUint8ArrayValue(Attributes::HAL_ATTR_PEER_UDID, peerUdid)) {
         IAM_LOGE("set HAL_ATTR_PEER_UDID fail");
-        return backupAttr;
+        return GENERAL_ERROR;
     }
     if (!backupAttr.SetUint8ArrayValue(Attributes::HAL_ATTR_FWK_MSG, executorMsg)) {
         IAM_LOGE("set HAL_ATTR_FWK_MSG fail");
-        return backupAttr;
+        return GENERAL_ERROR;
     }
-    return backupAttr;
+    std::vector<uint64_t> templateIds = {};
+    for (const auto &cred : credInfos) {
+        if (cred == nullptr) {
+            IAM_LOGE("cred is nullptr");
+            return GENERAL_ERROR;
+        }
+        templateIds.push_back(cred->GetTemplateId());
+    }
+    if (!backupAttr.SetUint64ArrayValue(Attributes::HAL_ATTR_CLONE_TEMPLATE_IDS, templateIds)) {
+        IAM_LOGE("set HAL_ATTR_CLONE_TEMPLATE_IDS fail");
+        return GENERAL_ERROR;
+    }
+    return SUCCESS;
 }
-
 
 bool UserIdmService::ParseByteStringToVector(const std::string &byteStr, std::vector<uint8_t> &bytes)
 {
@@ -250,7 +280,7 @@ int32_t UserIdmService::ParseCloneInfo(MessageParcel &data, int32_t &userId,
         try {
             std::string type = item[JSON_KEY_TYPE].get<std::string>();
             if (type == JSON_VALUE_USER_ID) {
-                userId = detail.is_number() ? detail.get<int32_t>() : std::stoi(detail.get<std::string>());
+                userId = std::stoi(detail.get<std::string>());
             } else if (type == JSON_VALUE_UDID) {
                 const std::string udid = detail.get<std::string>();
                 peerUdid.assign(udid.begin(), udid.end());
@@ -307,13 +337,12 @@ int32_t UserIdmService::WriteCloneDataToFile(const std::vector<uint8_t> &backUpD
         IAM_LOGE("OnBackup: reply write fail");
         return GENERAL_ERROR;
     }
-
+    IAM_LOGI("WriteCloneDataToFile size:%{public}zu", backUpData.size());
     return SUCCESS;
 }
 
 int32_t UserIdmService::OnRestore(MessageParcel &data, MessageParcel &reply)
 {
-    IAM_LOGI("idm OnRestore start");
     std::vector<uint8_t> cloneData = {};
     int32_t ret = ReadCloneDataFromFile(data, cloneData);
     if (ret != SUCCESS) {
@@ -330,30 +359,39 @@ int32_t UserIdmService::OnRestore(MessageParcel &data, MessageParcel &reply)
         return ret;
     }
 
-    Attributes outerAttr(cloneData);
+    Attributes cloneAttr(cloneData);
     for (auto authType : SUPPORTED_CLONE_AUTH_TYPES) {
-        Attributes::AttributeKey cloneKey = GetCloneAttrKey(authType);
-        if (cloneKey == Attributes::ATTR_ROOT) {
+        Attributes::AttributeKey cloneKey = {};
+        if (!GetCloneAttrKey(authType, cloneKey)) {
             continue;
         }
-        std::vector<uint8_t> innerData = {};
-        if (!outerAttr.GetUint8ArrayValue(cloneKey, innerData)) {
+        std::vector<uint8_t> restoreData = {};
+        ret = BuildRestoreExtraIn(cloneAttr, cloneKey, userId, peerUdid, restoreData);
+        if (ret == NOT_ENROLLED) {
             continue;
         }
-        ret = OnRestoreInner(userId, authType, peerUdid, innerData);
+        if (ret != SUCCESS) {
+            IAM_LOGE("BuildRestoreExtraIn fail, ret:%{public}d", ret);
+            return ret;
+        }
+
+        ret = OnRestoreInner(userId, authType, restoreData);
         if (ret != SUCCESS) {
             IAM_LOGE("OnRestoreInner fail, ret:%{public}d", ret);
             return ret;
         }
     }
-
-    IAM_LOGI("idm OnRestore end %{public}zu.", cloneData.size());
-    return ret;
+    return SUCCESS;
 }
 
-int32_t UserIdmService::OnRestoreInner(int32_t userId, AuthType authType,
-    const std::vector<uint8_t> &peerUdid, const std::vector<uint8_t> &innerData)
+int32_t UserIdmService::BuildRestoreExtraIn(const Attributes &cloneAttr, Attributes::AttributeKey key,
+    int32_t userId, const std::vector<uint8_t> &peerUdid, std::vector<uint8_t> &restoreData)
 {
+    std::vector<uint8_t> innerData = {};
+    if (!cloneAttr.GetUint8ArrayValue(key, innerData)) {
+        IAM_LOGI("no clone data, key:%{public}d", static_cast<int32_t>(key));
+        return NOT_ENROLLED;
+    }
     Attributes restoreAttr(innerData);
     if (!restoreAttr.SetInt32Value(Attributes::ATTR_USER_ID, userId)) {
         IAM_LOGE("set ATTR_USER_ID fail");
@@ -363,33 +401,40 @@ int32_t UserIdmService::OnRestoreInner(int32_t userId, AuthType authType,
         IAM_LOGE("set HAL_ATTR_PEER_UDID fail");
         return GENERAL_ERROR;
     }
+    restoreData = restoreAttr.Serialize();
+    return SUCCESS;
+}
 
+int32_t UserIdmService::OnRestoreInner(int32_t userId, AuthType authType, const std::vector<uint8_t> &restoreData)
+{
     std::vector<uint8_t> challenge = {};
     int32_t ret = GetUserAuthEngine().OpenSession(userId, challenge);
     if (ret != SUCCESS) {
         IAM_LOGE("failed to open session, error code:%{public}d", ret);
         return GENERAL_ERROR;
     }
+    auto closeSessionGuard = Common::IamScopeGuard([userId]() {
+        GetUserAuthEngine().CloseSession(userId);
+    });
 
     auto promise = std::make_shared<std::promise<int32_t>>();
     std::future<int32_t> future = promise->get_future();
-    std::vector<uint8_t> restoreData = restoreAttr.Serialize();
     ret = StartRestoreEnroll(userId, authType, restoreData, promise);
     if (ret != SUCCESS) {
         IAM_LOGE("StartRestoreEnroll fail, ret:%{public}d", ret);
-        CloseSession(userId);
         return ret;
     }
-    ret = WaitForRestoreEnrollResult(userId, future);
-    if (ret != SUCCESS) {
-        IAM_LOGE("WaitForRestoreEnrollResult fail, ret:%{public}d", ret);
+
+    std::future_status status = future.wait_for(std::chrono::milliseconds(RESTORE_ENROLL_TIMEOUT_MS));
+    if (status != std::future_status::ready) {
+        IAM_LOGE("restore enroll timeout");
+        return TIMEOUT;
     }
-    CloseSession(userId);
-    return ret;
+    return future.get();
 }
 
-int32_t UserIdmService::StartRestoreEnroll(int32_t userId, AuthType authType, std::vector<uint8_t> &restoreData,
-    std::shared_ptr<std::promise<int32_t>> promise)
+int32_t UserIdmService::StartRestoreEnroll(int32_t userId, AuthType authType,
+    const std::vector<uint8_t> &restoreData, std::shared_ptr<std::promise<int32_t>> promise)
 {
     IAM_LOGI("StartRestoreEnroll %{public}zu", restoreData.size());
     sptr<IIamCallback> iamCallback(new (std::nothrow) RestoreEnrollCallback(promise));
@@ -427,18 +472,6 @@ int32_t UserIdmService::StartRestoreEnroll(int32_t userId, AuthType authType, st
     return SUCCESS;
 }
 
-int32_t UserIdmService::WaitForRestoreEnrollResult(int32_t userId, std::future<int32_t> &future)
-{
-    std::future_status status = future.wait_for(std::chrono::milliseconds(RESTORE_ENROLL_TIMEOUT_MS));
-    if (status != std::future_status::ready) {
-        IAM_LOGE("restore enroll timeout");
-        return GENERAL_ERROR;
-    }
-    int32_t result = future.get();
-    IAM_LOGI("restore enroll result:%{public}d", result);
-    return result;
-}
-
 int32_t UserIdmService::ReadCloneDataFromFile(MessageParcel &data, std::vector<uint8_t> &cloneData)
 {
     UniqueFd fd(data.ReadFileDescriptor());
@@ -470,7 +503,7 @@ int32_t UserIdmService::ReadCloneDataFromFile(MessageParcel &data, std::vector<u
         cloneData.insert(cloneData.end(), buffer.begin(), buffer.begin() + bytesRead);
         totalSize += bytesRead;
     }
-    IAM_LOGI("clone data len is %{public}zu", cloneData.size());
+    IAM_LOGI("ReadCloneDataFromFile size %{public}zu", cloneData.size());
     return SUCCESS;
 }
 
