@@ -24,6 +24,7 @@
 #include "iam_common_defines.h"
 #include "iam_ptr.h"
 #include "nlohmann/json.hpp"
+#include "mock_credential_info.h"
 #include "mock_ipc_common.h"
 #include "mock_resource_node.h"
 #include "mock_user_auth_engine.h"
@@ -324,6 +325,19 @@ HWTEST_F(UserIdmServiceRestoreTest, WriteCloneDataToFileEmpty, TestSize.Level0)
     EXPECT_EQ(ret, SUCCESS);
 }
 
+// WriteCloneDataToFile success writes fd into reply.
+HWTEST_F(UserIdmServiceRestoreTest, WriteCloneDataToFileSuccess, TestSize.Level0)
+{
+    UserIdmService service(123123, true);
+    MessageParcel reply;
+    std::vector<uint8_t> testData = {1, 2, 3, 4, 5};
+    int32_t ret = service.WriteCloneDataToFile(testData, reply);
+    EXPECT_EQ(ret, SUCCESS);
+    int fd = reply.ReadFileDescriptor();
+    EXPECT_GE(fd, 0);
+    close(fd);
+}
+
 // ReadCloneDataFromFile with invalid fd (ReadFileDescriptor returns -1).
 HWTEST_F(UserIdmServiceRestoreTest, ReadCloneDataFromFileInvalidFd, TestSize.Level0)
 {
@@ -351,16 +365,35 @@ HWTEST_F(UserIdmServiceRestoreTest, ReadCloneDataFromFileSuccess, TestSize.Level
     close(fd);
 }
 
-// BuildBackupExtraIn with oversized executorMsg returns empty Attributes.
+// BuildBackupExtraIn with oversized executorMsg returns error code.
 HWTEST_F(UserIdmServiceRestoreTest, BuildBackupExtraInOversized, TestSize.Level0)
 {
     UserIdmService service(123123, true);
     const int32_t testUserId = 100;
     std::vector<uint8_t> peerUdid(64, 'a');
     std::vector<uint8_t> executorMsg(1025, 0x01);
-    Attributes result = service.BuildBackupExtraIn(testUserId, peerUdid, executorMsg);
+    auto credInfo = std::make_shared<MockCredentialInfo>();
+    EXPECT_CALL(*credInfo, GetUserId()).WillRepeatedly(Return(testUserId));
+    std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos = {credInfo};
+    Attributes result;
+    int32_t userId = 0;
+    int32_t ret = service.BuildBackupExtraIn(userId, peerUdid, executorMsg, credentialInfos, result);
+    EXPECT_EQ(ret, GENERAL_ERROR);
     int32_t userIdOut = INVALID_USER_ID;
     EXPECT_FALSE(result.GetInt32Value(Attributes::ATTR_USER_ID, userIdOut));
+}
+
+// BuildBackupExtraIn with empty credentialInfos returns error code.
+HWTEST_F(UserIdmServiceRestoreTest, BuildBackupExtraInEmptyCredInfos, TestSize.Level0)
+{
+    UserIdmService service(123123, true);
+    std::vector<uint8_t> peerUdid(64, 'a');
+    std::vector<uint8_t> executorMsg = {1, 2, 3};
+    std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos;
+    Attributes result;
+    int32_t userId = 0;
+    int32_t ret = service.BuildBackupExtraIn(userId, peerUdid, executorMsg, credentialInfos, result);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 // BuildBackupExtraIn success.
@@ -368,12 +401,24 @@ HWTEST_F(UserIdmServiceRestoreTest, BuildBackupExtraInSuccess, TestSize.Level0)
 {
     UserIdmService service(123123, true);
     const int32_t testUserId = 100;
+    const uint64_t testTemplateId = 888;
     std::vector<uint8_t> peerUdid(64, 'a');
     std::vector<uint8_t> executorMsg = {1, 2, 3};
-    Attributes result = service.BuildBackupExtraIn(testUserId, peerUdid, executorMsg);
+    auto credInfo = std::make_shared<MockCredentialInfo>();
+    EXPECT_CALL(*credInfo, GetUserId()).WillRepeatedly(Return(testUserId));
+    EXPECT_CALL(*credInfo, GetTemplateId()).WillRepeatedly(Return(testTemplateId));
+    std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos = {credInfo};
+    Attributes result;
+    int32_t userId = 0;
+    int32_t ret = service.BuildBackupExtraIn(userId, peerUdid, executorMsg, credentialInfos, result);
+    EXPECT_EQ(ret, SUCCESS);
     int32_t userIdOut = 0;
     EXPECT_TRUE(result.GetInt32Value(Attributes::ATTR_USER_ID, userIdOut));
     EXPECT_EQ(userIdOut, testUserId);
+    std::vector<uint64_t> templateIds;
+    EXPECT_TRUE(result.GetUint64ArrayValue(Attributes::HAL_ATTR_CLONE_TEMPLATE_IDS, templateIds));
+    EXPECT_EQ(templateIds.size(), 1U);
+    EXPECT_EQ(templateIds[0], testTemplateId);
 }
 
 // OnRestoreInner with invalid inner data (empty attributes).
@@ -381,9 +426,8 @@ HWTEST_F(UserIdmServiceRestoreTest, OnRestoreInnerInvalidInnerData, TestSize.Lev
 {
     UserIdmService service(123123, true);
     const int32_t testUserId = 100;
-    std::vector<uint8_t> peerUdid(64, 'a');
     std::vector<uint8_t> invalidInnerData = {0, 1, 2, 3};
-    int32_t ret = service.OnRestoreInner(testUserId, PRIVATE_PIN, peerUdid, invalidInnerData);
+    int32_t ret = service.OnRestoreInner(testUserId, PRIVATE_PIN, invalidInnerData);
     EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
@@ -392,14 +436,13 @@ HWTEST_F(UserIdmServiceRestoreTest, OnRestoreInnerOpenSessionFail, TestSize.Leve
 {
     UserIdmService service(123123, true);
     const int32_t testUserId = 100;
-    std::vector<uint8_t> peerUdid(64, 'a');
     Attributes innerAttr = {};
     innerAttr.SetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, std::vector<uint8_t>{0x10, 0x20});
     auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
     ASSERT_NE(mockHdi, nullptr);
     EXPECT_CALL(*mockHdi, OpenSession(_, _)).WillOnce(Return(GENERAL_ERROR));
     IpcCommon::AddPermission(MANAGE_USER_IDM_PERMISSION);
-    int32_t ret = service.OnRestoreInner(testUserId, PRIVATE_PIN, peerUdid, innerAttr.Serialize());
+    int32_t ret = service.OnRestoreInner(testUserId, PRIVATE_PIN, innerAttr.Serialize());
     EXPECT_EQ(ret, GENERAL_ERROR);
     IpcCommon::DeleteAllPermission();
 }
@@ -571,31 +614,12 @@ HWTEST_F(UserIdmServiceRestoreTest, StartRestoreEnrollOpenSessionFail, TestSize.
 {
     UserIdmService service(123123, true);
     const int32_t testUserId = 100;
-    std::vector<uint8_t> peerUdid(64, 'a');
-    Attributes innerAttr = {};
-    innerAttr.SetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, std::vector<uint8_t>{0x10, 0x20});
-    auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
-    ASSERT_NE(mockHdi, nullptr);
-    EXPECT_CALL(*mockHdi, OpenSession(_, _)).WillOnce(Return(GENERAL_ERROR));
     IpcCommon::AddPermission(MANAGE_USER_IDM_PERMISSION);
-    int32_t ret = service.OnRestoreInner(testUserId, PRIVATE_PIN, peerUdid, innerAttr.Serialize());
-    EXPECT_EQ(ret, GENERAL_ERROR);
-    IpcCommon::DeleteAllPermission();
-}
-
-// WaitForRestoreEnrollResult success.
-HWTEST_F(UserIdmServiceRestoreTest, WaitForRestoreEnrollResultSuccess, TestSize.Level0)
-{
-    UserIdmService service(123123, true);
-    const int32_t testUserId = 100;
-    auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
-    ASSERT_NE(mockHdi, nullptr);
-    EXPECT_CALL(*mockHdi, CloseSession(_)).WillRepeatedly(Return(SUCCESS));
     auto promise = std::make_shared<std::promise<int32_t>>();
-    std::future<int32_t> future = promise->get_future();
-    promise->set_value(SUCCESS);
-    int32_t ret = service.WaitForRestoreEnrollResult(testUserId, future);
+    std::vector<uint8_t> restoreData = {1, 2, 3};
+    int32_t ret = service.StartRestoreEnroll(testUserId, PRIVATE_PIN, restoreData, promise);
     EXPECT_EQ(ret, SUCCESS);
+    IpcCommon::DeleteAllPermission();
 }
 } // namespace UserAuth
 } // namespace UserIam

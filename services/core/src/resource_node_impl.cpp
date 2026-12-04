@@ -162,7 +162,7 @@ int32_t ResourceNodeImpl::SetProperty(const Attributes &properties, Attributes &
 {
     IAM_LOGD("start");
     if (callback_ != nullptr) {
-        std::vector<uint8_t> outBytes;
+        std::vector<uint8_t> outBytes = {};
         auto ret = callback_->OnSetProperty(properties.Serialize(), outBytes);
         if (ret == SUCCESS && !outBytes.empty()) {
             values = Attributes(outBytes);

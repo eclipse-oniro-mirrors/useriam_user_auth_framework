@@ -120,11 +120,11 @@ bool EnrollContext::SendRestoreCommand(const std::shared_ptr<ScheduleNode> &sche
 {
     IF_FALSE_LOGE_AND_RETURN_VAL(enroll_ != nullptr, false);
     IF_FALSE_LOGE_AND_RETURN_VAL(scheduleNode != nullptr, false);
-    std::vector<uint8_t> restoreData = enroll_->GetRestoreData();
-    if (restoreData.empty()) {
+    std::optional<std::vector<uint8_t>> restoreData = enroll_->GetRestoreData();
+    if (!restoreData.has_value()) {
         return true;
     }
-    Attributes restoreAttr(restoreData);
+    Attributes restoreAttr(restoreData.value());
     bool setScheduleIdRet = restoreAttr.SetUint64Value(Attributes::HAL_ATTR_SCHEDULE_ID, scheduleNode->GetScheduleId());
     IF_FALSE_LOGE_AND_RETURN_VAL(setScheduleIdRet, false);
     std::vector<uint8_t> extraIn = restoreAttr.Serialize();

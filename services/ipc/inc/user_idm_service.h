@@ -83,15 +83,16 @@ private:
     int32_t GetCredentialInfoImpl(int32_t userId, int32_t authType,
         const sptr<IIdmGetCredInfoCallback> &idmGetCredInfoCallback);
     int32_t OnBackup(MessageParcel &data, MessageParcel &reply);
-    int32_t OnBackupInner(int32_t userId, AuthType authType, const Attributes &extraIn,
-        Attributes &attrOut);
+    int32_t OnBackupInner(int32_t userId, AuthType authType, const Attributes &attrIn, Attributes &attrOut);
     int32_t OnRestore(MessageParcel &data, MessageParcel &reply);
-    int32_t OnRestoreInner(int32_t userId, AuthType authType,
-        const std::vector<uint8_t> &peerUdid, const std::vector<uint8_t> &innerData);
+    int32_t OnRestoreInner(int32_t userId, AuthType authType, const std::vector<uint8_t> &restoreData);
+    int32_t BuildRestoreExtraIn(const Attributes &outerAttr, Attributes::AttributeKey key, int32_t userId,
+        const std::vector<uint8_t> &peerUdid, std::vector<uint8_t> &restoreData);
     int32_t ParseCloneInfo(MessageParcel &data, int32_t &userId,
         std::vector<uint8_t> &deviceUdid, std::vector<uint8_t> &token);
-    Attributes BuildBackupExtraIn(int32_t userId, const std::vector<uint8_t> &deviceUdid,
-        const std::vector<uint8_t> &executorMsg);
+    int32_t BuildBackupExtraIn(int32_t userId, const std::vector<uint8_t> &deviceUdid,
+        const std::vector<uint8_t> &executorMsg,
+        const std::vector<std::shared_ptr<CredentialInfoInterface>> &credentialInfos, Attributes &backupAttr);
     int32_t WriteCloneDataToFile(const std::vector<uint8_t> &backUpData, MessageParcel &reply);
     int32_t ReadCloneDataFromFile(MessageParcel &data, std::vector<uint8_t> &cloneData);
 
@@ -108,9 +109,8 @@ private:
         const std::shared_ptr<ContextCallback> &contextCallback);
     int32_t StartEnroll(Enrollment::EnrollmentPara &para,
         const std::shared_ptr<ContextCallback> &contextCallback, Attributes &extraInfo, bool needSubscribeAppState);
-    int32_t StartRestoreEnroll(int32_t userId, AuthType authType, std::vector<uint8_t> &restoreData,
+    int32_t StartRestoreEnroll(int32_t userId, AuthType authType, const std::vector<uint8_t> &restoreData,
         std::shared_ptr<std::promise<int32_t>> promise);
-    int32_t WaitForRestoreEnrollResult(int32_t userId, std::future<int32_t> &future);
     int32_t StartDelete(Deletion::DeleteParam &para, const std::shared_ptr<ContextCallback> &contextCallback,
         Attributes &extraInfo);
     void ClearUnavailableCredential(int32_t userId);

@@ -63,9 +63,10 @@ public:
         const std::shared_ptr<LaunchServiceListCallback> &callback) = 0;
 
     /**
-     * @brief Unregister a specific launch service by key.
+     * @brief Unregister a specific launch service by uid and key.
      *
-     * @param key Launch service key (uid, serviceName, moduleName).
+     * @param uid Caller uid.
+     * @param key Launch service key (serviceName, moduleName).
      * @param callback Callback to receive the result.
      */
     virtual void UnRegisterLaunchService(int32_t uid, const std::optional<LaunchServiceKey> &key,
@@ -74,7 +75,8 @@ public:
     /**
      * @brief Query the detailed information of a launch service.
      *
-     * @param key Launch service key (uid, serviceName, moduleName).
+     * @param uid Caller uid.
+     * @param key Launch service key (serviceName, moduleName).
      * @param callback Callback to receive the result and queried service info.
      */
     virtual void GetLaunchServiceInfo(int32_t uid, const std::optional<LaunchServiceKey> &key,
@@ -110,7 +112,7 @@ public:
      *
      * @param userId System userId. Use 0 for global configuration.
      * @param appIdentifiers List of app identifiers to allow.
-     * @param isAdd Whether the apps are allowed.
+     * @param isAdd Whether to add (true) or remove (false) the apps to/from the allowed list.
      * @return Return set result(0:success; other:failed).
      */
     virtual int32_t SetDaemonAllowedlist(int32_t userId, const std::vector<std::string> &appIdentifiers,
@@ -124,7 +126,7 @@ public:
      *
      * @param userId System userId. Use 0 for global configuration.
      * @param appIdentifiers List of app identifiers to forbid.
-     * @param isAdd Whether the apps are forbidden.
+     * @param isAdd Whether to add (true) or remove (false) the apps to/from the forbidden list.
      * @return Return set result(0:success; other:failed).
      */
     virtual int32_t SetDaemonForbiddenlist(int32_t userId, const std::vector<std::string> &appIdentifiers,

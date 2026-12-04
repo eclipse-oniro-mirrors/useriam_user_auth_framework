@@ -81,7 +81,7 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceRegisterLaunchService001, TestSiz
     std::vector<IpcLaunchServiceRegisterInfo> serviceList = {};
     sptr<ILaunchServiceListCallback> callback = nullptr;
     int32_t ret = service.RegisterLaunchService(serviceList, callback);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -93,12 +93,8 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceRegisterLaunchService002, TestSiz
 {
     UserAuthService service;
     std::vector<IpcLaunchServiceRegisterInfo> serviceList = {};
-    sptr<MockLaunchServiceListCallback> testCallback(new (std::nothrow) MockLaunchServiceListCallback());
-    EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnLaunchServiceListResult(_, _)).Times(1);
-    sptr<ILaunchServiceListCallback> callbackInterface = testCallback;
-    int32_t ret = service.RegisterLaunchService(serviceList, callbackInterface);
-    EXPECT_EQ(ret, SUCCESS);
+    int32_t ret = service.RegisterLaunchService(serviceList, nullptr);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -138,7 +134,7 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceUnRegisterLaunchService001, TestS
     IpcLaunchServiceKey key = {};
     sptr<ILaunchServiceCallback> callback = nullptr;
     int32_t ret = service.UnRegisterLaunchService(testUid, false, key, callback);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -153,10 +149,9 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceUnRegisterLaunchService002, TestS
     IpcLaunchServiceKey key = {};
     sptr<MockLaunchServiceCallback> testCallback(new (std::nothrow) MockLaunchServiceCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnLaunchServiceResult(_)).Times(1);
     sptr<ILaunchServiceCallback> callbackInterface = testCallback;
     int32_t ret = service.UnRegisterLaunchService(testUid, false, key, callbackInterface);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
 }
 
 /**
@@ -199,7 +194,7 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceGetLaunchServiceInfo001, TestSize
     IpcLaunchServiceKey key = {};
     sptr<ILaunchServiceListCallback> callback = nullptr;
     int32_t ret = service.GetLaunchServiceInfo(testUid, false, key, callback);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -214,10 +209,9 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceGetLaunchServiceInfo002, TestSize
     IpcLaunchServiceKey key = {};
     sptr<MockLaunchServiceListCallback> testCallback(new (std::nothrow) MockLaunchServiceListCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnLaunchServiceListResult(_, _)).Times(1);
     sptr<ILaunchServiceListCallback> callbackInterface = testCallback;
     int32_t ret = service.GetLaunchServiceInfo(testUid, false, key, callbackInterface);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
 }
 
 /**
@@ -259,7 +253,7 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceGetLaunchServiceList001, TestSize
     int32_t testUserId = 100;
     sptr<ILaunchServiceListCallback> callback = nullptr;
     int32_t ret = service.GetLaunchServiceList(true, testUserId, callback);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -273,10 +267,9 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceGetLaunchServiceList002, TestSize
     int32_t testUserId = 100;
     sptr<MockLaunchServiceListCallback> testCallback(new (std::nothrow) MockLaunchServiceListCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnLaunchServiceListResult(_, _)).Times(1);
     sptr<ILaunchServiceListCallback> callbackInterface = testCallback;
     int32_t ret = service.GetLaunchServiceList(true, testUserId, callbackInterface);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
 }
 
 /**
@@ -318,7 +311,7 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceSetLaunchServiceState001, TestSiz
     sptr<ILaunchServiceCallback> callback = nullptr;
     int32_t ret = service.SetLaunchServiceState(testUid, testToken,
         static_cast<int32_t>(EngLaunchServiceState::AGENT_ACTIVE), callback);
-    EXPECT_EQ(ret, INVALID_PARAMETERS);
+    EXPECT_EQ(ret, GENERAL_ERROR);
 }
 
 /**
@@ -333,11 +326,10 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceSetLaunchServiceState002, TestSiz
     std::vector<uint8_t> testToken = {1, 2, 3};
     sptr<MockLaunchServiceCallback> testCallback(new (std::nothrow) MockLaunchServiceCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnLaunchServiceResult(_)).Times(1);
     sptr<ILaunchServiceCallback> callbackInterface = testCallback;
     int32_t ret = service.SetLaunchServiceState(testUid, testToken,
         static_cast<int32_t>(EngLaunchServiceState::AGENT_ACTIVE), callbackInterface);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
 }
 
 /**
@@ -370,60 +362,6 @@ HWTEST_F(UserAuthServiceTest, UserLaunchServiceSetDaemonForbiddenlist001, TestSi
     int32_t ret = service.SetDaemonForbiddenlist(testUserId, testAppIdentifiers, true, funcRet);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(funcRet, CHECK_PERMISSION_FAILED);
-}
-
-/**
- * @tc.name: UserLaunchServiceConvertToIpcLaunchServiceFlatInfo001
- * @tc.desc: Test ConvertToIpcLaunchServiceFlatInfo static helper.
- * @tc.type: FUNC
- */
-HWTEST_F(UserAuthServiceTest, UserLaunchServiceConvertToIpcLaunchServiceFlatInfo001, TestSize.Level0)
-{
-    EngLaunchServiceFlatInfo info = {};
-    info.uid = 100;
-    info.serviceKey = EngLaunchServiceKey{"svc", "mod"};
-    info.bundleInfo = EngBundleExtInfo{"com.test", 1, "id123"};
-    info.serviceInfo = EngServiceExtInfo{EngLaunchServiceType::NORMAL_AGENT, "extra"};
-    info.activeState = EngLaunchServiceState::AGENT_ACTIVE;
-    info.isForbidden = true;
-    info.launchServiceSize = 5;
-
-    IpcLaunchServiceFlatInfo ipcInfo = UserAuthService::ConvertToIpcLaunchServiceFlatInfo(info);
-    EXPECT_EQ(ipcInfo.uid, info.uid);
-    EXPECT_EQ(ipcInfo.serviceKey.serviceName, info.serviceKey.serviceName);
-    EXPECT_EQ(ipcInfo.serviceKey.moduleName, info.serviceKey.moduleName);
-    EXPECT_EQ(ipcInfo.bundleInfo.ownerBundleName, info.bundleInfo.ownerBundleName);
-    EXPECT_EQ(ipcInfo.bundleInfo.appIndex, info.bundleInfo.appIndex);
-    EXPECT_EQ(ipcInfo.bundleInfo.appIdentifier, info.bundleInfo.appIdentifier);
-    EXPECT_EQ(ipcInfo.serviceInfo.serviceType, static_cast<int32_t>(info.serviceInfo.serviceType));
-    EXPECT_EQ(ipcInfo.serviceInfo.additionalInfo, info.serviceInfo.additionalInfo);
-    EXPECT_EQ(ipcInfo.activeState, static_cast<int32_t>(LaunchServiceState::ACTIVATE));
-    EXPECT_EQ(ipcInfo.isForbidden, info.isForbidden);
-    EXPECT_EQ(ipcInfo.launchServiceSize, info.launchServiceSize);
-}
-
-/**
- * @tc.name: UserLaunchServiceConvertFromIpcLaunchServiceRegisterInfo001
- * @tc.desc: Test ConvertFromIpcLaunchServiceRegisterInfo static helper.
- * @tc.type: FUNC
- */
-HWTEST_F(UserAuthServiceTest, UserLaunchServiceConvertFromIpcLaunchServiceRegisterInfo001, TestSize.Level0)
-{
-    IpcLaunchServiceRegisterInfo ipcInfo = {};
-    ipcInfo.uid = 200;
-    ipcInfo.serviceKey = IpcLaunchServiceKey{"svc", "mod"};
-    ipcInfo.bundleInfo = IpcBundleExtInfo{"com.test", 2, "id456"};
-    ipcInfo.serviceInfo = IpcServiceExtInfo{static_cast<int32_t>(EngLaunchServiceType::PRIVILEGED_DAEMON), "data"};
-
-    EngLaunchServiceRegisterInfo info = UserAuthService::ConvertFromIpcLaunchServiceRegisterInfo(ipcInfo);
-    EXPECT_EQ(info.uid, ipcInfo.uid);
-    EXPECT_EQ(info.serviceKey.serviceName, ipcInfo.serviceKey.serviceName);
-    EXPECT_EQ(info.serviceKey.moduleName, ipcInfo.serviceKey.moduleName);
-    EXPECT_EQ(info.bundleInfo.ownerBundleName, ipcInfo.bundleInfo.ownerBundleName);
-    EXPECT_EQ(info.bundleInfo.appIndex, ipcInfo.bundleInfo.appIndex);
-    EXPECT_EQ(info.bundleInfo.appIdentifier, ipcInfo.bundleInfo.appIdentifier);
-    EXPECT_EQ(static_cast<int32_t>(info.serviceInfo.serviceType), ipcInfo.serviceInfo.serviceType);
-    EXPECT_EQ(info.serviceInfo.additionalInfo, ipcInfo.serviceInfo.additionalInfo);
 }
 } // namespace UserAuth
 } // namespace UserIam

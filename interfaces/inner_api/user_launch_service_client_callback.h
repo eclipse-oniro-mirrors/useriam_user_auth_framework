@@ -34,8 +34,7 @@ namespace UserAuth {
 /**
  * @brief Callback for launch service operation result.
  *
- * Used by RegisterLaunchService, UnRegisterLaunchService, and SetLaunchServiceState
- * to return the operation result code.
+ * Used by UnRegisterLaunchService and SetLaunchServiceState to return the operation result code.
  */
 class LaunchServiceCallback {
 public:
@@ -55,8 +54,8 @@ public:
 /**
  * @brief Callback for querying a list of launch service infos.
  *
- * Used by GetLaunchServiceList to return the result along with the queried list.
- */
+ * Used by RegisterLaunchService, GetLaunchServiceInfo, and GetLaunchServiceList
+ * to return the result along with the queried list. */
 class LaunchServiceListCallback {
 public:
     /**

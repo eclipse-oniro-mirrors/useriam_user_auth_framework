@@ -89,7 +89,7 @@ struct BundleExtInfo {
  * @brief Describes the registration info of a launch service.
  */
 struct LaunchServiceRegisterInfo {
-    /** Caller uid. */
+    /** UID of the caller application. */
     int32_t uid {};
     /** Launch service key. */
     LaunchServiceKey serviceKey {};
@@ -103,7 +103,7 @@ struct LaunchServiceRegisterInfo {
  * @brief Describes the info of a registered launch service.
  */
 struct LaunchServiceFlatInfo {
-    /** bundle uid. */
+    /** Bundle uid. */
     int32_t uid {};
     /** Launch service key. */
     LaunchServiceKey serviceKey {};
@@ -115,7 +115,7 @@ struct LaunchServiceFlatInfo {
     LaunchServiceState activeState {};
     /** Whether the service is forbidden. */
     bool isForbidden {};
-    /** The number of services registered by application */
+    /** The number of services registered by application. */
     uint32_t launchServiceSize {};
 };
 } // namespace UserAuth

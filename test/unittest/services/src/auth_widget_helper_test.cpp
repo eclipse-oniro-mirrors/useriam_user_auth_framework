@@ -110,17 +110,22 @@ HWTEST_F(AuthWidgetHelperTest, AuthWidgetHelperTestCheckReuseUnlockResult002, Te
     ContextFactory::AuthWidgetContextPara para;
     para.userId = 1;
     Attributes extraInfo;
-    AuthParamInner authParam;
-    authParam.reuseUnlockResult.isReuse = true;
-    authParam.reuseUnlockResult.reuseDuration = 5 * 60 * 1000;
-    authParam.reuseUnlockResult.reuseMode = AUTH_TYPE_RELEVANT;
+    ReuseUnlockResult reuseUnlockResult;
+    reuseUnlockResult.isReuse = true;
+    reuseUnlockResult.reuseDuration = 5 * 60 * 1000;
+    reuseUnlockResult.reuseMode = AUTH_TYPE_RELEVANT;
+
+    ReuseUnlockResult authParam;
+    authParam.isReuse = true;
+    authParam.reuseDuration = 5 * 60 * 1000;
+    authParam.reuseMode = AUTH_TYPE_RELEVANT;
 
     auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
     EXPECT_NE(mockHdi, nullptr);
     EXPECT_CALL(*mockHdi, CheckReuseUnlockResult(_, _)).Times(5);
     ON_CALL(*mockHdi, CheckReuseUnlockResult)
         .WillByDefault(Return(GENERAL_ERROR));
-    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam.reuseUnlockResult, extraInfo), GENERAL_ERROR);
+    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam, extraInfo), GENERAL_ERROR);
     ON_CALL(*mockHdi, CheckReuseUnlockResult)
         .WillByDefault(
             [](const HdiReuseUnlockParam &info, HdiReuseUnlockInfo &reuseInfo) {
@@ -129,20 +134,20 @@ HWTEST_F(AuthWidgetHelperTest, AuthWidgetHelperTestCheckReuseUnlockResult002, Te
                 return SUCCESS;
             }
         );
-    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam.reuseUnlockResult, extraInfo), SUCCESS);
+    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, reuseUnlockResult, extraInfo), SUCCESS);
     ON_CALL(*mockHdi, CheckReuseUnlockResult)
         .WillByDefault(Return(SUCCESS));
-    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam.reuseUnlockResult, extraInfo), SUCCESS);
+    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam, extraInfo), SUCCESS);
 
     para.sdkVersion = 10001;
-    authParam.authTypes.push_back(FINGERPRINT);
+    para.authTypeList.push_back(FINGERPRINT);
     ON_CALL(*mockHdi, CheckReuseUnlockResult).WillByDefault(Return(SUCCESS));
-    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam.reuseUnlockResult, extraInfo), SUCCESS);
+    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam, extraInfo), SUCCESS);
 
-    authParam.reuseUnlockResult.isReuse = true;
-    authParam.reuseUnlockResult.reuseDuration = 4 * 60 * 1000;
-    authParam.reuseUnlockResult.reuseMode = CALLER_IRRELEVANT_AUTH_TYPE_IRRELEVANT;
-    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam.reuseUnlockResult, extraInfo), SUCCESS);
+    authParam.isReuse = true;
+    authParam.reuseDuration = 4 * 60 * 1000;
+    authParam.reuseMode = CALLER_IRRELEVANT_AUTH_TYPE_IRRELEVANT;
+    EXPECT_EQ(AuthWidgetHelper::CheckReuseUnlockResult(para, authParam, extraInfo), SUCCESS);
     MockUserAuthEngine::Holder::GetInstance().Reset();
 }
 
@@ -521,7 +526,7 @@ HWTEST_F(AuthWidgetHelperTest, AuthWidgetHelperTestGetUserAuthProfile007, TestSi
     AuthType authType = PIN;
     ContextFactory::AuthProfile profile;
     std::vector<uint64_t> credentialIdList = {};
-    // GetProperty reports GENERAL_ERROR, so the profile fetch fails with GENERAL_ERROR
+    // GetProperty reports HDF_FAILURE, so the profile fetch fails with GENERAL_ERROR
     EXPECT_EQ(AuthWidgetHelper::GetUserAuthProfile(userId, authType, profile, credentialIdList),
         ResultCode::GENERAL_ERROR);
     EXPECT_TRUE(ResourceNodePool::Instance().Delete(executorIndex));

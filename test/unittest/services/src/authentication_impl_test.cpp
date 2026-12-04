@@ -327,7 +327,8 @@ void MockBlockingBeginAuthentication(const std::shared_ptr<MockUserAuthEngine> &
 {
     ON_CALL(*mockHdi, BeginAuthenticationExt(_, _, _, _))
         .WillByDefault([&beginEntered, &releaseBegin, executorIndex](uint64_t contextId,
-            const HdiAuthParamExt &param, std::vector<HdiScheduleInfo> &scheduleInfos, AcquireInfoCallback &) {
+            const HdiAuthParamExt &param, std::vector<HdiScheduleInfo> &scheduleInfos,
+            AcquireInfoCallback &) {
             HdiScheduleInfo scheduleInfo = {};
             scheduleInfo.authType = HdiAuthType::FACE;
             scheduleInfo.executorMatcher = 0;

@@ -163,6 +163,7 @@ int32_t UserIdmService::CloseSession(int32_t userId)
         IAM_LOGE("failed to close session, error code:%{public}d", ret);
         return GENERAL_ERROR;
     }
+    sessionTokenId_.reset();
     return SUCCESS;
 }
 

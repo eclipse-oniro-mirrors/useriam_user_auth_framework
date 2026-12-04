@@ -15,9 +15,6 @@
 
 #include "user_auth_service.h"
 
-#include <future>
-#include <unistd.h>
-
 #include "accesstoken_kit.h"
 #include "attributes.h"
 #include "authorization_callback.h"
@@ -44,19 +41,23 @@ namespace UserAuth {
 namespace {
 class AuthWidgetResultCallback : public IIamCallback, public NoCopyable {
 public:
-    explicit AuthWidgetResultCallback(std::shared_ptr<std::promise<int32_t>> promise) : promise_(promise) {}
+    using Activator = LaunchServiceActivator;
+
+    explicit AuthWidgetResultCallback(Activator activator) : activator_(std::move(activator)) {}
     ~AuthWidgetResultCallback() override = default;
 
     int32_t OnResult(int32_t resultCode, const std::vector<uint8_t> &extraInfo) override
     {
         IAM_LOGI("launch service auth widget result: %{public}d", resultCode);
+        std::vector<uint8_t> token = {};
         if (resultCode == SUCCESS) {
             Attributes attr(extraInfo);
-            attr.GetUint8ArrayValue(Attributes::ATTR_SIGNATURE, token_);
+            attr.GetUint8ArrayValue(Attributes::ATTR_SIGNATURE, token);
         }
-        if (promise_ != nullptr) {
-            promise_->set_value(resultCode);
-        }
+        ThreadHandlerManager::GetInstance().PostTaskOnTemporaryThread("LaunchServiceAuthResult",
+            [activator = activator_, resultCode, token = std::move(token)]() mutable {
+                activator(resultCode, std::move(token));
+            });
         return SUCCESS;
     }
 
@@ -71,33 +72,31 @@ public:
         return nullptr;
     }
 
-    std::vector<uint8_t> &GetToken()
-    {
-        return token_;
-    }
-
 private:
-    std::shared_ptr<std::promise<int32_t>> promise_;
-    std::vector<uint8_t> token_ {};
+    Activator activator_;
 };
 
 class AdminAuthResultCallback : public AccountSA::AuthorizationCallback, public NoCopyable {
 public:
-    explicit AdminAuthResultCallback(std::shared_ptr<std::promise<int32_t>> promise) : promise_(promise) {}
+    using Activator = LaunchServiceActivator;
+
+    explicit AdminAuthResultCallback(Activator activator) : activator_(std::move(activator)) {}
     ~AdminAuthResultCallback() override = default;
 
     ErrCode OnResult(int32_t resultCode, const AccountSA::AuthorizationResult &result) override
     {
         IAM_LOGI("launch service auth admin result: %{public}d,%{public}d", resultCode, result.resultCode);
         int32_t authResult = GENERAL_ERROR;
+        std::vector<uint8_t> token = {};
         if (resultCode == 0 &&
             result.resultCode == AccountSA::AuthorizationResultCode::AUTHORIZATION_SUCCESS) {
             authResult = SUCCESS;
-            token_ = result.token;
+            token = result.token;
         }
-        if (promise_ != nullptr) {
-            promise_->set_value(authResult);
-        }
+        ThreadHandlerManager::GetInstance().PostTaskOnTemporaryThread("LaunchServiceAdminAuthResult",
+            [activator = activator_, authResult, token = std::move(token)]() mutable {
+                activator(authResult, std::move(token));
+            });
         return SUCCESS;
     }
 
@@ -106,14 +105,8 @@ public:
         return SUCCESS;
     }
 
-    std::vector<uint8_t> &GetToken()
-    {
-        return token_;
-    }
-
 private:
-    std::shared_ptr<std::promise<int32_t>> promise_;
-    std::vector<uint8_t> token_ {};
+    Activator activator_;
 };
 
 EngLaunchServiceState ConvertToEngLaunchServiceState(int32_t activeState, EngLaunchServiceType serviceType)
@@ -132,8 +125,8 @@ int32_t ConvertFromEngLaunchServiceState(EngLaunchServiceState state)
         ? static_cast<int32_t>(LaunchServiceState::DEACTIVATE)
         : static_cast<int32_t>(LaunchServiceState::ACTIVATE);
 }
-} // namespace
-IpcLaunchServiceFlatInfo UserAuthService::ConvertToIpcLaunchServiceFlatInfo(const EngLaunchServiceFlatInfo &info)
+
+IpcLaunchServiceFlatInfo ConvertToIpcLaunchServiceFlatInfo(const EngLaunchServiceFlatInfo &info)
 {
     IpcLaunchServiceFlatInfo ipcInfo = {};
     ipcInfo.uid = info.uid;
@@ -148,7 +141,7 @@ IpcLaunchServiceFlatInfo UserAuthService::ConvertToIpcLaunchServiceFlatInfo(cons
     return ipcInfo;
 }
 
-EngLaunchServiceRegisterInfo UserAuthService::ConvertFromIpcLaunchServiceRegisterInfo(
+EngLaunchServiceRegisterInfo ConvertToEngLaunchServiceRegisterInfo(
     const IpcLaunchServiceRegisterInfo &ipcInfo)
 {
     EngLaunchServiceRegisterInfo info = {};
@@ -160,6 +153,7 @@ EngLaunchServiceRegisterInfo UserAuthService::ConvertFromIpcLaunchServiceRegiste
         ipcInfo.serviceInfo.additionalInfo};
     return info;
 }
+} // namespace
 
 int32_t UserAuthService::RegisterLaunchServiceInner(const std::vector<IpcLaunchServiceRegisterInfo> &serviceList,
     std::vector<IpcLaunchServiceFlatInfo> &serviceInfos)
@@ -171,18 +165,19 @@ int32_t UserAuthService::RegisterLaunchServiceInner(const std::vector<IpcLaunchS
 
     std::vector<EngLaunchServiceRegisterInfo> engineList = {};
     for (const auto &ipcInfo : serviceList) {
-        engineList.push_back(ConvertFromIpcLaunchServiceRegisterInfo(ipcInfo));
+        engineList.push_back(ConvertToEngLaunchServiceRegisterInfo(ipcInfo));
     }
 
     std::vector<EngLaunchServiceFlatInfo> engineInfos = {};
     int32_t funcRet = GetUserAuthEngine().RegisterLaunchService(engineList, engineInfos);
     if (funcRet != SUCCESS) {
         IAM_LOGE("failed to register launch service, result:%{public}d", funcRet);
+        return funcRet;
     }
     for (const auto &info : engineInfos) {
         serviceInfos.push_back(ConvertToIpcLaunchServiceFlatInfo(info));
     }
-    return funcRet;
+    return SUCCESS;
 }
 
 int32_t UserAuthService::UnRegisterLaunchServiceInner(int32_t uid, const std::optional<IpcLaunchServiceKey> &key)
@@ -257,12 +252,10 @@ int32_t UserAuthService::RegisterLaunchService(const std::vector<IpcLaunchServic
     const sptr<ILaunchServiceListCallback> &launchServiceCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
-    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, INVALID_PARAMETERS);
+    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, GENERAL_ERROR);
     if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
         IAM_LOGE("failed to check permission");
-        launchServiceCallback->OnLaunchServiceListResult(CHECK_PERMISSION_FAILED,
-            std::vector<IpcLaunchServiceFlatInfo>{});
-        return SUCCESS;
+        return CHECK_PERMISSION_FAILED;
     }
 
     ThreadHandlerManager::GetInstance().PostTaskOnTemporaryThread("RegisterLaunchService",
@@ -278,11 +271,10 @@ int32_t UserAuthService::UnRegisterLaunchService(int32_t uid, bool hasKey, const
     const sptr<ILaunchServiceCallback> &launchServiceCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
-    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, INVALID_PARAMETERS);
+    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, GENERAL_ERROR);
     if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
         IAM_LOGE("failed to check permission");
-        launchServiceCallback->OnLaunchServiceResult(CHECK_PERMISSION_FAILED);
-        return SUCCESS;
+        return CHECK_PERMISSION_FAILED;
     }
 
     std::optional<IpcLaunchServiceKey> optKey = hasKey ? std::optional<IpcLaunchServiceKey>(key) : std::nullopt;
@@ -298,12 +290,10 @@ int32_t UserAuthService::GetLaunchServiceInfo(int32_t uid, bool hasKey, const Ip
     const sptr<ILaunchServiceListCallback> &launchServiceCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
-    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, INVALID_PARAMETERS);
+    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, GENERAL_ERROR);
     if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
         IAM_LOGE("failed to check permission");
-        launchServiceCallback->OnLaunchServiceListResult(CHECK_PERMISSION_FAILED,
-            std::vector<IpcLaunchServiceFlatInfo>{});
-        return SUCCESS;
+        return CHECK_PERMISSION_FAILED;
     }
 
     std::optional<IpcLaunchServiceKey> optKey = hasKey ? std::optional<IpcLaunchServiceKey>(key) : std::nullopt;
@@ -320,12 +310,10 @@ int32_t UserAuthService::GetLaunchServiceList(bool hasUserId, int32_t userId,
     const sptr<ILaunchServiceListCallback> &launchServiceCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
-    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, INVALID_PARAMETERS);
+    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, GENERAL_ERROR);
     if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
         IAM_LOGE("failed to check permission");
-        launchServiceCallback->OnLaunchServiceListResult(CHECK_PERMISSION_FAILED,
-            std::vector<IpcLaunchServiceFlatInfo>{});
-        return SUCCESS;
+        return CHECK_PERMISSION_FAILED;
     }
     std::optional<int32_t> optUserId = hasUserId ? std::optional<int32_t>(userId) : std::nullopt;
 
@@ -339,13 +327,9 @@ int32_t UserAuthService::GetLaunchServiceList(bool hasUserId, int32_t userId,
 }
 
 int32_t UserAuthService::AuthWidgetForToken(ContextFactory::AuthWidgetContextPara &para,
-    std::vector<uint8_t> &authToken)
+    const LaunchServiceActivator &activator)
 {
-    IAM_LOGI("start launch service auth for token, userId:%{public}d", para.userId);
-    auto promise = std::make_shared<std::promise<int32_t>>();
-    auto future = promise->get_future();
-
-    sptr<AuthWidgetResultCallback> iamCallback = new (std::nothrow) AuthWidgetResultCallback(promise);
+    sptr<AuthWidgetResultCallback> iamCallback = new (std::nothrow) AuthWidgetResultCallback(activator);
     IF_FALSE_LOGE_AND_RETURN_VAL(iamCallback != nullptr, GENERAL_ERROR);
 
     auto contextCallback = ContextCallback::NewInstance(iamCallback, TRACE_AUTH_USER_BEHAVIOR);
@@ -363,29 +347,13 @@ int32_t UserAuthService::AuthWidgetForToken(ContextFactory::AuthWidgetContextPar
     int32_t ret = StartAuthWidget(para, contextCallback, nullptr, contextId);
     if (ret != SUCCESS) {
         IAM_LOGE("StartAuthWidget fail, ret:%{public}d", ret);
-        return ret;
     }
-
-    int32_t resultCode = future.get();
-    authToken = iamCallback->GetToken();
-    if (resultCode != SUCCESS) {
-        IAM_LOGE("auth widget result:%{public}d", resultCode);
-        return resultCode;
-    }
-    if (authToken.empty()) {
-        IAM_LOGE("auth widget result:%{public}d, tokenSize:%{public}zu", resultCode, authToken.size());
-        return GENERAL_ERROR;
-    }
-    return SUCCESS;
+    return ret;
 }
 
-int32_t UserAuthService::AdminAuthForToken(int32_t uid, std::vector<uint8_t> &authToken)
+int32_t UserAuthService::AdminAuthForToken(int32_t uid, const LaunchServiceActivator &activator)
 {
-    IAM_LOGI("start launch service auth for token");
-    auto promise = std::make_shared<std::promise<int32_t>>();
-    auto future = promise->get_future();
-
-    auto callback = std::make_shared<AdminAuthResultCallback>(promise);
+    auto callback = std::make_shared<AdminAuthResultCallback>(activator);
     IF_FALSE_LOGE_AND_RETURN_VAL(callback != nullptr, GENERAL_ERROR);
 
     int32_t pid = 0;
@@ -410,49 +378,43 @@ int32_t UserAuthService::AdminAuthForToken(int32_t uid, std::vector<uint8_t> &au
         IAM_LOGE("AcquireAuthorization failed, err:%{public}d", errRet);
         return GENERAL_ERROR;
     }
-
-    int32_t resultCode = future.get();
-    authToken = callback->GetToken();
-    if (resultCode != SUCCESS) {
-        IAM_LOGE("admin auth result:%{public}d", resultCode);
-        return GENERAL_ERROR;
-    }
-    if (authToken.empty()) {
-        IAM_LOGE("admin auth token is empty");
-        return GENERAL_ERROR;
-    }
     return SUCCESS;
 }
 
-int32_t UserAuthService::GetAuthToken(EngLaunchServiceType serviceType, int32_t uid,
-    ContextFactory::AuthWidgetContextPara &para, std::vector<uint8_t> &authToken)
+LaunchServiceActivator UserAuthService::MakeLaunchServiceActivator(int32_t uid,
+    EngLaunchServiceState engineState, const sptr<ILaunchServiceCallback> &launchServiceCallback)
 {
-    if (!authToken.empty()) {
-        return SUCCESS;
-    }
-    if (serviceType == EngLaunchServiceType::PRIVILEGED_DAEMON) {
-        return AdminAuthForToken(uid, authToken);
-    }
-    return AuthWidgetForToken(para, authToken);
+    return [this, uid, engineState, launchServiceCallback](
+        int32_t authResult, std::vector<uint8_t> authToken) {
+        if (authResult != SUCCESS) {
+            IAM_LOGE("auth for token failed, result:%{public}d", authResult);
+            launchServiceCallback->OnLaunchServiceResult(authResult);
+            return;
+        }
+        if (authToken.empty()) {
+            IAM_LOGE("auth token is empty");
+            launchServiceCallback->OnLaunchServiceResult(GENERAL_ERROR);
+            return;
+        }
+        int32_t funcRet = GetUserAuthEngine().SetLaunchServiceState(uid, authToken, engineState);
+        launchServiceCallback->OnLaunchServiceResult(funcRet);
+    };
 }
 
 int32_t UserAuthService::SetLaunchServiceState(int32_t uid, const std::vector<uint8_t> &token,
     int32_t activeState, const sptr<ILaunchServiceCallback> &launchServiceCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
-    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, INVALID_PARAMETERS);
+    IF_FALSE_LOGE_AND_RETURN_VAL(launchServiceCallback != nullptr, GENERAL_ERROR);
     if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
         IAM_LOGE("failed to check permission");
-        launchServiceCallback->OnLaunchServiceResult(CHECK_PERMISSION_FAILED);
-        return SUCCESS;
+        return CHECK_PERMISSION_FAILED;
     }
     ContextFactory::AuthWidgetContextPara para = {};
     static_cast<void>(IpcCommon::GetCallerName(*this, para.callerName, para.callerType));
-    if (para.callerType == Security::AccessToken::TOKEN_HAP &&
-        !IpcCommon::CheckForegroundApplication(para.callerName)) {
-        IAM_LOGE("failed to CheckForegroundApplication");
-        launchServiceCallback->OnLaunchServiceResult(CHECK_PERMISSION_FAILED);
-        return SUCCESS;
+    if (para.callerType == Security::AccessToken::TOKEN_HAP) {
+        IAM_LOGE("TOKEN_HAP caller is not allowed to set launch service state");
+        return CHECK_PERMISSION_FAILED;
     }
 
     static_cast<void>(IpcCommon::GetCallingAppID(*this, para.callingAppID, para.callingAppIdentifier));
@@ -469,15 +431,21 @@ int32_t UserAuthService::SetLaunchServiceState(int32_t uid, const std::vector<ui
                 launchServiceCallback->OnLaunchServiceResult(ret);
                 return;
             }
-            ret = GetAuthToken(serviceType, uid, authPara, authToken);
-            if (ret != SUCCESS) {
-                IAM_LOGE("failed to GetAuthToken, ret:%{public}d", ret);
-                launchServiceCallback->OnLaunchServiceResult(ret);
+            EngLaunchServiceState engineState = ConvertToEngLaunchServiceState(activeState, serviceType);
+            auto activator = MakeLaunchServiceActivator(uid, engineState, launchServiceCallback);
+            if (!authToken.empty()) {
+                activator(SUCCESS, std::move(authToken));
                 return;
             }
-            EngLaunchServiceState engineState = ConvertToEngLaunchServiceState(activeState, serviceType);
-            ret = GetUserAuthEngine().SetLaunchServiceState(uid, authToken, engineState);
-            launchServiceCallback->OnLaunchServiceResult(ret);
+            if (serviceType == EngLaunchServiceType::PRIVILEGED_DAEMON) {
+                ret = AdminAuthForToken(uid, activator);
+            } else {
+                ret = AuthWidgetForToken(authPara, activator);
+            }
+            if (ret != SUCCESS) {
+                IAM_LOGE("failed to auth for token, ret:%{public}d", ret);
+                launchServiceCallback->OnLaunchServiceResult(ret);
+            }
         });
     return SUCCESS;
 }
@@ -488,7 +456,7 @@ int32_t UserAuthService::SetDaemonAllowedlist(int32_t userId, const std::vector<
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
     if (!IpcCommon::CheckPermission(*this, ENTERPRISE_DEVICE_MGR)) {
         IAM_LOGE("failed to check permission");
-        funcRet = CHECK_PERMISSION_FAILED;
+        funcRet= CHECK_PERMISSION_FAILED;
         return SUCCESS;
     }
 

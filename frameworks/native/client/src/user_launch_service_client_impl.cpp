@@ -29,6 +29,18 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+namespace {
+int32_t ConvertIpcErrorCode(int32_t ret)
+{
+    switch (ret) {
+        case CHECK_PERMISSION_FAILED:
+            return ret;
+        default:
+            IAM_LOGE("convert ipc result to GENERAL_ERROR, ret:%{public}d", ret);
+            return GENERAL_ERROR;
+    }
+}
+} // namespace
 
 UserLaunchServiceImpl &UserLaunchServiceImpl::Instance()
 {
@@ -98,8 +110,7 @@ void UserLaunchServiceImpl::RegisterLaunchService(const std::vector<LaunchServic
         return;
     }
 
-    sptr<ILaunchServiceListCallback> wrapper(
-        new (std::nothrow) LaunchServiceListCallbackService(callback));
+    sptr<ILaunchServiceListCallback> wrapper( new (std::nothrow) LaunchServiceListCallbackService(callback));
     if (wrapper == nullptr) {
         IAM_LOGE("failed to create wrapper");
         callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
@@ -120,9 +131,7 @@ void UserLaunchServiceImpl::RegisterLaunchService(const std::vector<LaunchServic
     }
     int32_t ret = proxy->RegisterLaunchService(ipcList, wrapper);
     if (ret != SUCCESS) {
-        IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
-        callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
-        return;
+        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
     }
 }
 
@@ -141,8 +150,7 @@ void UserLaunchServiceImpl::UnRegisterLaunchService(int32_t uid, const std::opti
         return;
     }
 
-    sptr<ILaunchServiceCallback> wrapper(
-        new (std::nothrow) LaunchServiceCallbackService(callback));
+    sptr<ILaunchServiceCallback> wrapper(new (std::nothrow) LaunchServiceCallbackService(callback));
     if (wrapper == nullptr) {
         IAM_LOGE("failed to create wrapper");
         callback->OnResult(GENERAL_ERROR);
@@ -155,9 +163,7 @@ void UserLaunchServiceImpl::UnRegisterLaunchService(int32_t uid, const std::opti
     }
     int32_t ret = proxy->UnRegisterLaunchService(uid, key.has_value(), ipcKey, wrapper);
     if (ret != SUCCESS) {
-        IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
-        callback->OnResult(GENERAL_ERROR);
-        return;
+        callback->OnResult(ConvertIpcErrorCode(ret));
     }
 }
 
@@ -176,8 +182,7 @@ void UserLaunchServiceImpl::GetLaunchServiceInfo(int32_t uid, const std::optiona
         return;
     }
 
-    sptr<ILaunchServiceListCallback> wrapper(
-        new (std::nothrow) LaunchServiceListCallbackService(callback));
+    sptr<ILaunchServiceListCallback> wrapper(new (std::nothrow) LaunchServiceListCallbackService(callback));
     if (wrapper == nullptr) {
         IAM_LOGE("failed to create wrapper");
         callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
@@ -190,9 +195,7 @@ void UserLaunchServiceImpl::GetLaunchServiceInfo(int32_t uid, const std::optiona
     }
     int32_t ret = proxy->GetLaunchServiceInfo(uid, key.has_value(), ipcKey, wrapper);
     if (ret != SUCCESS) {
-        IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
-        callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
-        return;
+        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
     }
 }
 
@@ -211,8 +214,7 @@ void UserLaunchServiceImpl::GetLaunchServiceList(const std::optional<int32_t> &u
         return;
     }
 
-    sptr<ILaunchServiceListCallback> wrapper(
-        new (std::nothrow) LaunchServiceListCallbackService(callback));
+    sptr<ILaunchServiceListCallback> wrapper(new (std::nothrow) LaunchServiceListCallbackService(callback));
     if (wrapper == nullptr) {
         IAM_LOGE("failed to create wrapper");
         callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
@@ -222,9 +224,7 @@ void UserLaunchServiceImpl::GetLaunchServiceList(const std::optional<int32_t> &u
     int32_t userIdVal = userId.has_value() ? userId.value() : INVALID_USER_ID;
     int32_t ret = proxy->GetLaunchServiceList(userId.has_value(), userIdVal, wrapper);
     if (ret != SUCCESS) {
-        IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
-        callback->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
-        return;
+        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
     }
 }
 
@@ -243,8 +243,7 @@ void UserLaunchServiceImpl::SetLaunchServiceState(int32_t uid, const std::vector
         return;
     }
 
-    sptr<ILaunchServiceCallback> wrapper(
-        new (std::nothrow) LaunchServiceCallbackService(callback));
+    sptr<ILaunchServiceCallback> wrapper(new (std::nothrow) LaunchServiceCallbackService(callback));
     if (wrapper == nullptr) {
         IAM_LOGE("failed to create wrapper");
         callback->OnResult(GENERAL_ERROR);
@@ -253,11 +252,10 @@ void UserLaunchServiceImpl::SetLaunchServiceState(int32_t uid, const std::vector
 
     int32_t ret = proxy->SetLaunchServiceState(uid, token, static_cast<int32_t>(activeState), wrapper);
     if (ret != SUCCESS) {
-        IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
-        callback->OnResult(GENERAL_ERROR);
-        return;
+        callback->OnResult(ConvertIpcErrorCode(ret));
     }
 }
+
 int32_t UserLaunchServiceImpl::SetDaemonAllowedlist(int32_t userId, const std::vector<std::string> &appIdentifiers,
     bool isAdd)
 {
@@ -265,13 +263,13 @@ int32_t UserLaunchServiceImpl::SetDaemonAllowedlist(int32_t userId, const std::v
     auto proxy = GetProxy();
     IF_FALSE_LOGE_AND_RETURN_VAL(proxy != nullptr, GENERAL_ERROR);
 
-    int32_t funcRet = SUCCESS;
-    int32_t ret = proxy->SetDaemonAllowedlist(userId, appIdentifiers, isAdd, funcRet);
+    int32_t funcResult = 0;
+    int32_t ret = proxy->SetDaemonAllowedlist(userId, appIdentifiers, isAdd, funcResult);
     if (ret != SUCCESS) {
         IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
         return GENERAL_ERROR;
     }
-    return funcRet;
+    return funcResult;
 }
 
 int32_t UserLaunchServiceImpl::SetDaemonForbiddenlist(int32_t userId,
@@ -281,13 +279,13 @@ int32_t UserLaunchServiceImpl::SetDaemonForbiddenlist(int32_t userId,
     auto proxy = GetProxy();
     IF_FALSE_LOGE_AND_RETURN_VAL(proxy != nullptr, GENERAL_ERROR);
 
-    int32_t funcRet = SUCCESS;
-    int32_t ret = proxy->SetDaemonForbiddenlist(userId, appIdentifiers, isAdd, funcRet);
+    int32_t funcResult = 0;
+    int32_t ret = proxy->SetDaemonForbiddenlist(userId, appIdentifiers, isAdd, funcResult);
     if (ret != SUCCESS) {
         IAM_LOGE("ipc call return fail, ret:%{public}d", ret);
         return GENERAL_ERROR;
     }
-    return funcRet;
+    return funcResult;
 }
 } // namespace UserAuth
 } // namespace UserIam

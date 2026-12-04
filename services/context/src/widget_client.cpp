@@ -112,8 +112,8 @@ ResultCode WidgetClient::OnNotice(NoticeType type, const std::string &eventData)
 
 void WidgetClient::ProcessNotice(const WidgetNotice &notice, std::vector<AuthType> &authTypeList)
 {
-    HILOG_COMM_INFO("widget client, event:%{public}s, authTypeSize: %{public}zu, tokenSize: %{public}zu",
-        notice.event.c_str(), authTypeList.size(), notice.authToken.size());
+    HILOG_COMM_INFO("widget client, event:%{public}s, authTypeSize: %{public}zu",
+        notice.event.c_str(), authTypeList.size());
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto schedule = GetScheduleNode(notice.widgetContextId);
     if (schedule == nullptr) {

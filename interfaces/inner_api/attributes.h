@@ -245,6 +245,8 @@ public:
         HAL_ATTR_SCHEDULE_ID = 900003,
         /* Pin abandon flag, the value type is bool */
         HAL_ATTR_ABANDON_FLAG = 900004,
+        /* TemplateIds for private pin clone, the value type is std::vector<uint64_t>. */
+        HAL_ATTR_CLONE_TEMPLATE_IDS = 900005,
     };
 
     /**
