@@ -56,6 +56,7 @@ protected:
     bool OnStart() override;
     void OnResult(int32_t resultCode, const std::shared_ptr<Attributes> &scheduleResultAttr) override;
     bool OnStop() override;
+    void StopPendingSchedule();
 
     std::shared_ptr<Authentication> auth_ = nullptr;
 

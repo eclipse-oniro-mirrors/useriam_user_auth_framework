@@ -16,6 +16,9 @@
 #ifndef USER_AUTH_CALLBACK_V10_H
 #define USER_AUTH_CALLBACK_V10_H
 
+#include <atomic>
+#include <functional>
+#include <memory>
 #include <mutex>
 
 #include "nocopyable.h"
@@ -34,7 +37,7 @@ class UserAuthCallbackV10 : public AuthenticationCallback,
                             public std::enable_shared_from_this<UserAuthCallbackV10>,
                             public NoCopyable {
 public:
-    explicit UserAuthCallbackV10(napi_env env);
+    explicit UserAuthCallbackV10(napi_env env, bool isSystemAuth = false);
     ~UserAuthCallbackV10() override;
     void OnAcquireInfo(int32_t module, uint32_t acquireInfo, const Attributes &extraInfo) override;
     void OnResult(int32_t result, const Attributes &extraInfo) override;
@@ -52,20 +55,26 @@ public:
     void SetAcquireCallback(const std::shared_ptr<JsRefHolder> &acquireCallback);
     void ClearAcquireCallback();
     bool HasAcquireCallback();
+    bool CompareResultCallback(napi_env env, napi_value value, bool &isEqual);
+    bool CompareAcquireCallback(napi_env env, napi_value value, bool &isEqual);
+    bool IsResultReceived() const;
 
 private:
     std::shared_ptr<JsRefHolder> GetResultCallback();
     std::shared_ptr<JsRefHolder> GetTipCallback();
     std::shared_ptr<JsRefHolder> GetAcquireCallback();
+    bool PostNapiEvent(const std::function<void()> &task, const char *name);
     void SendTipInfoEvent(int32_t tipType, int32_t tipCode);
     void SendAcquireInfoEvent(int32_t module, int32_t acquireInfo, const std::vector<uint8_t> &extraInfo);
     void FillResultInfo(const Attributes &extraInfo, ResultInfo &resultInfo);
 
     napi_env env_ = nullptr;
+    bool isSystemAuth_ = false;
     std::mutex mutex_;
     std::shared_ptr<JsRefHolder> resultCallback_ = nullptr;
     std::shared_ptr<JsRefHolder> tipCallback_ = nullptr;
     std::shared_ptr<JsRefHolder> acquireCallback_ = nullptr;
+    std::atomic<bool> resultReceived_ {false};
 };
 } // namespace UserAuth
 } // namespace UserIam

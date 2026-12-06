@@ -212,6 +212,12 @@ bool ScheduleNodeImpl::StopSchedule(ResultCode errorCode)
     SetFwkResultCode(errorCode);
     IAM_LOGI("stop schedule %{public}s, error code %{public}d", GET_MASKED_STRING(info_.scheduleId).c_str(),
         errorCode);
+    if (GetCurrentScheduleState() == ScheduleNode::S_INIT) {
+        // E_STOP_AUTH has no transition out of S_INIT: kicking the machine only queues a no-op task
+        // whose owner guard transiently pins this node on the timer thread.
+        IAM_LOGD("schedule never started, skip machine kick");
+        return true;
+    }
     return TryKickMachine(E_STOP_AUTH);
 }
 

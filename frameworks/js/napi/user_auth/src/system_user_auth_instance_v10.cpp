@@ -17,6 +17,7 @@
 
 #include "iam_logger.h"
 #include "iam_ptr.h"
+#include "user_auth_api_event_reporter.h"
 #include "user_auth_helper.h"
 #include "user_auth_napi_helper.h"
 #include "user_auth_napi_client_impl.h"
@@ -30,7 +31,7 @@ namespace UserIam {
 namespace UserAuth {
 
 SystemUserAuthInstanceNapi::SystemUserAuthInstanceNapi(napi_env env)
-    : callback_(Common::MakeShared<UserAuthCallbackV10>(env))
+    : callback_(Common::MakeShared<UserAuthCallbackV10>(env, true))
 {
     if (callback_ == nullptr) {
         IAM_LOGE("get null callback");
@@ -98,6 +99,10 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Init(napi_env env, napi_callback_
 UserAuthResultCode SystemUserAuthInstanceNapi::SetResultCallback(napi_env env, napi_value value)
 {
     IAM_LOGI("start");
+    if (callback_ == nullptr) {
+        IAM_LOGE("callback is null");
+        return UserAuthResultCode::GENERAL_ERROR;
+    }
     std::lock_guard<std::mutex> guard(mutex_);
     auto callbackRef = Common::MakeShared<JsRefHolder>(env, value);
     if (callbackRef == nullptr || !callbackRef->IsValid()) {
@@ -116,6 +121,10 @@ UserAuthResultCode SystemUserAuthInstanceNapi::SetResultCallback(napi_env env, n
 UserAuthResultCode SystemUserAuthInstanceNapi::SetAcquireInfoCallback(napi_env env, napi_value value)
 {
     IAM_LOGI("start");
+    if (callback_ == nullptr) {
+        IAM_LOGE("callback is null");
+        return UserAuthResultCode::GENERAL_ERROR;
+    }
     std::lock_guard<std::mutex> guard(mutex_);
     auto callbackRef = Common::MakeShared<JsRefHolder>(env, value);
     if (callbackRef == nullptr || !callbackRef->IsValid()) {
@@ -170,8 +179,27 @@ UserAuthResultCode SystemUserAuthInstanceNapi::OffResult(napi_env env, napi_call
         std::string msgStr = "Parameter error. The number of parameters should be 0 or 1";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
+    bool isUndefined = false;
+    if (argc == ARGS_ONE) {
+        isUndefined = UserAuthNapiHelper::CheckNapiType(env, argv[PARAM0], napi_undefined) == napi_ok;
+        if (!isUndefined && UserAuthNapiHelper::CheckNapiType(env, argv[PARAM0], napi_function) != napi_ok) {
+            IAM_LOGE("offResult param is not a function");
+            std::string msgStr = "Parameter error. The type of \"callback\" must be a function.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        }
+    }
     std::lock_guard<std::mutex> guard(mutex_);
-    callback_->ClearResultCallback();
+    if (argc == ARGS_ZERO || isUndefined) {
+        // no callback passed (or explicitly undefined): clear whatever is registered
+        callback_->ClearResultCallback();
+    } else {
+        bool isEqual = false;
+        if (callback_->CompareResultCallback(env, argv[PARAM0], isEqual) && isEqual) {
+            callback_->ClearResultCallback();
+        } else {
+            IAM_LOGI("offResult callback mismatch or none registered, keep current callback");
+        }
+    }
     IAM_LOGI("offResult success");
     return UserAuthResultCode::SUCCESS;
 }
@@ -215,16 +243,37 @@ UserAuthResultCode SystemUserAuthInstanceNapi::OffAcquireInfo(napi_env env, napi
         std::string msgStr = "Parameter error. The number of parameters should be 0 or 1";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
+    bool isUndefined = false;
+    if (argc == ARGS_ONE) {
+        isUndefined = UserAuthNapiHelper::CheckNapiType(env, argv[PARAM0], napi_undefined) == napi_ok;
+        if (!isUndefined && UserAuthNapiHelper::CheckNapiType(env, argv[PARAM0], napi_function) != napi_ok) {
+            IAM_LOGE("offAcquireInfo param is not a function");
+            std::string msgStr = "Parameter error. The type of \"callback\" must be a function.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        }
+    }
     std::lock_guard<std::mutex> guard(mutex_);
-    callback_->ClearAcquireCallback();
+    if (argc == ARGS_ZERO || isUndefined) {
+        // no callback passed (or explicitly undefined): clear whatever is registered
+        callback_->ClearAcquireCallback();
+    } else {
+        bool isEqual = false;
+        if (callback_->CompareAcquireCallback(env, argv[PARAM0], isEqual) && isEqual) {
+            callback_->ClearAcquireCallback();
+        } else {
+            IAM_LOGI("offAcquireInfo callback mismatch or none registered, keep current callback");
+        }
+    }
     IAM_LOGI("offAcquireInfo success");
     return UserAuthResultCode::SUCCESS;
 }
 
 UserAuthResultCode SystemUserAuthInstanceNapi::Start(napi_env env, napi_callback_info info)
 {
+    UserAuthApiEventReporter reporter("SystemUserAuthInstance::start");
     if (callback_ == nullptr) {
         IAM_LOGE("callback is null");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
     napi_value argv[ARGS_ONE];
@@ -232,28 +281,43 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Start(napi_env env, napi_callback
     napi_status ret = napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     if (ret != napi_ok) {
         IAM_LOGE("napi_get_cb_info fail:%{public}d", ret);
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
     if (argc != ARGS_ZERO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
         std::string msgStr = "Parameter error. The number of parameters should be 0";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        UserAuthResultCode code = UserAuthNapiHelper::ThrowErrorMsg(
+            env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        reporter.ReportFailed(code);
+        return code;
     }
     std::lock_guard<std::mutex> guard(mutex_);
     if (isStarted_ || isFinished_) {
         IAM_LOGE("instance already started or finished");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
     contextId_ = UserAuthNapiClientImpl::Instance().BeginAuthentication(API_VERSION_10, authParam_, callback_);
-    isStarted_ = true;
+    if (contextId_ != BAD_CONTEXT_ID && !callback_->IsResultReceived()) {
+        isStarted_ = true;
+    }
     isFinished_ = true;
+    if (contextId_ == BAD_CONTEXT_ID) {
+        IAM_LOGE("BeginAuthentication fail");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
+        return UserAuthResultCode::SUCCESS;
+    }
+    reporter.ReportSuccess();
     return UserAuthResultCode::SUCCESS;
 }
 
 UserAuthResultCode SystemUserAuthInstanceNapi::Cancel(napi_env env, napi_callback_info info)
 {
+    UserAuthApiEventReporter reporter("SystemUserAuthInstance::cancel");
     if (callback_ == nullptr) {
         IAM_LOGE("callback is null");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
     napi_value argv[ARGS_ONE];
@@ -261,25 +325,32 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Cancel(napi_env env, napi_callbac
     napi_status ret = napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     if (ret != napi_ok) {
         IAM_LOGE("napi_get_cb_info fail:%{public}d", ret);
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
     if (argc != ARGS_ZERO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
         std::string msgStr = "Parameter error. The number of parameters should be 0";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        UserAuthResultCode code = UserAuthNapiHelper::ThrowErrorMsg(
+            env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+        reporter.ReportFailed(code);
+        return code;
     }
     std::lock_guard<std::mutex> guard(mutex_);
-    if (!isStarted_) {
-        IAM_LOGE("auth not started");
+    if (!isStarted_ || callback_->IsResultReceived()) {
+        IAM_LOGE("auth not started or already finished");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
-    int32_t result = UserAuthNapiClientImpl::Instance().CancelAuthentication(contextId_,
-        ResultCode::CANCELED);
+    int32_t result = UserAuthNapiClientImpl::Instance().CancelAuthentication(contextId_, ResultCode::CANCELED);
     if (result != ResultCode::SUCCESS) {
         IAM_LOGE("CancelAuthentication fail:%{public}d", result);
-        return UserAuthResultCode(UserAuthHelper::GetResultCodeV10(result));
+        UserAuthResultCode resultCode = UserAuthResultCode(UserAuthHelper::GetResultCodeV10(result));
+        reporter.ReportFailed(resultCode);
+        return resultCode;
     }
     isStarted_ = false;
+    reporter.ReportSuccess();
     return UserAuthResultCode::SUCCESS;
 }
 } // namespace UserAuth

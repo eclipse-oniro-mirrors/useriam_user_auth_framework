@@ -81,12 +81,18 @@ UserAccessCtrlCallbackV16::~UserAccessCtrlCallbackV16()
 
 napi_status UserAccessCtrlCallbackV16::RejectWithGeneralError()
 {
+    if (promise_ == nullptr) {
+        IAM_LOGE("promise is already settled");
+        return napi_generic_failure;
+    }
     napi_status ret = napi_reject_deferred(env_, promise_,
         UserAuth::UserAuthNapiHelper::GenerateBusinessErrorV9(env_,
             UserAuth::UserAuthResultCode::GENERAL_ERROR));
     if (ret != napi_ok) {
         IAM_LOGE("napi_reject_deferred failed %{public}d", ret);
+        return ret;
     }
+    promise_ = nullptr;
     return ret;
 }
 
@@ -156,7 +162,9 @@ napi_status UserAccessCtrlCallbackV16::DoRawTokenPromise(int32_t result, const s
             UserAuth::UserAuthNapiHelper::GenerateBusinessErrorV9(env_, UserAuth::UserAuthResultCode(result)));
         if (ret != napi_ok) {
             IAM_LOGE("napi_reject_deferred failed %{public}d", ret);
+            return ret;
         }
+        promise_ = nullptr;
         return ret;
     }
     std::vector<uint8_t> tokenCopy = token;
@@ -170,6 +178,7 @@ napi_status UserAccessCtrlCallbackV16::DoRawTokenPromise(int32_t result, const s
         IAM_LOGE("napi_resolve_deferred failed %{public}d", ret);
         return RejectWithGeneralError();
     }
+    promise_ = nullptr;
     return ret;
 }
 
@@ -185,7 +194,9 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
             UserAuth::UserAuthNapiHelper::GenerateBusinessErrorV9(env_, UserAuth::UserAuthResultCode(result)));
         if (ret != napi_ok) {
             IAM_LOGE("napi_reject_deferred failed %{public}d", ret);
+            return ret;
         }
+        promise_ = nullptr;
         return ret;
     }
     napi_value eventInfo = nullptr;
@@ -203,25 +214,37 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
         IAM_LOGE("schedule attribute is absent for scheduled auth token");
         return RejectWithGeneralError();
     }
-    if (!schedules.empty()) {
-        napi_value scheduleArr = nullptr;
-        ret = napi_create_array_with_length(env_, schedules.size(), &scheduleArr);
-        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
-        for (size_t i = 0; i < schedules.size(); ++i) {
-            napi_value scheduleObj = nullptr;
-            ret = BuildScheduleObject(env_, *this, schedules[i], scheduleObj);
-            IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
-            ret = napi_set_element(env_, scheduleArr, static_cast<uint32_t>(i), scheduleObj);
-            IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
-        }
-        ret = napi_set_named_property(env_, eventInfo, "schedules", scheduleArr);
-        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, RejectWithGeneralError());
+    ret = SetSchedulesProperty(env_, eventInfo, schedules);
+    if (ret != napi_ok) {
+        return RejectWithGeneralError();
     }
     ret = napi_resolve_deferred(env_, promise_, eventInfo);
     if (ret != napi_ok) {
         IAM_LOGE("napi_resolve_deferred failed %{public}d", ret);
         return RejectWithGeneralError();
     }
+    promise_ = nullptr;
+    return ret;
+}
+
+napi_status UserAccessCtrlCallbackV16::SetSchedulesProperty(napi_env env, napi_value eventInfo,
+    const std::vector<UserAuth::TokenSchedule> &schedules)
+{
+    if (schedules.empty()) {
+        return napi_ok;
+    }
+    napi_value scheduleArr = nullptr;
+    napi_status ret = napi_create_array_with_length(env, schedules.size(), &scheduleArr);
+    IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, napi_generic_failure);
+    for (size_t i = 0; i < schedules.size(); ++i) {
+        napi_value scheduleObj = nullptr;
+        ret = BuildScheduleObject(env, *this, schedules[i], scheduleObj);
+        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, napi_generic_failure);
+        ret = napi_set_element(env, scheduleArr, static_cast<uint32_t>(i), scheduleObj);
+        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, napi_generic_failure);
+    }
+    ret = napi_set_named_property(env, eventInfo, "schedules", scheduleArr);
+    IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, napi_generic_failure);
     return ret;
 }
 

@@ -44,7 +44,7 @@ public:
     bool HasCommandCallback();
 
 private:
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
     std::shared_ptr<userAuth::IAuthWidgetCallback> commandCallback_ = nullptr;
 };
 }  // namespace UserAuth

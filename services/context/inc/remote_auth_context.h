@@ -55,6 +55,7 @@ private:
     void StartAuthDelayed();
     bool SetupConnection();
     bool SendQueryExecutorInfoMsg();
+    void NotifyResultAndStopSchedule(int32_t resultCode, const std::string &finishReason);
 
     std::recursive_mutex mutex_;
     int32_t authType_ = INVALID_AUTH_TYPE;

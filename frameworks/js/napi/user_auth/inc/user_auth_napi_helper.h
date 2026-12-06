@@ -33,7 +33,7 @@ namespace UserAuth {
 struct ResultInfo {
     int32_t result;
     std::vector<uint8_t> token;
-    int32_t authType;
+    std::optional<int32_t> authType;
     EnrolledState enrolledState;
     std::optional<int32_t> remainingAuthAttempts;
     std::optional<int32_t> lockoutDuration;

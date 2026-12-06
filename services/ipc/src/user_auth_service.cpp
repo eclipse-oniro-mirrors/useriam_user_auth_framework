@@ -1992,14 +1992,14 @@ int32_t UserAuthService::UnregisterUserRecognitionEventListener(const sptr<IUser
 bool UserAuthService::CompleteRemoteAuthParam(RemoteAuthParam &remoteAuthParam, const std::string &localNetworkId)
 {
     IAM_LOGI("start");
-    if (remoteAuthParam.verifierNetworkId.has_value() && remoteAuthParam.verifierNetworkId->size() !=
-        NETWORK_ID_LENGTH) {
+    if (remoteAuthParam.verifierNetworkId.has_value() &&
+        remoteAuthParam.verifierNetworkId->size() != NETWORK_ID_LENGTH) {
         IAM_LOGE("invalid verifierNetworkId size");
         return false;
     }
 
-    if (remoteAuthParam.collectorNetworkId.has_value() && remoteAuthParam.collectorNetworkId->size() !=
-        NETWORK_ID_LENGTH) {
+    if (remoteAuthParam.collectorNetworkId.has_value() &&
+        remoteAuthParam.collectorNetworkId->size() != NETWORK_ID_LENGTH) {
         IAM_LOGE("invalid collectorNetworkId size");
         return false;
     }

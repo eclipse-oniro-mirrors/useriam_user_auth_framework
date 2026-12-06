@@ -393,7 +393,7 @@ napi_status UserAuthNapiHelper::GetUint64VectorFromUint8ArrayArrayValue(napi_env
     result = napi_get_array_length(env, value, &outLength);
     IF_FALSE_LOGE_AND_RETURN_VAL((result == napi_ok), result);
     IAM_LOGI("outLength:%{public}d", outLength);
-    IF_FALSE_LOGE_AND_RETURN_VAL((outLength <= limitLen), napi_invalid_arg);
+    IF_FALSE_LOGE_AND_RETURN_VAL((outLength <= limitLen), napi_generic_failure);
     array.clear();
     array.reserve(outLength);
     for (uint32_t i = 0; i < outLength; i++) {
@@ -419,7 +419,7 @@ napi_status UserAuthNapiHelper::GetUint64VectorFromUint8ArrayArrayValue(napi_env
         }
         if (length != (sizeof(uint64_t) / sizeof(uint8_t))) {
             IAM_LOGE("length:%{public}zu", length);
-            return napi_invalid_arg;
+            return napi_generic_failure;
         }
         uint64_t dest = 0;
         if (memcpy_s(&dest, sizeof(uint64_t), data, sizeof(uint64_t)) != EOK) {
@@ -452,7 +452,7 @@ napi_value UserAuthNapiHelper::Uint8VectorToNapiUint8Array(napi_env env,  std::v
     napi_value arraybuffer = nullptr;
     size_t length = value.size();
     NAPI_CALL(env, napi_create_arraybuffer(env, length, &data, &arraybuffer));
-    if (memcpy_s(data, length, reinterpret_cast<const void *>(value.data()), length) != EOK) {
+    if (length > 0 && memcpy_s(data, length, reinterpret_cast<const void *>(value.data()), length) != EOK) {
         IAM_LOGE("memcpy_s fail");
         return nullptr;
     }
@@ -722,8 +722,8 @@ napi_status UserAuthNapiHelper::SetBasicResultInfo(napi_env env, napi_value obj,
         }
     }
 
-    if (UserAuthHelper::CheckUserAuthType(resultInfo.authType)) {
-        ret = UserAuthNapiHelper::SetInt32Property(env, obj, "authType", resultInfo.authType);
+    if (resultInfo.authType.has_value() && UserAuthHelper::CheckUserAuthType(resultInfo.authType.value())) {
+        ret = UserAuthNapiHelper::SetInt32Property(env, obj, "authType", resultInfo.authType.value());
         if (ret != napi_ok) {
             IAM_LOGE("SetInt32Property authType failed %{public}d", ret);
             return ret;

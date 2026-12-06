@@ -16,6 +16,9 @@
 #ifndef USER_ACCESS_CTRL_CALLBACK_SERVICE_H
 #define USER_ACCESS_CTRL_CALLBACK_SERVICE_H
 
+#include <atomic>
+#include <memory>
+
 #include "verify_token_callback_stub.h"
 
 #include "iam_hitrace_helper.h"
@@ -34,6 +37,7 @@ public:
 
 private:
     std::shared_ptr<VerifyTokenCallback> verifyTokenCallback_ {nullptr};
+    std::shared_ptr<std::atomic<bool>> resultDelivered_ {std::make_shared<std::atomic<bool>>(false)};
 };
 } // namespace UserAuth
 } // namespace UserIam

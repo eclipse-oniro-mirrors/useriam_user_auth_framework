@@ -52,6 +52,7 @@ public:
 namespace {
 constexpr int64_t MIN_REPEAT_INTERVAL_MS = 60LL * 60 * 1000; // 1h
 constexpr int64_t MAX_WINDOW_DURATION_MS = 10LL * 60 * 1000; // 10min
+constexpr int64_t ONE_MINUTE_MS = 60LL * 1000; // 1min
 constexpr int64_t TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT = 15;
 
 int64_t GetLocalWallClockTimeMs()
@@ -273,7 +274,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckReuseUnlockResult_001, TestSize
 {
     ReuseUnlockResult validResult;
     validResult.reuseMode = ReuseMode::AUTH_TYPE_RELEVANT;
-    validResult.reuseDuration = 60 * 1000;
+    validResult.reuseDuration = ONE_MINUTE_MS;
     EXPECT_TRUE(UserAuthHelper::CheckReuseUnlockResult(validResult));
     
     validResult.reuseMode = ReuseMode::AUTH_TYPE_IRRELEVANT;
@@ -289,7 +290,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckReuseUnlockResult_001, TestSize
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckReuseUnlockResult_002, TestSize.Level0)
 {
     ReuseUnlockResult invalidResult;
-    invalidResult.reuseDuration = 60 * 1000;
+    invalidResult.reuseDuration = ONE_MINUTE_MS;
     
     invalidResult.reuseMode = static_cast<ReuseMode>(0);
     EXPECT_FALSE(UserAuthHelper::CheckReuseUnlockResult(invalidResult));
@@ -327,7 +328,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckReuseUnlockResult_004, TestSize
     validResult.reuseDuration = MAX_ALLOWABLE_REUSE_DURATION;
     EXPECT_TRUE(UserAuthHelper::CheckReuseUnlockResult(validResult));
     
-    validResult.reuseDuration = 5 * 60 * 1000;
+    validResult.reuseDuration = 5 * ONE_MINUTE_MS;
     EXPECT_TRUE(UserAuthHelper::CheckReuseUnlockResult(validResult));
 }
 
@@ -353,11 +354,12 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_001, TestSize.Le
     windowed.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({windowed}), SUCCESS);
 
-    // unset start = from issuance (checked against now); unset end = no limit; windowless span capped at 24h
+    // unset start = from issuance (checked against now); windowless schedule requires validEndTime
+    // (span must exist) and caps the span at 24h; omitting the end is only allowed with windowConfig
     const int64_t nowWallTime = GetLocalWallClockTimeMs();
     TokenSchedule openEnded;
     openEnded.hasValidEndTime = true;
-    openEnded.validEndTime = nowWallTime + 60 * 1000;
+    openEnded.validEndTime = nowWallTime + ONE_MINUTE_MS;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({openEnded}), SUCCESS);
     openEnded.validEndTime = nowWallTime;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({openEnded}), INVALID_PARAMETERS);
@@ -368,7 +370,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_001, TestSize.Le
     openEnded.hasValidEndTime = false;
     openEnded.hasValidStartTime = true;
     openEnded.validStartTime = 1000;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({openEnded}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({openEnded}), INVALID_PARAMETERS);
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_002, TestSize.Level0)
@@ -407,6 +409,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Le
 {
     constexpr int64_t dayInterval = 24LL * 60 * 60 * 1000; // 24h
     constexpr int64_t twoHours = 2LL * 60 * 60 * 1000;
+    constexpr int64_t twentyFiveHours = dayInterval + MIN_REPEAT_INTERVAL_MS; // 25h
     TokenSchedule schedule;
     schedule.hasValidStartTime = true;
     schedule.validStartTime = 1000;
@@ -431,6 +434,9 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Le
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
+    // span = 2h keeps the span rule quiet (span >= R = 1h) while the ratio leg is exercised
+    schedule.validEndTime = 1000 + twoHours;
+
     // R = 1h: the cap is the ratio leg, 15% of R = 540000 (9min), and equality is allowed
     window.windowDuration = 539999;
     schedule.windowConfig = window;
@@ -444,7 +450,8 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Le
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
-    // R = 24h: 15% of R exceeds 10min, so only repeatInterval and 10min bound the window
+    // R = 24h with span = 25h: 15% of R exceeds 10min, so only repeatInterval and 10min bound the window
+    schedule.validEndTime = 1000 + twentyFiveHours;
     window.repeatInterval = dayInterval;
     window.windowDuration = 1000 * TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT / 100;
     schedule.windowConfig = window;
@@ -455,7 +462,6 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Le
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
 
     // span does not bound the window: 6min + 1 still passes
-    schedule.validEndTime = 1000 + twoHours;
     window.windowDuration = 6LL * 60 * 1000;
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
@@ -490,8 +496,8 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesWindow001, TestSi
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
-    // 15% of 4000001 first exceeds 600000: the absolute leg bounds the window
-    schedule.validEndTime = 1000 + MIN_REPEAT_INTERVAL_MS;
+    // 15% of 4000001 first exceeds 600000: the absolute leg bounds the window. The span stays 2h, above R,
+    // so the span rule (R must not exceed the span) stays quiet.
     window.repeatInterval = 4000001;
     window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
     schedule.windowConfig = window;
@@ -518,27 +524,38 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesWindow001, TestSi
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_005, TestSize.Level0)
 {
-    // repeatInterval must not be less than the schedule span
+    constexpr int64_t twentyFiveHours = 25LL * 60 * 60 * 1000; // 25h
+    constexpr int64_t twentySixHours = 26LL * 60 * 60 * 1000; // 26h
+    // repeatInterval must not exceed the schedule span
     TokenSchedule schedule;
     schedule.hasValidStartTime = true;
     schedule.validStartTime = 0;
     schedule.hasValidEndTime = true;
-    schedule.validEndTime = 25LL * 60 * 60 * 1000;
+    schedule.validEndTime = twentyFiveHours;
     RedemptionWindow window;
     window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = 60 * 1000;
+    window.windowDuration = ONE_MINUTE_MS;
     schedule.windowConfig = window;
     std::string errorDesc;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
-    EXPECT_FALSE(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc) == SUCCESS);
-    EXPECT_FALSE(errorDesc.empty());
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc), SUCCESS);
+    EXPECT_TRUE(errorDesc.empty());
 
-    window.repeatInterval = 25LL * 60 * 60 * 1000;
+    window.repeatInterval = twentyFiveHours;
     window.windowDuration = 2LL * 60 * 1000;
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc), SUCCESS);
     EXPECT_TRUE(errorDesc.empty());
+
+    // repeatInterval beyond the span is rejected
+    window.repeatInterval = twentySixHours;
+    window.windowDuration = ONE_MINUTE_MS; // 1min keeps the duty-cycle cap quiet
+    schedule.windowConfig = window;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
+    EXPECT_NE(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc), SUCCESS);
+    EXPECT_NE(errorDesc.find("\"repeatInterval\" must not exceed the difference between \"validEndTime\" and "
+        "\"validStartTime\"."), std::string::npos);
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_006, TestSize.Level0)
@@ -584,14 +601,14 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_007, TestSize.Le
     // windowed: rejected likewise
     RedemptionWindow window;
     window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = 60 * 1000;
+    window.windowDuration = ONE_MINUTE_MS;
     schedule.windowConfig = window;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
-    // the largest non-overflowing span (INT64_MAX) still exceeds the 10-minute cap
+    // the largest non-overflowing span (INT64_MAX) still accepts R = 1h (R <= span)
     schedule.validStartTime = 0;
     schedule.validEndTime = INT64_MAX;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
 }
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckAuthTokenParam_001, TestSize.Level0)
@@ -728,6 +745,32 @@ static void ExpectTokenSchedulesRejected(const std::vector<TokenSchedule> &sched
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(schedules), INVALID_PARAMETERS);
 }
 
+static void ExpectWindowlessRequiresValidEnd(const RedemptionWindow &openWin)
+{
+    const std::string endRequiredDesc = "must be specified when \"windowConfig\" is omitted.";
+    TokenSchedule openWindowed = MakeOpenEndedSchedule(1000);
+    openWindowed.windowConfig = openWin;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeScheduleWithTimes(1000, 2000), openWindowed}), SUCCESS);
+    TokenSchedule openWindowedMid = MakeOpenEndedSchedule(2000);
+    openWindowedMid.windowConfig = openWin;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
+        {openWindowed, openWindowedMid, MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
+    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000)}, endRequiredDesc);
+    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(2000)}, endRequiredDesc);
+    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}, endRequiredDesc);
+    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000)},
+        endRequiredDesc);
+    TokenSchedule ghostEnd = MakeOpenEndedSchedule(1000);
+    ghostEnd.validEndTime = INT64_MAX; // ignored when hasValidEndTime is false
+    ExpectTokenSchedulesRejected({ghostEnd, MakeScheduleWithTimes(2000, 3000)}, endRequiredDesc);
+    ExpectTokenSchedulesRejected({TokenSchedule {}}, endRequiredDesc);
+    ExpectTokenSchedulesRejected(
+        {MakeScheduleWithTimes(0, 500), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)},
+        endRequiredDesc);
+    ExpectTokenSchedulesRejected(
+        {MakeOpenEndedSchedule(1000), MakeOpenEndedSchedule(2000), MakeOpenEndedSchedule(3000)}, endRequiredDesc);
+}
+
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList001, TestSize.Level0)
 {
     const std::string countDesc = "The number of elements in \"scheduledAuthTokenOptions\" must be between 1 and " +
@@ -751,7 +794,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList001, TestSize
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize.Level0)
 {
-    constexpr int64_t minuteMs = 60 * 1000;
+    constexpr int64_t minuteMs = ONE_MINUTE_MS;
     constexpr int64_t hourMs = 60 * minuteMs;
 
     // element order and overlap are not restricted
@@ -766,41 +809,37 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesList002, TestSize
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
         {MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(5000, 6000)}), SUCCESS);
 
-    // any element (not only the last, including all) may omit validEndTime
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeOpenEndedSchedule(1000)}), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(2000)}), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000)}), SUCCESS);
-    TokenSchedule ghostEnd = MakeOpenEndedSchedule(1000);
-    ghostEnd.validEndTime = INT64_MAX; // ignored when hasValidEndTime is false
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ghostEnd, MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeScheduleWithTimes(0, 500), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeOpenEndedSchedule(1000), MakeOpenEndedSchedule(2000), MakeOpenEndedSchedule(3000)}), SUCCESS);
+    // omitting validEndTime requires windowConfig; windowless entries must carry validEndTime
+    // (2026-12-07 rule: the span must exist when windowConfig is omitted)
+    RedemptionWindow openWin;
+    openWin.repeatInterval = hourMs;
+    openWin.windowDuration = minuteMs; // 1min <= min(600000, 15% of 1h)
+    TokenSchedule openWindowed = MakeOpenEndedSchedule(1000);
+    openWindowed.windowConfig = openWin;
+    ExpectWindowlessRequiresValidEnd(openWin);
 
-    // a non-first element may omit validStartTime: it starts at issuance (now)
+    // a non-first element may omit validStartTime: it starts at issuance (now); without
+    // validEndTime such an element must carry windowConfig
     const int64_t nowWallTime = GetLocalWallClockTimeMs();
+    TokenSchedule fromNowWin;
+    fromNowWin.windowConfig = openWin;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeScheduleWithTimes(nowWallTime - 2 * hourMs, nowWallTime - hourMs), TokenSchedule {}}), SUCCESS);
+        {MakeScheduleWithTimes(nowWallTime - 2 * hourMs, nowWallTime - hourMs), fromNowWin}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-        {MakeScheduleWithTimes(nowWallTime + minuteMs, nowWallTime + 2 * minuteMs), TokenSchedule {}}), SUCCESS);
+        {MakeScheduleWithTimes(nowWallTime + minuteMs, nowWallTime + 2 * minuteMs), fromNowWin}), SUCCESS);
     TokenSchedule fromNow;
     fromNow.hasValidEndTime = true;
     fromNow.validEndTime = nowWallTime + hourMs;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({fromNow, TokenSchedule {}}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({fromNow, fromNowWin}), SUCCESS);
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({MakeScheduleWithTimes(nowWallTime - 2 * hourMs,
         nowWallTime - hourMs), fromNow, MakeScheduleWithTimes(nowWallTime + 2 * hourMs, nowWallTime + 3 * hourMs)}),
         SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({TokenSchedule {}}), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({fromNowWin}), SUCCESS);
 
     // element rules are reported lowest index first
-    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(2000, 1000), MakeOpenEndedSchedule(1000)},
+    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(2000, 1000), MakeScheduleWithTimes(1000, 2000)},
         "must be greater than \"validStartTime\".");
-    ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 1000)},
+    ExpectTokenSchedulesRejected({MakeScheduleWithTimes(2000, 1000), openWindowed},
         "must be greater than \"validStartTime\".");
 }
 
@@ -823,7 +862,7 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_008, TestSize.Le
     schedule.hasValidStartTime = true;
     schedule.validStartTime = 0;
     schedule.hasValidEndTime = true;
-    schedule.validEndTime = MIN_REPEAT_INTERVAL_MS; // span == R keeps the R >= span rule quiet
+    schedule.validEndTime = MIN_REPEAT_INTERVAL_MS; // span == R keeps the span rule quiet
     RedemptionWindow window;
     window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
     window.windowDuration = 539999; // just under 15% of R
@@ -847,10 +886,23 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_008, TestSize.Le
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc), INVALID_PARAMETERS);
     EXPECT_NE(errorDesc.find("must not be greater than the smaller of 600000 and 15% of \"repeatInterval\"."),
         std::string::npos);
+}
 
-    window.repeatInterval = 2 * MIN_REPEAT_INTERVAL_MS;
+HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_009, TestSize.Level0)
+{
+    constexpr int64_t twoIntervals = 2 * MIN_REPEAT_INTERVAL_MS; // 2h
+    TokenSchedule schedule;
+    schedule.hasValidStartTime = true;
+    schedule.validStartTime = 0;
+    schedule.hasValidEndTime = true;
+    schedule.validEndTime = twoIntervals;
+    RedemptionWindow window;
+    window.repeatInterval = twoIntervals;
     window.windowDuration = MAX_WINDOW_DURATION_MS; // 10min: the absolute leg accepts equality
     schedule.windowConfig = window;
+    std::string errorDesc;
+    // R = 2h: 15% of R is 18min, above the 10min cap, so only the absolute leg bounds the window. The span
+    // equals R, which keeps the span rule (R must not exceed the span) quiet.
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc), SUCCESS);
 
     window.windowDuration = MAX_WINDOW_DURATION_MS + 1;

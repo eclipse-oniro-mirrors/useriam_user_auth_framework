@@ -29,8 +29,8 @@ namespace UserAuth {
 VerifyTokenCallbackService::VerifyTokenCallbackService(
     const std::shared_ptr<VerifyTokenCallback> &impl) : verifyTokenCallback_(impl)
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user access ctrl service death, return default verify token result to caller");
             Attributes extraInfo;
             impl->OnResult(GENERAL_ERROR, extraInfo);
@@ -47,6 +47,10 @@ VerifyTokenCallbackService::~VerifyTokenCallbackService()
 int32_t VerifyTokenCallbackService::OnVerifyTokenResult(int32_t resultCode, const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGI("start, verify token result: %{public}d", resultCode);
+    if (resultDelivered_->exchange(true)) {
+        IAM_LOGI("duplicated verify token result %{public}d ignored", resultCode);
+        return SUCCESS;
+    }
     if (verifyTokenCallback_ == nullptr) {
         IAM_LOGE("verifyTokenCallback is nullptr");
         return GENERAL_ERROR;

@@ -56,7 +56,7 @@ public:
 
     void OnResult(int32_t result, const Attributes &extraInfo) override
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         IAM_LOGI("result: %{public}d, resultSet_: %{public}d", result, resultSet_);
         if (!resultSet_) {
             VerifyAuthTokenResult verifyAuthTokenResult { result, extraInfo.Serialize() };
@@ -67,12 +67,12 @@ public:
 
     std::shared_future<VerifyAuthTokenResult> GetFuture()
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         return future_;
     }
 
 private:
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
     std::promise<VerifyAuthTokenResult> promise_;
     std::shared_future<VerifyAuthTokenResult> future_;
     bool resultSet_ = false;

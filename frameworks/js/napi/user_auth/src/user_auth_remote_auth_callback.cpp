@@ -213,7 +213,7 @@ napi_status RemoteAuthCallback::DoRemoteAuthResult(const std::vector<uint8_t> &c
         return ret;
     }
 
-    ResultInfo resultInfo = { result, token, authType, enrolledState };
+    ResultInfo resultInfo = { result, token, std::optional<int32_t>(authType), enrolledState };
     ret = UserAuthNapiHelper::SetResultInfoProperty(env_, params[PARAM1], resultInfo);
     if (ret != napi_ok) {
         IAM_LOGE("SetResultInfoProperty failed %{public}d", ret);

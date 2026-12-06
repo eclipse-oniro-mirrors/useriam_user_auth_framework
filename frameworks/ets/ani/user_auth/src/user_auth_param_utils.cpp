@@ -76,12 +76,27 @@ UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &
 }
 
 UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &authParam,
-    AuthParamInner &authParamInner, std::string &errorDesc)
+    AuthParamInner &authParamInner, std::string &errorDesc, bool isSystemAuth)
 {
     IAM_LOGI("InitAuthParam start");
     UserAuthResultCode errorCode = InitMandatoryAuthParam(authParam, authParamInner);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
+    }
+    if (isSystemAuth && authParam.reuseUnlockResult.has_value()) {
+        IAM_LOGE("reuseUnlockResult is not supported by getSystemUserAuthInstance");
+        errorDesc = "Parameter error. \"reuseUnlockResult\" is not supported by getSystemUserAuthInstance.";
+        return UserAuthResultCode::PARAM_VERIFIED_FAILED;
+    }
+    if (!isSystemAuth && authParam.remoteAuthOptions.has_value()) {
+        IAM_LOGE("remoteAuthOptions is not supported by getUserAuthInstance");
+        errorDesc = "Parameter error. \"remoteAuthOptions\" is not supported by getUserAuthInstance.";
+        return UserAuthResultCode::PARAM_VERIFIED_FAILED;
+    }
+    if (!isSystemAuth && authParam.scheduledAuthTokenOptions.has_value()) {
+        IAM_LOGE("scheduledAuthTokenOptions is not supported by getUserAuthInstance");
+        errorDesc = "Parameter error. \"scheduledAuthTokenOptions\" is not supported by getUserAuthInstance.";
+        return UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
     errorCode = InitOptionalAuthParam(authParam, authParamInner);
     if (errorCode != UserAuthResultCode::SUCCESS) {
@@ -199,7 +214,8 @@ UserAuthResultCode UserAuthParamUtils::InitRemoteAuthOptions(userAuth::AuthParam
     }
     RemoteAuthParam remoteAuthParam = {};
     if (authParam.remoteAuthOptions->verifierNetworkId.has_value()) {
-        std::string verifierNetworkId = authParam.remoteAuthOptions->verifierNetworkId->c_str();
+        std::string verifierNetworkId(authParam.remoteAuthOptions->verifierNetworkId->c_str(),
+            authParam.remoteAuthOptions->verifierNetworkId->size());
         if (verifierNetworkId.size() > RemoteLimit::MAX_NETWORK_ID_LEN) {
             IAM_LOGE("verifierNetworkId len:%{public}zu", verifierNetworkId.size());
             return UserAuthResultCode::OHOS_INVALID_PARAM;
@@ -207,7 +223,8 @@ UserAuthResultCode UserAuthParamUtils::InitRemoteAuthOptions(userAuth::AuthParam
         remoteAuthParam.verifierNetworkId = verifierNetworkId;
     }
     if (authParam.remoteAuthOptions->collectorNetworkId.has_value()) {
-        std::string collectorNetworkId = authParam.remoteAuthOptions->collectorNetworkId->c_str();
+        std::string collectorNetworkId(authParam.remoteAuthOptions->collectorNetworkId->c_str(),
+            authParam.remoteAuthOptions->collectorNetworkId->size());
         if (collectorNetworkId.size() > RemoteLimit::MAX_NETWORK_ID_LEN) {
             IAM_LOGE("collectorNetworkId len:%{public}zu", collectorNetworkId.size());
             return UserAuthResultCode::OHOS_INVALID_PARAM;
@@ -234,7 +251,7 @@ UserAuthResultCode UserAuthParamUtils::InitAdditionalInfo(userAuth::AuthParam co
     if (!authParam.additionalInfo.has_value()) {
         return UserAuthResultCode::SUCCESS;
     }
-    std::string additionalInfo = authParam.additionalInfo->c_str();
+    std::string additionalInfo(authParam.additionalInfo->c_str(), authParam.additionalInfo->size());
     if (UserAuthHelper::GetUtf8CharCount(additionalInfo) > static_cast<size_t>(ADDITIONAL_INFO_MAX)) {
         IAM_LOGE("additionalInfo len:%{public}zu", additionalInfo.size());
         return UserAuthResultCode::OHOS_INVALID_PARAM;
@@ -446,10 +463,12 @@ UserAuthResultCode UserAuthParamUtils::InitTitle(userAuth::WidgetParam const &wi
     SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt)
 {
     IAM_LOGI("InitTitle start.");
-    std::string title = widgetParam.title.c_str();
+    std::string title(widgetParam.title.c_str(), widgetParam.title.size());
     if (title == "" || UserAuthHelper::GetUtf8CharCount(title) > TITLE_MAX) {
         IAM_LOGE("title is invalid. size: %{public}zu", UserAuthHelper::GetUtf8CharCount(title));
-        std::string msgStr = "Parameter error. The length of \"title\" connot exceed 500.";
+        std::string msgStr = title == ""
+            ? "Parameter error. The type of \"title\" must be string."
+            : "Parameter error. The length of \"title\" cannot exceed 500.";
         return UserAuthResultCode::OHOS_INVALID_PARAM;
     }
     widgetParamExt.title = title;
@@ -461,7 +480,8 @@ UserAuthResultCode UserAuthParamUtils::InitNavigationButtonText(userAuth::Widget
 {
     IAM_LOGI("InitNavigationButtonText start.");
     if (widgetParam.navigationButtonText.has_value()) {
-        std::string naviBtnTxt = widgetParam.navigationButtonText->c_str();
+        std::string naviBtnTxt(widgetParam.navigationButtonText->c_str(),
+            widgetParam.navigationButtonText->size());
         if (naviBtnTxt == "" || UserAuthHelper::GetUtf8CharCount(naviBtnTxt) > WidgetType::BUTTON_MAX) {
             IAM_LOGE("navigation button text is invalid, size: %{public}zu",
                 UserAuthHelper::GetUtf8CharCount(naviBtnTxt));
@@ -575,9 +595,8 @@ UserAuthResultCode UserAuthParamUtils::FillAuthResult(int32_t result, const Attr
     if (!extraInfo.GetUint8ArrayValue(Attributes::ATTR_SIGNATURE, token)) {
         IAM_LOGE("ATTR_SIGNATURE is null");
     }
-    if (!extraInfo.GetInt32Value(Attributes::ATTR_AUTH_TYPE, authType)) {
-        IAM_LOGE("ATTR_AUTH_TYPE is null");
-    }
+    // authType is optional in the result contract; absence is normal (e.g. early-exit error results).
+    extraInfo.GetInt32Value(Attributes::ATTR_AUTH_TYPE, authType);
     if (!extraInfo.GetUint64Value(Attributes::ATTR_CREDENTIAL_DIGEST, enrolledState.credentialDigest)) {
         IAM_LOGE("ATTR_CREDENTIAL_DIGEST is null");
     }
@@ -590,13 +609,15 @@ UserAuthResultCode UserAuthParamUtils::FillAuthResult(int32_t result, const Attr
             taihe::optional<taihe::array<uint8_t>>(
                 std::in_place_t{}, taihe::copy_data_t{}, token.data(), token.size());
     }
-    if (UserAuthHelper::CheckUserAuthType(authType)) {
+    // 0 (ALL) is never a valid result authType; it means the field was absent — skip silently.
+    if (authType > 0 && UserAuthHelper::CheckUserAuthType(authType)) {
         userAuth::UserAuthType authTypeAni(userAuth::UserAuthType::key_t::PIN);
         if (!UserAuthAniHelper::ConvertUserAuthType(authType, authTypeAni)) {
+            // deliver with authType unset instead of rewriting the whole result
             IAM_LOGE("Set authType error. authType: %{public}d", authType);
-            return UserAuthResultCode::GENERAL_ERROR;
+        } else {
+            userAuthResult.authType = taihe::optional<userAuth::UserAuthType>::make(authTypeAni);
         }
-        userAuthResult.authType = taihe::optional<userAuth::UserAuthType>::make(authTypeAni);
     }
     if (UserAuthResultCode(userAuthResult.result) == UserAuthResultCode::SUCCESS || !token.empty()) {
         userAuth::EnrolledState enrolledStateAni = {enrolledState.credentialDigest, enrolledState.credentialCount};

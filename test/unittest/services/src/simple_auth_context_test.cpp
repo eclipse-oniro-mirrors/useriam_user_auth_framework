@@ -80,10 +80,10 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds, TestSize.Level0)
     Authentication::AuthResultInfo resultInfo;
     resultInfo.sdkVersion = 0;
     resultInfo.remoteAuthResultMsg = std::vector<uint8_t>(2);
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<Authentication> auth = nullptr;
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContestId, auth, true, false, contextCallback);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, auth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
     oriContext->GetPropertyTemplateIds(resultInfo);
     Attributes finalResult;
@@ -95,10 +95,10 @@ HWTEST_F(SimpleAuthContextTest, InvokeResultCallback, TestSize.Level0)
 {
     Authentication::AuthResultInfo resultInfo;
     resultInfo.sdkVersion = 0;
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<Authentication> auth = nullptr;
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContestId, auth, true, false, contextCallback);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, auth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
     oriContext->GetPropertyTemplateIds(resultInfo);
     Attributes finalResult;
@@ -107,7 +107,7 @@ HWTEST_F(SimpleAuthContextTest, InvokeResultCallback, TestSize.Level0)
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullHdi, TestSize.Level0)
 {
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     const int32_t testResultCode = 7;
     const auto finalResult = Common::MakeShared<Attributes>();
     ASSERT_NE(finalResult, nullptr);
@@ -117,7 +117,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullHdi, TestSize.Level0)
     // Error: auth is null
     std::shared_ptr<Authentication> auth = nullptr;
 
-    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContestId, auth, true, false, contextCallback);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, auth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<Context> context = oriContext;
     std::shared_ptr<ScheduleNodeCallback> nodeCallback = oriContext;
@@ -129,7 +129,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullHdi, TestSize.Level0)
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullCallback, TestSize.Level0)
 {
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     const ExecutorRole testRole = static_cast<ExecutorRole>(3);
     const int32_t testModuleType = 4;
     const std::vector<uint8_t> testAcquireMsg = {4, 5, 6};
@@ -142,7 +142,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullCallback, TestSize.Lev
     // Error: contextCallback is null
     std::shared_ptr<ContextCallback> contextCallback = nullptr;
 
-    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<ScheduleNodeCallback> nodeCallback = oriContext;
 
@@ -153,24 +153,24 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_NullCallback, TestSize.Lev
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_BasicInfo, TestSize.Level0)
 {
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
 
-    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<Context> context = oriContext;
 
-    ASSERT_EQ(context->GetContextId(), testContestId);
+    ASSERT_EQ(context->GetContextId(), testContextId);
     ASSERT_EQ(context->GetContextType(), CONTEXT_SIMPLE_AUTH);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_001, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -186,14 +186,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_001, TestSize.Level0
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_002, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -208,14 +208,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_002, TestSize.Level0
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_003, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -232,14 +232,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_003, TestSize.Level0
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_004, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -257,14 +257,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_004, TestSize.Level0
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_005, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const uint64_t testScheduleId = 3;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
@@ -285,7 +285,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_005, TestSize.Level0
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), true);
     ASSERT_EQ(context->Start(), false);
@@ -297,7 +297,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Start_005, TestSize.Level0
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_001, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -306,14 +306,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_001, TestSize.Level0)
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(ResultCode::CANCELED, _)).Times(Exactly(1));
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Stop(), true);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_002, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -322,7 +322,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_002, TestSize.Level0)
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(ResultCode::CANCELED, _)).Times(Exactly(1));
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Stop(), true);
     ASSERT_EQ(context->Stop(), true);
@@ -330,7 +330,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_002, TestSize.Level0)
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_003, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -350,7 +350,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_003, TestSize.Level0)
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
     ASSERT_EQ(context->Stop(), true);
@@ -358,7 +358,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_003, TestSize.Level0)
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_004, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -383,15 +383,208 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_004, TestSize.Level0)
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     std::shared_ptr<Context> context =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     ASSERT_EQ(context->Start(), false);
     ASSERT_EQ(context->Stop(), false);
 }
 
+// Nothing was started, so the schedule list is empty: the helper must neither cancel the auth
+// nor deliver a result on its own.
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_001, TestSize.Level0)
+{
+    static const uint64_t testContextId = 1;
+
+    std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
+    ASSERT_NE(oriContext, nullptr);
+    oriContext->StopPendingSchedule();
+}
+
+// A schedule that never started holds this context through its callback, and Start() fails after the
+// schedule list was set. OnStart itself must then stop and detach that schedule and cancel the auth,
+// without delivering a result. The helper call that follows finds nothing pending and does nothing.
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_002, TestSize.Level0)
+{
+    static const uint64_t testContextId = 1;
+
+    std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Start(_, _, _)).Times(1);
+    ON_CALL(*mockAuth, Start)
+        .WillByDefault(
+            [](std::vector<std::shared_ptr<ScheduleNode>> &scheduleList,
+                AcquireInfoCallback &acquireInfoCallback,
+                std::shared_ptr<ScheduleNodeCallback> callback) {
+                auto scheduleNode = Common::MakeShared<MockScheduleNode>();
+                EXPECT_NE(scheduleNode, nullptr);
+                // Models a never-started schedule holding the context: the callback is handed back while
+                // attached and reads as nullptr once cleared. The weak reference keeps the test cycle-free.
+                auto attached = std::make_shared<bool>(true);
+                std::weak_ptr<ScheduleNodeCallback> weakCallback = callback;
+                EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1);
+                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState())
+                    .WillRepeatedly(Return(ScheduleNode::S_INIT));
+                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
+                    .WillRepeatedly([attached, weakCallback]() -> std::shared_ptr<ScheduleNodeCallback> {
+                        return *attached ? weakCallback.lock() : std::shared_ptr<ScheduleNodeCallback>(nullptr);
+                    });
+                EXPECT_CALL(*scheduleNode, ClearScheduleCallback())
+                    .WillOnce([attached]() { *attached = false; });
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
+                scheduleList.push_back(scheduleNode);
+                return true;
+            }
+        );
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
+    ASSERT_NE(oriContext, nullptr);
+    std::shared_ptr<Context> context = oriContext;
+    ASSERT_EQ(context->Start(), false);
+    oriContext->StopPendingSchedule();
+}
+
+// Real ScheduleNodeImpl that never started: it holds the context through its callback, so with every
+// other reference dropped the two survive as a cycle. The helper must break that cycle.
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_003, TestSize.Level0)
+{
+    static const uint64_t testContextId = 1;
+    static const uint64_t testScheduleId = 3;
+
+    std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
+
+    auto pinAllInOne = MockResourceNode::CreateWithExecuteIndex(1, PIN, ALL_IN_ONE);
+    auto builder = ScheduleNode::Builder::New(pinAllInOne, pinAllInOne);
+    ASSERT_NE(builder, nullptr);
+    builder->SetScheduleId(testScheduleId);
+
+    std::weak_ptr<SimpleAuthContext> weakContext;
+    std::weak_ptr<ScheduleNode> weakSchedule;
+    {
+        auto context = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
+        ASSERT_NE(context, nullptr);
+        std::shared_ptr<ScheduleNodeCallback> nodeCallback = context;
+        builder->SetScheduleCallback(nodeCallback);
+        auto scheduleNode = builder->Build();
+        nodeCallback.reset();
+        builder.reset();
+        ASSERT_NE(scheduleNode, nullptr);
+        EXPECT_EQ(scheduleNode->GetCurrentScheduleState(), ScheduleNode::S_INIT);
+
+        std::vector<std::shared_ptr<ScheduleNode>> scheduleList = {scheduleNode};
+        context->SetScheduleList(scheduleList);
+        weakContext = context;
+        weakSchedule = scheduleNode;
+        scheduleList.clear();
+        scheduleNode.reset();
+        context.reset();
+        // Only the cycle context -> schedule -> context keeps the two alive at this point.
+        ASSERT_NE(weakContext.lock(), nullptr);
+        ASSERT_NE(weakSchedule.lock(), nullptr);
+        weakContext.lock()->StopPendingSchedule();
+    }
+    EXPECT_EQ(weakContext.lock(), nullptr);
+    EXPECT_EQ(weakSchedule.lock(), nullptr);
+}
+
+// The schedule finished on its own, as when the timeout races with the normal completion: nothing is
+// pending, so the helper must neither stop it again nor cancel the auth (which can only fail and log).
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_004, TestSize.Level0)
+{
+    static const uint64_t testContextId = 1;
+
+    std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Start(_, _, _)).Times(1);
+    ON_CALL(*mockAuth, Start)
+        .WillByDefault(
+            [](std::vector<std::shared_ptr<ScheduleNode>> &scheduleList,
+                AcquireInfoCallback &acquireInfoCallback,
+                std::shared_ptr<ScheduleNodeCallback> callback) {
+                auto scheduleNode = Common::MakeShared<MockScheduleNode>();
+                EXPECT_NE(scheduleNode, nullptr);
+                // just finished: S_END, the callback is not cleared yet
+                std::weak_ptr<ScheduleNodeCallback> weakCallback = callback;
+                EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1).WillOnce(Return(true));
+                EXPECT_CALL(*scheduleNode, GetScheduleId()).WillRepeatedly(Return(uint64_t(1)));
+                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState()).WillRepeatedly(Return(ScheduleNode::S_END));
+                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
+                    .WillRepeatedly([weakCallback]() -> std::shared_ptr<ScheduleNodeCallback> {
+                        return weakCallback.lock();
+                    });
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+                scheduleList.push_back(scheduleNode);
+                return true;
+            }
+        );
+    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
+    ASSERT_NE(oriContext, nullptr);
+    std::shared_ptr<Context> context = oriContext;
+    ASSERT_EQ(context->Start(), true);
+    oriContext->StopPendingSchedule();
+}
+
+// Detached earlier while still listed (callback cleared): there is nothing left to stop either.
+HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_005, TestSize.Level0)
+{
+    static const uint64_t testContextId = 1;
+
+    std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Start(_, _, _)).Times(1);
+    ON_CALL(*mockAuth, Start)
+        .WillByDefault(
+            [](std::vector<std::shared_ptr<ScheduleNode>> &scheduleList,
+                AcquireInfoCallback &acquireInfoCallback,
+                std::shared_ptr<ScheduleNodeCallback> callback) {
+                auto scheduleNode = Common::MakeShared<MockScheduleNode>();
+                EXPECT_NE(scheduleNode, nullptr);
+                EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1).WillOnce(Return(true));
+                EXPECT_CALL(*scheduleNode, GetScheduleId()).WillRepeatedly(Return(uint64_t(1)));
+                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState())
+                    .WillRepeatedly(Return(ScheduleNode::S_AUTH_PROCESSING));
+                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
+                    .WillRepeatedly(Return(std::shared_ptr<ScheduleNodeCallback>()));
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+                scheduleList.push_back(scheduleNode);
+                return true;
+            }
+        );
+    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
+    auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
+    ASSERT_NE(oriContext, nullptr);
+    std::shared_ptr<Context> context = oriContext;
+    ASSERT_EQ(context->Start(), true);
+    oriContext->StopPendingSchedule();
+}
+
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStarted, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -399,14 +592,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStarted, TestSiz
     ASSERT_NE(contextCallback, nullptr);
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     nodeCallback->OnScheduleStarted();
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleProcessed, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     const ExecutorRole testRole = static_cast<ExecutorRole>(3);
     const int32_t testModuleType = 4;
     const std::vector<uint8_t> testAcquireMsg = {4, 5, 6};
@@ -423,14 +616,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleProcessed, TestS
         );
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     nodeCallback->OnScheduleProcessed(testRole, testModuleType, testAcquireMsg);
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_001, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const int32_t testResultCode = 7;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
@@ -442,7 +635,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_001, Test
         .WillOnce([](int32_t resultCode, const Attributes &finalResult) { EXPECT_EQ(resultCode, testResultCode); });
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Error: result is null when testResultCode is not success
     std::shared_ptr<Attributes> result = nullptr;
@@ -451,7 +644,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_001, Test
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_002, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const int32_t testResultCode = ResultCode::SUCCESS;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
@@ -465,7 +658,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_002, Test
         });
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Error: result is null when testResultCode is success
     std::shared_ptr<Attributes> result = nullptr;
@@ -474,7 +667,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_002, Test
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_003, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const int32_t testResultCode = ResultCode::SUCCESS;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
@@ -488,7 +681,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_003, Test
         });
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Error: ATTR_RESULT_CODE is not set
     std::shared_ptr<Attributes> result = Common::MakeShared<Attributes>();
@@ -497,7 +690,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_003, Test
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_004, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const int32_t testResultCode = ResultCode::SUCCESS;
     static const std::vector<uint8_t> testScheduleResult = {3, 4, 5, 6};
 
@@ -520,7 +713,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_004, Test
         });
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Error: auth_->Update return false
     std::shared_ptr<Attributes> result = Common::MakeShared<Attributes>();
@@ -562,7 +755,7 @@ static void MockForContextCallback(std::shared_ptr<MockContextCallback> contextC
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_005, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const std::vector<uint8_t> testScheduleResult = {3, 4, 5, 6};
     static const int32_t testResultCode = 1;
     static const int32_t testFreezingTime = 8;
@@ -587,7 +780,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_005, Test
     MockForContextCallback(contextCallback);
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Success
     std::shared_ptr<Attributes> result = Common::MakeShared<Attributes>();
@@ -599,7 +792,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_005, Test
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_006, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const std::vector<uint8_t> testScheduleResult = {3, 4, 5, 6};
     static const int32_t testResultCode = 7;
     static const int32_t testFreezingTime = 8;
@@ -625,7 +818,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStoped_006, Test
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(1);
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     // Success
     std::shared_ptr<Attributes> result = Common::MakeShared<Attributes>();
@@ -672,7 +865,7 @@ static void TriggerAuthResult(uint64_t contextId, int32_t resultCode,
 // EVENT_AUTH_RESULT payload; the token (ATTR_SIGNATURE) is never part of the event.
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventSuccessHasNoSignature, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const std::vector<uint8_t> testScheduleResult = {3, 4, 5, 6};
     static const std::vector<uint8_t> testSignature = {10, 11, 12, 13};
     static const uint32_t testAuthTrustLevel = static_cast<uint32_t>(AuthTrustLevel::ATL3);
@@ -705,7 +898,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventSuccessHasNoSigna
         });
     ASSERT_NE(subscription, nullptr);
 
-    TriggerAuthResult(testContestId, testResultCode, testScheduleResult,
+    TriggerAuthResult(testContextId, testResultCode, testScheduleResult,
         [](Authentication::AuthResultInfo &resultInfo) {
             resultInfo.token = testSignature;
             resultInfo.authTrustLevel = testAuthTrustLevel;
@@ -722,7 +915,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventSuccessHasNoSigna
 // payload (credentialId is filled unconditionally).
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventFailureHasNoSignature, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
     static const std::vector<uint8_t> testScheduleResult = {3, 4, 5, 6};
     static const int32_t testResultCode = ResultCode::GENERAL_ERROR;
 
@@ -760,7 +953,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventFailureHasNoSigna
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(Exactly(1));
 
     std::shared_ptr<ScheduleNodeCallback> nodeCallback =
-        Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+        Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(nodeCallback, nullptr);
     std::shared_ptr<Attributes> result = Common::MakeShared<Attributes>();
     ASSERT_NE(result, nullptr);
@@ -775,7 +968,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_PostEventFailureHasNoSigna
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_ContextFree, TestSize.Level0)
 {
-    static const uint64_t testContestId = 2;
+    static const uint64_t testContextId = 2;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
@@ -806,7 +999,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_ContextFree, TestSize.Leve
 
     std::weak_ptr<Context> weakContext;
     {
-        std::shared_ptr<Context> context = Common::MakeShared<SimpleAuthContext>(testContestId,
+        std::shared_ptr<Context> context = Common::MakeShared<SimpleAuthContext>(testContextId,
             mockAuth, true, false, contextCallback);
         ASSERT_NE(context, nullptr);
         weakContext = context;
@@ -821,10 +1014,10 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0001, TestSize.Level0)
 {
     Authentication::AuthResultInfo resultInfo;
     resultInfo.userId = 100;
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto context = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto context = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     auto result = context->GetPropertyTemplateIds(resultInfo);
     EXPECT_FALSE(result.has_value());
@@ -834,7 +1027,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0002, TestSize.Level0)
 {
     Authentication::AuthResultInfo resultInfo;
     resultInfo.userId = 100;
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
     EXPECT_CALL(*mockAuth, Start(_, _, _))
@@ -850,7 +1043,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0002, TestSize.Level0)
             return true;
         });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto context = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto context = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     context->Start();
     auto result = context->GetPropertyTemplateIds(resultInfo);
@@ -862,7 +1055,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0003, TestSize.Level0)
 {
     Authentication::AuthResultInfo resultInfo;
     resultInfo.userId = 100;
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
     EXPECT_CALL(*mockAuth, Start(_, _, _))
@@ -877,7 +1070,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0003, TestSize.Level0)
             return true;
         });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto context = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto context = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     MockUserIdmDatabase mockDb;
     EXPECT_CALL(mockDb, GetCredentialInfo(_, _, _)).WillOnce(Return(GENERAL_ERROR));
@@ -891,7 +1084,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0004, TestSize.Level0)
 {
     Authentication::AuthResultInfo resultInfo;
     resultInfo.userId = 100;
-    const uint64_t testContestId = 2;
+    const uint64_t testContextId = 2;
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
     EXPECT_CALL(*mockAuth, Start(_, _, _))
@@ -906,7 +1099,7 @@ HWTEST_F(SimpleAuthContextTest, GetPropertyTemplateIds_0004, TestSize.Level0)
             return true;
         });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    auto context = Common::MakeShared<SimpleAuthContext>(testContestId, mockAuth, true, false, contextCallback);
+    auto context = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
     MockUserIdmDatabase mockDb;
     EXPECT_CALL(mockDb, GetCredentialInfo(_, _, _)).WillOnce(Return(GENERAL_ERROR));

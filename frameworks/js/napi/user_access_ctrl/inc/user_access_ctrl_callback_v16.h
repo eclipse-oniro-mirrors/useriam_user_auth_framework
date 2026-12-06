@@ -58,6 +58,8 @@ public:
 
 private:
     napi_status RejectWithGeneralError();
+    napi_status SetSchedulesProperty(napi_env env, napi_value eventInfo,
+        const std::vector<UserAuth::TokenSchedule> &schedules);
     napi_env env_ = nullptr;
     napi_deferred promise_ = nullptr;
     PromiseResultType type_ = PromiseResultType::AUTH_TOKEN;

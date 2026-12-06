@@ -102,6 +102,13 @@ bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
         return false;
     }
+    if (scheduleToken.empty()) {
+        IAM_LOGE("scheduleToken is empty");
+        std::string msgStr = "Parameter error. \"scheduledAuthToken\" must be non-empty.";
+        napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
+        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+        return false;
+    }
     return true;
 }
 } // namespace
@@ -111,8 +118,6 @@ napi_value UserAccessCtrlInstanceV16::VerifyAuthToken(napi_env env, napi_callbac
     napi_value argv[ARGS_TWO] = {nullptr};
     size_t argc = ARGS_TWO;
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
-    napi_value retPromise = nullptr;
-    napi_deferred promiseDeferred = nullptr;
     if (argc != ARGS_TWO) {
         IAM_LOGE("parms error");
         std::string msgStr = "Parameter error. The number of parameters should be 2.";
@@ -120,6 +125,13 @@ napi_value UserAccessCtrlInstanceV16::VerifyAuthToken(napi_env env, napi_callbac
         UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return nullptr;
     }
+    std::vector<uint8_t> tokenIn;
+    uint64_t duration = 0;
+    if (!ParseVerifyAuthTokenParams(env, argv, tokenIn, duration)) {
+        return nullptr;
+    }
+    napi_value retPromise = nullptr;
+    napi_deferred promiseDeferred = nullptr;
     NAPI_CALL(env, napi_create_promise(env, &promiseDeferred, &retPromise));
     std::shared_ptr<UserAccessCtrlCallbackV16> callback_ = Common::MakeShared<UserAccessCtrlCallbackV16>(env,
         promiseDeferred, UserAccessCtrlCallbackV16::PromiseResultType::AUTH_TOKEN,
@@ -128,11 +140,6 @@ napi_value UserAccessCtrlInstanceV16::VerifyAuthToken(napi_env env, napi_callbac
         IAM_LOGE("callback is nullptr");
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateBusinessErrorV9(env,
         UserAuth::UserAuthResultCode::GENERAL_ERROR));
-        return nullptr;
-    }
-    std::vector<uint8_t> tokenIn;
-    uint64_t duration = 0;
-    if (!ParseVerifyAuthTokenParams(env, argv, tokenIn, duration)) {
         return nullptr;
     }
     UserAuth::UserAccessCtrlClientImpl::GetInstance().VerifyAuthToken(tokenIn, duration, callback_);
