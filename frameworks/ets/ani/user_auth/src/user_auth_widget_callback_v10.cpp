@@ -32,19 +32,19 @@ UserAuthWidgetCallback::~UserAuthWidgetCallback()
 
 void UserAuthWidgetCallback::SetCommandCallback(userAuth::IAuthWidgetCallback const &callback)
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     commandCallback_ = Common::MakeShared<userAuth::IAuthWidgetCallback>(callback);
 }
 
 void UserAuthWidgetCallback::ClearCommandCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     commandCallback_ = nullptr;
 }
 
 bool UserAuthWidgetCallback::HasCommandCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return commandCallback_ != nullptr;
 }
 
@@ -53,7 +53,7 @@ void UserAuthWidgetCallback::SendCommand(const std::string &cmdData)
     IAM_LOGI("start");
     std::shared_ptr<userAuth::IAuthWidgetCallback> callback;
     {
-        std::lock_guard<std::mutex> guard(mutex_);
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
         if (commandCallback_ == nullptr) {
             IAM_LOGE("commandCallback_ is null");
             return;

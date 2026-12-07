@@ -29,7 +29,10 @@
 #include "context_appstate_observer.h"
 #include "auth_widget_helper.h"
 #include "remote_auth_service.h"
+#include "mock_authentication.h"
 #include "mock_context.h"
+#include "mock_schedule_node.h"
+#include "mock_schedule_node_callback.h"
  
 #define LOG_TAG "USER_AUTH_SA"
 #define LOG_FILE_ID LOG_FILE_REMOTE_AUTH_CONTEXT
@@ -39,6 +42,14 @@ namespace UserIam {
 namespace UserAuth {
 using namespace testing;
 using namespace testing::ext;
+
+namespace {
+constexpr uint64_t TEST_CONTEXT_ID = 100;
+constexpr const char *TEST_CONNECTION_NAME = "test7";
+constexpr const char *TEST_COLLECTOR_NETWORK_ID = "7";
+// Placeholder bytes; any non-empty message avoids a connection setup.
+const std::vector<uint8_t> TEST_EXECUTOR_INFO_MSG = {6, 7, 8};
+} // namespace
 
 void RemoteAuthContextTest::SetUpTestCase()
 {
@@ -59,7 +70,7 @@ void RemoteAuthContextTest::TearDown()
 HWTEST_F(RemoteAuthContextTest, RemoteAuthContextTest, TestSize.Level0)
 {
     IAM_LOGI("RemoteAuthContextTest start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -96,7 +107,7 @@ HWTEST_F(RemoteAuthContextTest, RemoteAuthContextTest, TestSize.Level0)
 HWTEST_F(RemoteAuthContextTest, OnStartTest, TestSize.Level0)
 {
     IAM_LOGI("OnStartTest start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -126,7 +137,7 @@ HWTEST_F(RemoteAuthContextTest, OnStartTest, TestSize.Level0)
 HWTEST_F(RemoteAuthContextTest, StartAuthDelayedTest, TestSize.Level1)
 {
     IAM_LOGI("StartAuthDelayedTest start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -152,7 +163,7 @@ HWTEST_F(RemoteAuthContextTest, StartAuthDelayedTest, TestSize.Level1)
 HWTEST_F(RemoteAuthContextTest, SendQueryExecutorInfoMsgTest, TestSize.Level2)
 {
     IAM_LOGI("SendQueryExecutorInfoMsgTest start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -178,7 +189,7 @@ HWTEST_F(RemoteAuthContextTest, SendQueryExecutorInfoMsgTest, TestSize.Level2)
 HWTEST_F(RemoteAuthContextTest, OnConnectStatusTest, TestSize.Level0)
 {
     IAM_LOGI("OnConnectStatusTest start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -201,7 +212,7 @@ HWTEST_F(RemoteAuthContextTest, OnConnectStatusTest, TestSize.Level0)
 HWTEST_F(RemoteAuthContextTest, SetupConnectionTest01, TestSize.Level0)
 {
     IAM_LOGI("SetupConnectionTest01 start");
-    uint64_t contextId = 100;
+    uint64_t contextId = TEST_CONTEXT_ID;
     std::shared_ptr<Authentication> auth;
     RemoteAuthContextParam param;
     param.authType = ALL;
@@ -211,7 +222,7 @@ HWTEST_F(RemoteAuthContextTest, SetupConnectionTest01, TestSize.Level0)
     param.collectorNetworkId = collectorNetworkId;
     param.executorInfoMsg = {};
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
-    std::vector<uint8_t> executorInfoMsg = {6, 7, 8};
+    std::vector<uint8_t> executorInfoMsg = TEST_EXECUTOR_INFO_MSG;
     param.executorInfoMsg = executorInfoMsg;
     auto remoteAuthContext = Common::MakeShared<RemoteAuthContext>(
         contextId, auth, param, false, contextCallback
@@ -226,6 +237,74 @@ HWTEST_F(RemoteAuthContextTest, SetupConnectionTest01, TestSize.Level0)
     RemoteConnectListenerManager::GetInstance().OnConnectionUp(connectionName);
     RemoteConnectListenerManager::GetInstance().OnConnectionDown(connectionName);
     IAM_LOGI("SetupConnectionTest01 end");
+}
+
+namespace {
+// A RemoteAuthContext backed by a mock auth, with one mock schedule attached. The executor info message is
+// non-empty so that no connection has to be set up.
+std::shared_ptr<RemoteAuthContext> CreateContextWithSchedule(
+    const std::shared_ptr<MockAuthentication> &mockAuth,
+    const std::shared_ptr<MockContextCallback> &contextCallback,
+    const std::shared_ptr<MockScheduleNode> &scheduleNode)
+{
+    RemoteAuthContextParam param;
+    param.authType = ALL;
+    param.connectionName = TEST_CONNECTION_NAME;
+    param.collectorNetworkId = TEST_COLLECTOR_NETWORK_ID;
+    param.executorInfoMsg = TEST_EXECUTOR_INFO_MSG;
+    auto context = Common::MakeShared<RemoteAuthContext>(TEST_CONTEXT_ID, mockAuth, param, false, contextCallback);
+    std::vector<std::shared_ptr<ScheduleNode>> scheduleList = {scheduleNode};
+    context->SetScheduleList(scheduleList);
+    return context;
+}
+} // namespace
+
+// Timeout while the schedule is still running: the caller gets TIMEOUT exactly once, and the pending
+// schedule is stopped and the auth cancelled.
+HWTEST_F(RemoteAuthContextTest, OnTimeOutStopsPendingSchedule, TestSize.Level0)
+{
+    auto mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
+    auto contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(ResultCode::TIMEOUT, _)).Times(Exactly(1));
+    auto scheduleNode = MockScheduleNode::CreateWithScheduleId(1);
+    ASSERT_NE(scheduleNode, nullptr);
+    EXPECT_CALL(*scheduleNode, GetCurrentScheduleState())
+        .WillRepeatedly(Return(ScheduleNode::S_AUTH_PROCESSING));
+    auto scheduleCallback = std::shared_ptr<ScheduleNodeCallback>(MockScheduleNodeCallback::Create());
+    EXPECT_CALL(*scheduleNode, GetScheduleCallback()).WillRepeatedly(Return(scheduleCallback));
+    EXPECT_CALL(*scheduleNode, StopSchedule()).Times(Exactly(1));
+
+    auto context = CreateContextWithSchedule(mockAuth, contextCallback, scheduleNode);
+    ASSERT_NE(context, nullptr);
+    context->OnTimeOut();
+}
+
+// Timeout that lost the race against the schedule's own completion: the result was delivered already and
+// nothing is pending, so nothing is stopped or cancelled and no second result goes out.
+HWTEST_F(RemoteAuthContextTest, OnTimeOutAfterScheduleFinished, TestSize.Level0)
+{
+    auto mockAuth = Common::MakeShared<MockAuthentication>();
+    ASSERT_NE(mockAuth, nullptr);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    auto contextCallback = Common::MakeShared<MockContextCallback>();
+    ASSERT_NE(contextCallback, nullptr);
+    EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(Exactly(1));
+    auto scheduleNode = MockScheduleNode::CreateWithScheduleId(1);
+    ASSERT_NE(scheduleNode, nullptr);
+    EXPECT_CALL(*scheduleNode, GetCurrentScheduleState()).WillRepeatedly(Return(ScheduleNode::S_END));
+    auto scheduleCallback = std::shared_ptr<ScheduleNodeCallback>(MockScheduleNodeCallback::Create());
+    EXPECT_CALL(*scheduleNode, GetScheduleCallback()).WillRepeatedly(Return(scheduleCallback));
+    EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+
+    auto context = CreateContextWithSchedule(mockAuth, contextCallback, scheduleNode);
+    ASSERT_NE(context, nullptr);
+    context->NotifyResult(ResultCode::SUCCESS, "test schedule finished");
+    context->OnTimeOut();
 }
 } // namespace UserAuth
 } // namespace UserIam

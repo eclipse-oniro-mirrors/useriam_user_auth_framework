@@ -31,72 +31,86 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 
+UserAuthCallbackV10::UserAuthCallbackV10(bool isSystemAuth) : isSystemAuth_(isSystemAuth)
+{}
+
 UserAuthCallbackV10::~UserAuthCallbackV10()
 {}
 
 void UserAuthCallbackV10::SetResultCallback(const userAuth::IAuthCallback &resultCallback)
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     resultCallback_ = Common::MakeShared<userAuth::IAuthCallback>(resultCallback);
 }
 
 void UserAuthCallbackV10::ClearResultCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     resultCallback_ = nullptr;
 }
 
 bool UserAuthCallbackV10::HasResultCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return resultCallback_ != nullptr;
+}
+
+std::shared_ptr<userAuth::IAuthCallback> UserAuthCallbackV10::GetResultCallback()
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    return resultCallback_;
+}
+
+bool UserAuthCallbackV10::IsResultReceived() const
+{
+    return resultReceived_.load();
 }
 
 void UserAuthCallbackV10::SetTipCallback(taihe::optional<AuthTipCallback> tipCallback)
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     tipCallback_ = Common::MakeShared<taihe::optional<AuthTipCallback>>(tipCallback);
 }
 
 void UserAuthCallbackV10::ClearTipCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     tipCallback_ = nullptr;
 }
 
 AuthTipCallbackPtr UserAuthCallbackV10::GetTipCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return tipCallback_;
 }
 
 bool UserAuthCallbackV10::HasTipCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return tipCallback_ != nullptr;
 }
 
 void UserAuthCallbackV10::SetAcquireInfoCallback(taihe::optional<AcquireInfoCallback> acquireInfoCallback)
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     acquireInfoCallback_ = Common::MakeShared<taihe::optional<AcquireInfoCallback>>(acquireInfoCallback);
 }
 
 void UserAuthCallbackV10::ClearAcquireInfoCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     acquireInfoCallback_ = nullptr;
 }
 
 AcquireInfoCallbackPtr UserAuthCallbackV10::GetAcquireInfoCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return acquireInfoCallback_;
 }
 
 bool UserAuthCallbackV10::HasAcquireInfoCallback()
 {
-    std::lock_guard<std::mutex> guard(mutex_);
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     return acquireInfoCallback_ != nullptr;
 }
 
@@ -110,7 +124,7 @@ bool UserAuthCallbackV10::DoResultCallback(int32_t result, const Attributes &ext
     }
     std::shared_ptr<userAuth::IAuthCallback> resultCallback = nullptr;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         resultCallback = resultCallback_;
     }
     if (resultCallback == nullptr) {
@@ -123,6 +137,12 @@ bool UserAuthCallbackV10::DoResultCallback(int32_t result, const Attributes &ext
     if (ret != UserAuthResultCode::SUCCESS) {
         IAM_LOGE("GetUserAuthResult failed %{public}d", ret);
         return false;
+    }
+    if (isSystemAuth_ && userAuthResult.result ==
+        static_cast<int32_t>(UserAuthResultCode::OHOS_INVALID_PARAM)) {
+        // the SystemUserAuthInstance result type declares no 401; deliver invalid param instead
+        IAM_LOGI("system auth maps 401 to PARAM_VERIFIED_FAILED");
+        userAuthResult.result = static_cast<int32_t>(UserAuthResultCode::PARAM_VERIFIED_FAILED);
     }
     resultCallback->onResult(userAuthResult);
     return true;
@@ -207,13 +227,16 @@ void UserAuthCallbackV10::OnAcquireInfo(
     if (!HasAcquireInfoCallback()) {
         return;
     }
-    bool acquireRet = DoAcquireInfoCallBack(module, static_cast<int32_t>(acquireInfo), extraInfo.Serialize());
+    std::vector<uint8_t> extraInfoVec;
+    extraInfo.GetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, extraInfoVec);
+    bool acquireRet = DoAcquireInfoCallBack(module, static_cast<int32_t>(acquireInfo), extraInfoVec);
     IAM_LOGD("DoAcquireInfoCallBack ret = %{public}d", acquireRet);
 }
 
 void UserAuthCallbackV10::OnResult(int32_t result, const Attributes &extraInfo)
 {
     IAM_LOGI("start, result:%{public}d", result);
+    resultReceived_.store(true);
     bool cbRet = DoResultCallback(result, extraInfo);
     IAM_LOGD("DoResultCallback ret = %{public}d", cbRet);
 }

@@ -322,6 +322,9 @@ UserAuthResultCode UserAuthParamUtils::ProcessUserId(napi_env env, napi_value va
 {
     if (UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_USER_ID)) {
         napi_value napi_userId = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_USER_ID);
+        if (IsUndefined(env, napi_userId)) {
+            return UserAuthResultCode::SUCCESS;
+        }
         UserAuthResultCode errorCode = InitUserId(env, napi_userId, authParam);
         if (errorCode != UserAuthResultCode::SUCCESS) {
             IAM_LOGE("InitUserId fail:%{public}d", errorCode);
@@ -436,6 +439,21 @@ UserAuthResultCode UserAuthParamUtils::ProcessReuseUnlockResult(napi_env env, na
     if (UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_REUSEUNLOCKRESULT)) {
         napi_value napi_reuseUnlockResult = UserAuthNapiHelper::GetNamedProperty(env, value,
             AUTH_PARAM_REUSEUNLOCKRESULT);
+        if (contract_ == AuthApiContract::SYSTEM_USER_AUTH) {
+            if (IsUndefined(env, napi_reuseUnlockResult)) {
+                authParam.reuseUnlockResult.isReuse = false;
+                return UserAuthResultCode::SUCCESS;
+            }
+            if (IsNull(env, napi_reuseUnlockResult)) {
+                IAM_LOGE("reuseUnlockResult type error: null is not a valid ReuseUnlockResult");
+                std::string msgStr = "Parameter error. The type of \"reuseUnlockResult\" must be ReuseUnlockResult.";
+                return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+            }
+            IAM_LOGE("reuseUnlockResult is not supported by getSystemUserAuthInstance");
+            std::string msgStr = "Parameter error. \"reuseUnlockResult\" is not supported by"
+                " getSystemUserAuthInstance.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+        }
         UserAuthResultCode errorCode = InitReuseUnlockResult(env, napi_reuseUnlockResult, authParam);
         if (errorCode != UserAuthResultCode::SUCCESS) {
             IAM_LOGE("InitReuseUnlockResult fail:%{public}d", errorCode);
@@ -467,17 +485,20 @@ UserAuthResultCode UserAuthParamUtils::InitWidgetParam(napi_env env, napi_value 
         return errorCode;
     }
 
-    // appWindow is system-api-only and never crosses IPC; reject non-system callers here.
-    if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_WINDOW) &&
-        !UserAuthHelper::IsSystemApiCaller()) {
-        IAM_LOGE("appWindow used by non-system caller");
-        std::string msgStr = "Permission denied. \"appWindow\" is a system api only parameter.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED, msgStr);
+    bool hasWindow = false;
+    if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_WINDOW)) {
+        napi_value windowValue = UserAuthNapiHelper::GetNamedProperty(env, value, WIDGET_PARAM_WINDOW);
+        hasWindow = !IsUndefined(env, windowValue);
+        if (hasWindow && !UserAuthHelper::IsSystemApiCaller()) {
+            IAM_LOGE("appWindow used by non-system caller");
+            std::string msgStr = "Permission denied. \"appWindow\" is a system api only parameter.";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_CHECK_SYSTEM_APP_FAILED, msgStr);
+        }
     }
 
     if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_CONTEXT)) {
         errorCode = ProcessContext(env, value, widgetParamExt, abilityContext);
-    } else if (UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_WINDOW)) {
+    } else if (hasWindow) {
         errorCode = ProcessWindow(env, value, widgetParamExt, window);
     }
     if (errorCode != UserAuthResultCode::SUCCESS) {
@@ -609,6 +630,9 @@ UserAuthResultCode UserAuthParamUtils::ProcessSkipLockedBiometricAuth(napi_env e
     if (UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_SKIP_LOCKED_BIOMETRIC_AUTH)) {
         napi_value skipLockedBiometricAuth = UserAuthNapiHelper::GetNamedProperty(env, value,
             AUTH_PARAM_SKIP_LOCKED_BIOMETRIC_AUTH);
+        if (IsUndefined(env, skipLockedBiometricAuth)) {
+            return UserAuthResultCode::SUCCESS;
+        }
         napi_status ret = UserAuthNapiHelper::GetBoolValue(env, skipLockedBiometricAuth,
             authParam.skipLockedBiometricAuth);
         if (ret != napi_ok) {
@@ -626,6 +650,9 @@ UserAuthResultCode UserAuthParamUtils::ProcessCredentialIdList(napi_env env, nap
     if (UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_CREDENTIAL_ID_LIST)) {
         napi_value credentialIdList = UserAuthNapiHelper::GetNamedProperty(env, value,
             AUTH_PARAM_CREDENTIAL_ID_LIST);
+        if (IsUndefined(env, credentialIdList)) {
+            return UserAuthResultCode::SUCCESS;
+        }
         uint32_t outSize = 0;
         if (!UserAuthNapiHelper::ConvertSizeToUint32(MAX_CREDENTIAL_ID_LIST_SIZE, outSize)) {
             IAM_LOGE("ConvertSizeToUint32 fail");
@@ -635,6 +662,17 @@ UserAuthResultCode UserAuthParamUtils::ProcessCredentialIdList(napi_env env, nap
             outSize, authParam.credentialIdList);
         if (ret != napi_ok) {
             IAM_LOGE("GetUint64VectorFromUint8ArrayArrayValue fail:%{public}d", ret);
+            if (ret == napi_invalid_arg) {
+                std::string msgStr =
+                    "Parameter error. The type of \"credentialIdList\" must be Uint8Array[].";
+                return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+            }
+            if (ret == napi_generic_failure) {
+                std::string msgStr =
+                    "Parameter error. The length of \"credentialIdList\" cannot exceed 200 and the length of "
+                    "each element must be 8.";
+                return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+            }
             return ParamVerifyFailedCode();
         }
         IAM_LOGI("Init credentialIdList.size(): %{public}zu", authParam.credentialIdList.size());
@@ -648,6 +686,10 @@ UserAuthResultCode UserAuthParamUtils::ProcessAuthIntent(napi_env env, napi_valu
         return UserAuthResultCode::SUCCESS;
     }
     napi_value authIntentValue = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_AUTH_INTENT);
+    if (IsUndefined(env, authIntentValue)) {
+        // an explicit undefined counts as absent
+        return UserAuthResultCode::SUCCESS;
+    }
     int32_t intent = 0;
     napi_status ret = UserAuthNapiHelper::GetInt32Value(env, authIntentValue, intent);
     if (ret != napi_ok) {
@@ -655,8 +697,9 @@ UserAuthResultCode UserAuthParamUtils::ProcessAuthIntent(napi_env env, napi_valu
         std::string msgStr = "Parameter error. The type of \"authIntent\" must be AuthIntent.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    if (intent < static_cast<int32_t>(AuthIntent::UNLOCK) ||
-        intent > static_cast<int32_t>(AuthIntent::SUDO_PIN_AUTH)) {
+    bool isSystemAuth = contract_ == AuthApiContract::SYSTEM_USER_AUTH;
+    if (!isSystemAuth && (intent < static_cast<int32_t>(AuthIntent::UNLOCK) ||
+        intent > static_cast<int32_t>(AuthIntent::SUDO_PIN_AUTH))) {
         IAM_LOGE("invalid authIntent:%{public}d", intent);
         std::string msgStr = "Parameter error. The value of \"authIntent\" is out of range.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
@@ -704,12 +747,17 @@ UserAuthResultCode UserAuthParamUtils::ProcessCollectorTokenId(napi_env env, nap
     }
     int32_t tokenId = 0;
     napi_status ret = UserAuthNapiHelper::GetInt32Value(env, tokenIdValue, tokenId);
-    if (ret != napi_ok || tokenId < 0) {
-        IAM_LOGE("collectorTokenId is invalid:%{public}d", tokenId);
-        std::string msgStr = "Parameter error. The value of \"collectorTokenId\" is invalid.";
+    if (ret != napi_ok) {
+        IAM_LOGE("GetInt32Value fail:%{public}d", ret);
+        std::string msgStr = "Parameter error. The type of \"collectorTokenId\" must be number.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-        remoteAuthParam.collectorTokenId = static_cast<uint32_t>(tokenId);
+    if (tokenId < 0) {
+        IAM_LOGE("collectorTokenId is invalid:%{public}d", tokenId);
+        std::string msgStr = "Parameter error. The value of \"collectorTokenId\" is invalid.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+    }
+    remoteAuthParam.collectorTokenId = static_cast<uint32_t>(tokenId);
     return UserAuthResultCode::SUCCESS;
 }
 
@@ -722,6 +770,17 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteAuthOptions(napi_env env, na
     napi_value remoteValue = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_REMOTE_AUTH_OPTIONS);
     if (IsUndefined(env, remoteValue)) {
         return UserAuthResultCode::SUCCESS;
+    }
+    if (contract_ == AuthApiContract::USER_AUTH_INSTANCE) {
+        IAM_LOGE("remoteAuthOptions is not supported by getUserAuthInstance");
+        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
+    }
+    if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {
+        IAM_LOGE("remoteAuthOptions is not supported by queryReusableAuthResult");
+        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported by"
+            " queryReusableAuthResult.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, remoteValue, napi_object);
     if (ret != napi_ok) {
@@ -884,6 +943,11 @@ UserAuthResultCode UserAuthParamUtils::ProcessScheduledAuthTokenOptions(napi_env
         std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is not supported by"
             " queryReusableAuthResult.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
+    }
+    if (contract_ == AuthApiContract::USER_AUTH_INSTANCE) {
+        IAM_LOGE("scheduledAuthTokenOptions is not supported by getUserAuthInstance");
+        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is not supported.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
     std::vector<TokenSchedule> schedules;
     UserAuthResultCode errorCode = ReadSchedulesFromArray(env, scheduleValue, schedules);

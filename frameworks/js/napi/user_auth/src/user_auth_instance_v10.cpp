@@ -84,12 +84,6 @@ UserAuthResultCode UserAuthInstanceV10::Init(napi_env env, napi_callback_info in
         IAM_LOGE("AuthParamInner type error, errorCode: %{public}d", errCode);
         return errCode;
     }
-    if (authParam_.remoteAuthParam.has_value() || !authParam_.tokenSchedules.empty()) {
-        IAM_LOGE("remoteAuthOptions/scheduledAuthTokenOptions is not supported by getUserAuthInstance");
-        std::string msgStr =
-            "Parameter error. \"remoteAuthOptions\" and \"scheduledAuthTokenOptions\" are not supported.";
-        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
-    }
 
     errCode = UserAuthParamUtils::InitWidgetParam(env, argv[PARAM1], widgetParamExt_, context_, window_);
     if (errCode != UserAuthResultCode::SUCCESS) {
@@ -294,7 +288,9 @@ UserAuthResultCode UserAuthInstanceV10::Start(napi_env env, napi_callback_info i
     }
     contextId_ = UserAuthNapiClientImpl::Instance().BeginWidgetAuth(API_VERSION_10,
         authParam_, widgetParamExt_, callback_, modalCallback_);
-    isAuthStarted_ = true;
+    if (contextId_ != BAD_CONTEXT_ID) {
+        isAuthStarted_ = true;
+    }
     return UserAuthResultCode::SUCCESS;
 }
 

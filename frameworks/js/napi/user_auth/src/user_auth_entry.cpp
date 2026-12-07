@@ -468,30 +468,22 @@ napi_value SystemUserAuthOffAcquireInfo(napi_env env, napi_callback_info info)
 napi_value SystemUserAuthStart(napi_env env, napi_callback_info info)
 {
     IAM_LOGI("start");
-    UserAuthApiEventReporter reporter("SystemUserAuthInstance::start");
     UserAuthResultCode code = DispatchSystemUserAuth(env, info, &SystemUserAuthInstanceNapi::Start);
     if (code != UserAuthResultCode::SUCCESS) {
         IAM_LOGE("start fail:%{public}d", static_cast<int32_t>(code));
         napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, code));
-        reporter.ReportFailed(code);
-        return nullptr;
     }
-    reporter.ReportSuccess();
     return nullptr;
 }
 
 napi_value SystemUserAuthCancel(napi_env env, napi_callback_info info)
 {
     IAM_LOGI("start");
-    UserAuthApiEventReporter reporter("SystemUserAuthInstance::cancel");
     UserAuthResultCode code = DispatchSystemUserAuth(env, info, &SystemUserAuthInstanceNapi::Cancel);
     if (code != UserAuthResultCode::SUCCESS) {
         IAM_LOGE("cancel fail:%{public}d", static_cast<int32_t>(code));
         napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV9(env, code));
-        reporter.ReportFailed(code);
-        return nullptr;
     }
-    reporter.ReportSuccess();
     return nullptr;
 }
 
@@ -645,8 +637,8 @@ napi_value SendNotice(napi_env env, napi_callback_info info)
     }
 
     NoticeType noticeType = NoticeType::WIDGET_NOTICE;
-    int32_t noticeType_value = 0;
-    ret = UserAuthNapiHelper::GetInt32Value(env, argv[PARAM0], noticeType_value);
+    int32_t noticeTypeValue = 0;
+    ret = UserAuthNapiHelper::GetInt32Value(env, argv[PARAM0], noticeTypeValue);
     if (ret != napi_ok) {
         IAM_LOGE("GetStrValue fail:%{public}d", ret);
         std::string msgStr = "Parameter error. The type of \"noticeType\" must be NoticeType.";
@@ -654,7 +646,7 @@ napi_value SendNotice(napi_env env, napi_callback_info info)
         return nullptr;
     }
 
-    if (noticeType_value != WIDGET_NOTICE) {
+    if (noticeTypeValue != WIDGET_NOTICE) {
         std::string msgStr = "Parameter error. The value of \"noticeType\" must be NoticeType.WIDGET_NOTICE.";
         napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return nullptr;
@@ -1266,16 +1258,16 @@ napi_value UserAuthTipCodeConstructor(napi_env env)
 napi_value ConstantConstructor(napi_env env)
 {
     napi_value staticValue = nullptr;
-    const int32_t MAX_ALLOWABLE_REUSE_DURATION = 300000;
-    NAPI_CALL(env, napi_create_int32(env, MAX_ALLOWABLE_REUSE_DURATION, &staticValue));
+    const int32_t maxAllowableReuseDuration = 300000;
+    NAPI_CALL(env, napi_create_int32(env, maxAllowableReuseDuration, &staticValue));
     return staticValue;
 }
 
 napi_value LockoutDurationConstantConstructor(napi_env env)
 {
     napi_value staticValue = nullptr;
-    const int32_t PERMANENT_LOCKOUT_DURATION = 0x7fffffff;
-    NAPI_CALL(env, napi_create_int32(env, PERMANENT_LOCKOUT_DURATION, &staticValue));
+    const int32_t permanentLockoutDuration = 0x7fffffff;
+    NAPI_CALL(env, napi_create_int32(env, permanentLockoutDuration, &staticValue));
     return staticValue;
 }
 

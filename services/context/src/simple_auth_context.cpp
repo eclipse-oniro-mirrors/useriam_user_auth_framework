@@ -25,6 +25,7 @@
 #include "iam_logger.h"
 #include "iam_para2str.h"
 #include "iam_ptr.h"
+#include "iam_scope_guard.h"
 #include "context_admission_policy.h"
 #include "publish_event_adapter.h"
 #include "resource_node.h"
@@ -232,12 +233,14 @@ bool SimpleAuthContext::OnStart()
     }
     SetScheduleList(scheduleList);
 
+    Common::IamScopeGuard detachSchedulesGuard([this]() { StopPendingSchedule(); });
     IF_FALSE_LOGE_AND_RETURN_VAL(scheduleList.size() == 1, false);
     IF_FALSE_LOGE_AND_RETURN_VAL(scheduleList[0] != nullptr, false);
     EnterWait(StageId::S_BEGIN_SCHEDULE_START);
     bool startScheduleRet = scheduleList[0]->StartSchedule();
     ExitWait(StageId::S_BEGIN_SCHEDULE_END);
     IF_FALSE_LOGE_AND_RETURN_VAL(startScheduleRet, false);
+    detachSchedulesGuard.Cancel();
     PostEvent(EVENT_AUTH_INITIATED, AuthEventInfo {});
     IAM_LOGI("%{public}s Schedule:%{public}s Type:%{public}d success", GetDescription(),
         GET_MASKED_STRING(scheduleList[0]->GetScheduleId()).c_str(), scheduleList[0]->GetAuthType());
@@ -288,6 +291,30 @@ bool SimpleAuthContext::OnStop()
         return cancelRet;
     }
     return true;
+}
+
+void SimpleAuthContext::StopPendingSchedule()
+{
+    auto scheduleList = GetScheduleList();
+    bool hasPendingSchedule = false;
+    for (const auto &schedule : scheduleList) {
+        if (schedule == nullptr || schedule->GetCurrentScheduleState() == ScheduleNode::S_END ||
+            schedule->GetScheduleCallback() == nullptr) {
+            // finished, or already detached: such a schedule holds no reference to this context
+            continue;
+        }
+        hasPendingSchedule = true;
+        if (schedule->GetCurrentScheduleState() == ScheduleNode::S_INIT) {
+            // The schedule never started. E_STOP_AUTH has no transition out of S_INIT, so the stop below
+            // is a no-op on it and it would keep this context alive through its callback: detach it.
+            schedule->ClearScheduleCallback();
+        }
+    }
+    if (!hasPendingSchedule) {
+        IAM_LOGD("%{public}s no pending schedule", GetDescription());
+        return;
+    }
+    OnStop();
 }
 
 void SimpleAuthContext::SendAuthExecutorMsg()

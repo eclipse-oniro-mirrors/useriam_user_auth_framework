@@ -56,16 +56,6 @@ struct AcquireInfoCallbackHolder {
 constexpr size_t CREDENTIAL_ID_LEN = 8;
 constexpr uint32_t BITS_PER_BYTE = 8;
 
-// Only tips representable by UserAuthType and UserAuthTipCode are reported to acquire-info callbacks.
-bool IsStandardAuthTip(int32_t module, int32_t acquireInfo)
-{
-    if (!UserAuthHelper::CheckUserAuthType(module)) {
-        return false;
-    }
-    return acquireInfo >= UserAuthTipCode::TIP_CODE_FAIL &&
-        acquireInfo <= UserAuthTipCode::TIP_CODE_COMPARE_FAIL_WITH_FROZEN;
-}
-
 void OnResultV10Work(std::shared_ptr<ResultCallbackV10Holder> resultHolder)
 {
     IAM_LOGD("start");
@@ -85,7 +75,8 @@ void OnResultV10Work(std::shared_ptr<ResultCallbackV10Holder> resultHolder)
 }
 }
 
-UserAuthCallbackV10::UserAuthCallbackV10(napi_env env) : env_(env)
+UserAuthCallbackV10::UserAuthCallbackV10(napi_env env, bool isSystemAuth)
+    : env_(env), isSystemAuth_(isSystemAuth)
 {
     if (env_ == nullptr) {
         IAM_LOGE("UserAuthCallbackV10 get null env");
@@ -166,6 +157,77 @@ bool UserAuthCallbackV10::HasAcquireCallback()
 {
     std::lock_guard<std::mutex> guard(mutex_);
     return acquireCallback_ != nullptr;
+}
+
+bool UserAuthCallbackV10::CompareResultCallback(napi_env env, napi_value value, bool &isEqual)
+{
+    isEqual = false;
+    auto resultCallback = GetResultCallback();
+    if (resultCallback == nullptr) {
+        IAM_LOGD("no result callback registered");
+        return false;
+    }
+    napi_value registeredFn = nullptr;
+    napi_status ret = napi_get_reference_value(env, resultCallback->Get(), &registeredFn);
+    if (ret != napi_ok || registeredFn == nullptr) {
+        IAM_LOGE("napi_get_reference_value fail:%{public}d", ret);
+        return false;
+    }
+    ret = napi_strict_equals(env, registeredFn, value, &isEqual);
+    if (ret != napi_ok) {
+        IAM_LOGE("napi_strict_equals fail:%{public}d", ret);
+        isEqual = false;
+        return false;
+    }
+    return true;
+}
+
+bool UserAuthCallbackV10::CompareAcquireCallback(napi_env env, napi_value value, bool &isEqual)
+{
+    isEqual = false;
+    auto acquireCallback = GetAcquireCallback();
+    if (acquireCallback == nullptr) {
+        IAM_LOGD("no acquire callback registered");
+        return false;
+    }
+    napi_value registeredFn = nullptr;
+    napi_status ret = napi_get_reference_value(env, acquireCallback->Get(), &registeredFn);
+    if (ret != napi_ok || registeredFn == nullptr) {
+        IAM_LOGE("napi_get_reference_value fail:%{public}d", ret);
+        return false;
+    }
+    ret = napi_strict_equals(env, registeredFn, value, &isEqual);
+    if (ret != napi_ok) {
+        IAM_LOGE("napi_strict_equals fail:%{public}d", ret);
+        isEqual = false;
+        return false;
+    }
+    return true;
+}
+
+bool UserAuthCallbackV10::IsResultReceived() const
+{
+    return resultReceived_.load();
+}
+
+bool UserAuthCallbackV10::PostNapiEvent(const std::function<void()> &task, const char *name)
+{
+    if (env_ == nullptr) {
+        IAM_LOGE("env is null");
+        return false;
+    }
+    uv_loop_s *loop = nullptr;
+    napi_status status = napi_get_uv_event_loop(env_, &loop);
+    if (status != napi_ok || loop == nullptr) {
+        IAM_LOGE("napi_get_uv_event_loop fail:%{public}d", status);
+        return false;
+    }
+    napi_status ret = napi_send_event(env_, task, napi_eprio_immediate, name);
+    if (ret != napi_ok) {
+        IAM_LOGE("napi_send_event fail:%{public}d, name:%{public}s", ret, name);
+        return false;
+    }
+    return true;
 }
 
 napi_status UserAuthCallbackV10::DoResultCallback(const ResultInfo &resultInfo)
@@ -266,29 +328,27 @@ void UserAuthCallbackV10::OnAcquireInfo(int32_t module, uint32_t acquireInfo,
     const UserIam::UserAuth::Attributes &extraInfo)
 {
     IAM_LOGI("start, authType:%{public}d, tipCode:%{public}u", module, acquireInfo);
-    uv_loop_s *loop = nullptr;
-    napi_status napiStatus = napi_get_uv_event_loop(env_, &loop);
-    if (napiStatus != napi_ok || loop == nullptr) {
-        IAM_LOGE("napi_get_uv_event_loop fail");
+    bool hasTip = HasTipCallback();
+    bool hasAcquire = HasAcquireCallback();
+    if (!hasTip && !hasAcquire) {
+        IAM_LOGD("no tip or acquire callback registered, skip");
         return;
     }
-    SendTipInfoEvent(module, static_cast<int32_t>(acquireInfo));
-    if (!IsStandardAuthTip(module, static_cast<int32_t>(acquireInfo))) {
-        IAM_LOGI("drop non-standard tip, module:%{public}d, tipCode:%{public}u", module, acquireInfo);
+    if (hasTip) {
+        SendTipInfoEvent(module, static_cast<int32_t>(acquireInfo));
+    }
+    if (!hasAcquire) {
         return;
     }
-    SendAcquireInfoEvent(module, static_cast<int32_t>(acquireInfo), extraInfo.Serialize());
+    std::vector<uint8_t> extraInfoVec;
+    extraInfo.GetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, extraInfoVec);
+    SendAcquireInfoEvent(module, static_cast<int32_t>(acquireInfo), extraInfoVec);
 }
 
 void UserAuthCallbackV10::OnResult(int32_t result, const Attributes &extraInfo)
 {
     IAM_LOGD("start, result:%{public}d", result);
-    uv_loop_s *loop = nullptr;
-    napi_status napiStatus = napi_get_uv_event_loop(env_, &loop);
-    if (napiStatus != napi_ok || loop == nullptr) {
-        IAM_LOGE("napi_get_uv_event_loop fail");
-        return;
-    }
+    resultReceived_.store(true);
     std::shared_ptr<ResultCallbackV10Holder> resultHolder = Common::MakeShared<ResultCallbackV10Holder>();
     if (resultHolder == nullptr) {
         IAM_LOGE("resultHolder is null");
@@ -296,16 +356,19 @@ void UserAuthCallbackV10::OnResult(int32_t result, const Attributes &extraInfo)
     }
     resultHolder->callback = shared_from_this();
     resultHolder->resultInfo.result = UserAuthHelper::GetResultCodeV10(result);
+    if (isSystemAuth_ && resultHolder->resultInfo.result ==
+        static_cast<int32_t>(UserAuthResultCode::OHOS_INVALID_PARAM)) {
+        // the SystemUserAuthInstance result type declares no 401; deliver invalid param instead
+        IAM_LOGI("system auth maps 401 to PARAM_VERIFIED_FAILED");
+        resultHolder->resultInfo.result = static_cast<int32_t>(UserAuthResultCode::PARAM_VERIFIED_FAILED);
+    }
     resultHolder->env = env_;
     FillResultInfo(extraInfo, resultHolder->resultInfo);
     IAM_LOGI("result token size: %{public}zu.", resultHolder->resultInfo.token.size());
-    auto task = [resultHolder] () {
+    auto task = [resultHolder]() {
         OnResultV10Work(resultHolder);
     };
-    if (napi_status::napi_ok != napi_send_event(env_, task, napi_eprio_immediate,
-        "UserAuthNapi::UserAuthCallbackV10::OnResult")) {
-        IAM_LOGE("napi_send_event: Failed to SendEvent");
-    }
+    PostNapiEvent(task, "UserAuthNapi::UserAuthCallbackV10::OnResult");
 }
 
 void UserAuthCallbackV10::SendTipInfoEvent(int32_t tipType, int32_t tipCode)
@@ -337,10 +400,7 @@ void UserAuthCallbackV10::SendTipInfoEvent(int32_t tipType, int32_t tipCode)
         }
         napi_close_handle_scope(holder->env, scope);
     };
-    if (napi_send_event(env_, task, napi_eprio_immediate,
-        "UserAuthNapi::UserAuthCallbackV10::OnAcquireInfo") != napi_status::napi_ok) {
-        IAM_LOGE("napi_send_event: Failed to SendEvent");
-    }
+    PostNapiEvent(task, "UserAuthNapi::UserAuthCallbackV10::OnAcquireInfo");
 }
 
 void UserAuthCallbackV10::SendAcquireInfoEvent(int32_t module, int32_t acquireInfo,
@@ -378,10 +438,7 @@ void UserAuthCallbackV10::SendAcquireInfoEvent(int32_t module, int32_t acquireIn
         }
         napi_close_handle_scope(acquireHolder->env, scope);
     };
-    if (napi_send_event(env_, acquireTask, napi_eprio_immediate,
-        "UserAuthNapi::UserAuthCallbackV10::OnAcquireInfoAcquire") != napi_status::napi_ok) {
-        IAM_LOGE("napi_send_event: Failed to SendEvent");
-    }
+    PostNapiEvent(acquireTask, "UserAuthNapi::UserAuthCallbackV10::OnAcquireInfoAcquire");
 }
 
 void UserAuthCallbackV10::FillResultInfo(const Attributes &extraInfo, ResultInfo &resultInfo)
@@ -389,8 +446,9 @@ void UserAuthCallbackV10::FillResultInfo(const Attributes &extraInfo, ResultInfo
     if (!extraInfo.GetUint8ArrayValue(Attributes::ATTR_SIGNATURE, resultInfo.token)) {
         IAM_LOGE("ATTR_SIGNATURE is null");
     }
-    if (!extraInfo.GetInt32Value(Attributes::ATTR_AUTH_TYPE, resultInfo.authType)) {
-        IAM_LOGE("ATTR_AUTH_TYPE is null");
+    int32_t authType = 0;
+    if (extraInfo.GetInt32Value(Attributes::ATTR_AUTH_TYPE, authType)) {
+        resultInfo.authType = authType;
     }
     if (!extraInfo.GetUint64Value(Attributes::ATTR_CREDENTIAL_DIGEST,
         resultInfo.enrolledState.credentialDigest)) {

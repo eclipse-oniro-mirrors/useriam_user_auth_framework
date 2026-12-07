@@ -124,7 +124,7 @@ UserAuthResultCode UserAuthAniHelper::ThrowBusinessError(UserAuthResultCode erro
 
 bool UserAuthAniHelper::VerifyNoticeParam(const std::string &eventData)
 {
-    auto json = nlohmann::json::parse(eventData.c_str(), nullptr, false);
+    auto json = nlohmann::json::parse(eventData, nullptr, false);
     if (json.is_null() || json.is_discarded()) {
         IAM_LOGE("Notice data is invalid json object");
         return false;

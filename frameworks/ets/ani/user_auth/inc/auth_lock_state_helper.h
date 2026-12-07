@@ -42,7 +42,7 @@ public:
 
     void OnResult(int32_t result, const UserAuth::Attributes &extraInfo) override
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         if (!resultSet_) {
             GetAuthLockStateResult getAuthLockStateResult{result, extraInfo.Serialize()};
             promise_.set_value(getAuthLockStateResult);
@@ -56,7 +56,7 @@ public:
     }
 
 private:
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
     std::promise<GetAuthLockStateResult> promise_;
     std::shared_future<GetAuthLockStateResult> future_;
     bool resultSet_ = false;

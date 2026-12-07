@@ -298,13 +298,14 @@ void SendNotice(NoticeType noticeType, string_view eventData)
 {
     IAM_LOGI("SendNotice begin");
     UserAuth::NoticeType type = UserAuth::NoticeType(noticeType.get_value());
-    if (!UserAuth::UserAuthAniHelper::VerifyNoticeParam(eventData.c_str())) {
+    std::string eventDataStr(eventData.c_str(), eventData.size());
+    if (!UserAuth::UserAuthAniHelper::VerifyNoticeParam(eventDataStr)) {
         IAM_LOGE("Invalid notice parameter");
         UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM);
         return;
     }
 
-    int32_t result = UserAuth::UserAuthClientImpl::Instance().Notice(type, eventData.c_str());
+    int32_t result = UserAuth::UserAuthClientImpl::Instance().Notice(type, eventDataStr);
     UserAuth::UserAuthResultCode errCode = UserAuth::UserAuthResultCode::SUCCESS;
     if (result != static_cast<int32_t>(UserAuth::ResultCode::SUCCESS)) {
         errCode = UserAuth::UserAuthResultCode(UserAuth::UserAuthHelper::GetResultCodeV10(result));
@@ -350,6 +351,12 @@ array<uint8_t> QueryReusableAuthResult(AuthParam const &authParam)
 
     if (authParam.scheduledAuthTokenOptions.has_value()) {
         IAM_LOGE("scheduledAuthTokenOptions is not supported by QueryReusableAuthResult");
+        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED);
+        return {};
+    }
+
+    if (authParam.remoteAuthOptions.has_value()) {
+        IAM_LOGE("remoteAuthOptions is not supported by QueryReusableAuthResult");
         UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED);
         return {};
     }
@@ -543,11 +550,18 @@ public:
     UserRecognitionManagerImpl() = default;
     ~UserRecognitionManagerImpl()
     {
-        std::lock_guard<std::mutex> guard(listenersMutex_);
-        for (const auto &entry : listeners_) {
-            UserAuth::UserAuthClient::GetInstance().UnregisterUserRecognitionEventListener(entry.second);
+        std::vector<std::shared_ptr<UserRecognitionAniCallback>> toUnregister;
+        {
+            std::lock_guard<std::recursive_mutex> guard(listenersMutex_);
+            toUnregister.reserve(listeners_.size());
+            for (const auto &entry : listeners_) {
+                toUnregister.push_back(entry.second);
+            }
+            listeners_.clear();
         }
-        listeners_.clear();
+        for (const auto &listener : toUnregister) {
+            UserAuth::UserAuthClient::GetInstance().UnregisterUserRecognitionEventListener(listener);
+        }
     }
 
     UserRecognitionResult getUserRecognitionResult()
@@ -578,16 +592,25 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        std::lock_guard<std::mutex> guard(listenersMutex_);
-        auto it = std::find_if(listeners_.begin(), listeners_.end(),
-            [&eventCb](const RecognitionListenerEntry &entry) { return entry.first == eventCb; });
-        if (it != listeners_.end()) {
-            IAM_LOGI("user recognition callback already registered, skip");
-            reporter.ReportSuccess();
-            return;
+        {
+            std::lock_guard<std::recursive_mutex> guard(listenersMutex_);
+            auto it = std::find_if(listeners_.begin(), listeners_.end(),
+                [&eventCb](const RecognitionListenerEntry &entry) { return entry.first == eventCb; });
+            if (it != listeners_.end()) {
+                IAM_LOGI("user recognition callback already registered, skip");
+                reporter.ReportSuccess();
+                return;
+            }
+            listeners_.emplace_back(std::move(eventCb), aniCb);
         }
         int32_t ret = UserAuth::UserAuthClient::GetInstance().RegisterUserRecognitionEventListener(aniCb);
         if (ret != UserAuth::SUCCESS) {
+            {
+                std::lock_guard<std::recursive_mutex> guard(listenersMutex_);
+                listeners_.erase(std::remove_if(listeners_.begin(), listeners_.end(),
+                    [&aniCb](const RecognitionListenerEntry &entry) { return entry.second == aniCb; }),
+                    listeners_.end());
+            }
             IAM_LOGE("register user recognition listener fail, ret:%{public}d", ret);
             UserAuth::UserAuthResultCode resultCode =
                 UserAuth::UserAuthResultCode(UserAuth::UserAuthHelper::GetResultCodeV10(ret));
@@ -595,35 +618,41 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(resultCode);
             return;
         }
-        listeners_.emplace_back(std::move(eventCb), aniCb);
         reporter.ReportSuccess();
     }
 
     void offUserRecognitionChange(optional_view<callback<void(UserRecognitionResult const&)>> callback)
     {
         UserAuth::UserAuthApiEventReporter reporter("OffUserRecognitionChange");
-        std::lock_guard<std::mutex> guard(listenersMutex_);
-        if (callback.has_value()) {
-            auto it = std::find_if(listeners_.begin(), listeners_.end(),
-                [&callback](const RecognitionListenerEntry &entry) { return entry.first == callback; });
-            if (it != listeners_.end()) {
-                UserAuth::UserAuthClient::GetInstance().UnregisterUserRecognitionEventListener(it->second);
-                listeners_.erase(it);
+        std::vector<std::shared_ptr<UserRecognitionAniCallback>> toUnregister;
+        {
+            std::lock_guard<std::recursive_mutex> guard(listenersMutex_);
+            if (callback.has_value()) {
+                auto it = std::find_if(listeners_.begin(), listeners_.end(),
+                    [&callback](const RecognitionListenerEntry &entry) { return entry.first == callback; });
+                if (it != listeners_.end()) {
+                    toUnregister.push_back(it->second);
+                    listeners_.erase(it);
+                } else {
+                    IAM_LOGI("user recognition callback not found");
+                }
             } else {
-                IAM_LOGI("user recognition callback not found");
+                toUnregister.reserve(listeners_.size());
+                for (const auto &entry : listeners_) {
+                    toUnregister.push_back(entry.second);
+                }
+                listeners_.clear();
             }
-        } else {
-            for (const auto &entry : listeners_) {
-                UserAuth::UserAuthClient::GetInstance().UnregisterUserRecognitionEventListener(entry.second);
-            }
-            listeners_.clear();
+        }
+        for (const auto &listener : toUnregister) {
+            UserAuth::UserAuthClient::GetInstance().UnregisterUserRecognitionEventListener(listener);
         }
         reporter.ReportSuccess();
     }
 
 private:
     std::vector<RecognitionListenerEntry> listeners_;
-    std::mutex listenersMutex_;
+    std::recursive_mutex listenersMutex_;
 };
 
 UserRecognitionMgrOrNull getUserRecognitionMgr()
@@ -659,6 +688,8 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
     }
     if (authParamInner.remoteAuthParam.has_value() && !authParamInner.tokenSchedules.empty()) {
         IAM_LOGE("remoteAuthOptions cannot be specified together with scheduledAuthTokenOptions");
+        initErrorMsg = "Parameter error. \"remoteAuthOptions\" and \"scheduledAuthTokenOptions\" cannot be"
+            " specified together.";
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
     if (authParamInner.authIntent == UserAuth::AuthIntent::SUDO_PIN_AUTH && !authParamInner.tokenSchedules.empty()) {
@@ -700,13 +731,13 @@ public:
         authParamInner_.isUserIdSpecified = false;
         authParamInner_.skipLockedBiometricAuth = false;
         authParamInner_.reuseUnlockResult.isReuse = false;
-        callback_ = MakeShared<UserAuth::UserAuthCallbackV10>();
+        callback_ = MakeShared<UserAuth::UserAuthCallbackV10>(true);
         if (callback_ == nullptr) {
             IAM_LOGE("get null callback");
             initResult_ = UserAuth::UserAuthResultCode::GENERAL_ERROR;
             return;
         }
-        initResult_ = UserAuth::UserAuthParamUtils::InitAuthParam(authParam, authParamInner_, initErrorMsg_);
+        initResult_ = UserAuth::UserAuthParamUtils::InitAuthParam(authParam, authParamInner_, initErrorMsg_, true);
         if (initResult_ == UserAuth::UserAuthResultCode::OHOS_INVALID_PARAM) {
             initResult_ = UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
         }
@@ -737,6 +768,7 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
         if (callback_->HasResultCallback()) {
             IAM_LOGE("result callback has been registered");
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
@@ -749,12 +781,27 @@ public:
 
     void offResult(::taihe::optional_view<::taihe::callback<void(UserAuthResult const&)>> callback)
     {
-        if (callback_ == nullptr) {
-            IAM_LOGE("callback is null");
+        if (!IsValid()) {
+            IAM_LOGE("system user auth instance is invalid");
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        callback_->ClearResultCallback();
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        if (!callback.has_value()) {
+            // no callback passed: clear whatever is registered
+            callback_->ClearResultCallback();
+            return;
+        }
+        auto registered = callback_->GetResultCallback();
+        if (registered == nullptr) {
+            IAM_LOGI("no result callback registered, skip offResult");
+            return;
+        }
+        if (registered->onResult == callback.value()) {
+            callback_->ClearResultCallback();
+        } else {
+            IAM_LOGI("result callback mismatch, keep registered callback");
+        }
     }
 
     void onAcquireInfo(::taihe::callback_view<void(AuthTipInfo const&)> callback)
@@ -764,6 +811,7 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
         if (callback_->HasAcquireInfoCallback()) {
             IAM_LOGE("acquire callback has been registered");
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
@@ -775,12 +823,27 @@ public:
 
     void offAcquireInfo(::taihe::optional_view<::taihe::callback<void(AuthTipInfo const&)>> callback)
     {
-        if (callback_ == nullptr) {
-            IAM_LOGE("callback is null");
+        if (!IsValid()) {
+            IAM_LOGE("system user auth instance is invalid");
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        callback_->ClearAcquireInfoCallback();
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        if (!callback.has_value()) {
+            // no callback passed: clear whatever is registered
+            callback_->ClearAcquireInfoCallback();
+            return;
+        }
+        auto registered = callback_->GetAcquireInfoCallback();
+        if (registered == nullptr || !registered->has_value()) {
+            IAM_LOGI("no acquire callback registered, skip offAcquireInfo");
+            return;
+        }
+        if ((**registered) == callback.value()) {
+            callback_->ClearAcquireInfoCallback();
+        } else {
+            IAM_LOGI("acquire callback mismatch, keep registered callback");
+        }
     }
 
     void start()
@@ -792,18 +855,26 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        std::lock_guard<std::mutex> guard(mutex_);
-        if (isStarted_ || isFinished_) {
-            IAM_LOGE("instance already started or finished");
-            reporter.ReportFailed(UserAuth::UserAuthResultCode::GENERAL_ERROR);
-            UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
-            return;
+        {
+            std::lock_guard<std::recursive_mutex> guard(mutex_);
+            if (isStarted_ || isFinished_) {
+                IAM_LOGE("instance already started or finished");
+                reporter.ReportFailed(UserAuth::UserAuthResultCode::GENERAL_ERROR);
+                UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
+                return;
+            }
+            isFinished_ = true;
         }
         uint64_t contextId = UserAuth::UserAuthNapiClientImpl::Instance().BeginAuthentication(
             UserAuth::API_VERSION_10, authParamInner_, callback_);
-        contextId_ = contextId;
-        isStarted_ = true;
-        isFinished_ = true;
+        {
+            std::lock_guard<std::recursive_mutex> guard(mutex_);
+            contextId_ = contextId;
+            // isStarted becomes true only with a valid id and as long as no terminal result already arrived
+            if (contextId_ != UserAuth::BAD_CONTEXT_ID && !callback_->IsResultReceived()) {
+                isStarted_ = true;
+            }
+        }
         if (contextId == UserAuth::BAD_CONTEXT_ID) {
             IAM_LOGE("BeginAuthentication fail");
             reporter.ReportFailed(UserAuth::UserAuthResultCode::GENERAL_ERROR);
@@ -815,15 +886,25 @@ public:
     void cancel()
     {
         UserAuth::UserAuthApiEventReporter reporter("SystemUserAuthInstance::cancel");
-        std::lock_guard<std::mutex> guard(mutex_);
-        if (!isStarted_) {
-            IAM_LOGE("auth not started");
+        if (!IsValid()) {
+            IAM_LOGE("system user auth instance is invalid");
             reporter.ReportFailed(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        int32_t result = UserAuth::UserAuthNapiClientImpl::Instance().CancelAuthentication(contextId_,
-            UserAuth::ResultCode::CANCELED);
+        uint64_t contextId = UserAuth::BAD_CONTEXT_ID;
+        {
+            std::lock_guard<std::recursive_mutex> guard(mutex_);
+            if (!isStarted_ || callback_->IsResultReceived()) {
+                IAM_LOGE("auth not started or already finished");
+                reporter.ReportFailed(UserAuth::UserAuthResultCode::GENERAL_ERROR);
+                UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
+                return;
+            }
+            contextId = contextId_;
+        }
+        int32_t result = UserAuth::UserAuthNapiClientImpl::Instance().CancelAuthentication(
+            contextId, UserAuth::ResultCode::CANCELED);
         if (result != UserAuth::ResultCode::SUCCESS) {
             IAM_LOGE("CancelAuthentication fail:%{public}d", result);
             UserAuth::UserAuthResultCode resultCode =
@@ -832,7 +913,10 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(resultCode);
             return;
         }
-        isStarted_ = false;
+        {
+            std::lock_guard<std::recursive_mutex> guard(mutex_);
+            isStarted_ = false;
+        }
         reporter.ReportSuccess();
     }
 
@@ -841,7 +925,7 @@ private:
     std::string initErrorMsg_ = "";
     UserAuth::AuthParamInner authParamInner_ = {};
     std::shared_ptr<UserAuth::UserAuthCallbackV10> callback_ = nullptr;
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
     uint64_t contextId_ = UserAuth::BAD_CONTEXT_ID;
     bool isStarted_ = false;
     bool isFinished_ = false;

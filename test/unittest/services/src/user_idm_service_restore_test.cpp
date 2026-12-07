@@ -409,7 +409,7 @@ HWTEST_F(UserIdmServiceRestoreTest, BuildBackupExtraInSuccess, TestSize.Level0)
     EXPECT_CALL(*credInfo, GetTemplateId()).WillRepeatedly(Return(testTemplateId));
     std::vector<std::shared_ptr<CredentialInfoInterface>> credentialInfos = {credInfo};
     Attributes result;
-    int32_t userId = 0;
+    int32_t userId = testUserId;
     int32_t ret = service.BuildBackupExtraIn(userId, peerUdid, executorMsg, credentialInfos, result);
     EXPECT_EQ(ret, SUCCESS);
     int32_t userIdOut = 0;

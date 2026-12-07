@@ -67,11 +67,6 @@ UserAuthResultCode UserAuthInstanceV10::Init(
         IAM_LOGE("AuthParamInner type error, errorCode: %{public}d", errCode);
         return errCode;
     }
-    // AuthWidget IPC has no parameter slot for these options.
-    if (authParam_.remoteAuthParam.has_value() || !authParam_.tokenSchedules.empty()) {
-        IAM_LOGE("remoteAuthOptions/scheduledAuthTokenOptions is not supported by getUserAuthInstance");
-        return UserAuthResultCode::PARAM_VERIFIED_FAILED;
-    }
 
     errCode = UserAuthParamUtils::InitWidgetParam(widgetParam, widgetParamExt_, context_, window_);
     if (errCode != UserAuthResultCode::SUCCESS) {
@@ -89,6 +84,7 @@ UserAuthResultCode UserAuthInstanceV10::OnResult(userAuth::IAuthCallback const &
         IAM_LOGE("userAuthInstance OnResult callback is null");
         return UserAuthResultCode::GENERAL_ERROR;
     }
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     if (callback_->HasResultCallback()) {
         IAM_LOGE("callback has been registered");
         return UserAuthResultCode::GENERAL_ERROR;
@@ -105,7 +101,7 @@ UserAuthResultCode UserAuthInstanceV10::OffResult(taihe::optional_view<userAuth:
         IAM_LOGE("userAuthInstance OffResult callback is null");
         return UserAuthResultCode::GENERAL_ERROR;
     }
-
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     if (!callback_->HasResultCallback()) {
         IAM_LOGE("no callback registerred yet");
         return UserAuthResultCode::GENERAL_ERROR;
@@ -125,17 +121,30 @@ UserAuthResultCode UserAuthInstanceV10::Start()
         return UserAuthResultCode::GENERAL_ERROR;
     }
 
-    std::lock_guard<std::mutex> guard(mutex_);
-    if (isAuthStarted_) {
-        IAM_LOGE("auth already started");
-        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
-        return UserAuthResultCode::GENERAL_ERROR;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        if (isAuthStarted_) {
+            IAM_LOGE("auth already started");
+            reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
+            return UserAuthResultCode::GENERAL_ERROR;
+        }
+        isAuthStarted_ = true;
+        modalCallback_ = Common::MakeShared<UserAuthModalCallback>(context_);
     }
-
-    modalCallback_ = Common::MakeShared<UserAuthModalCallback>(context_);
-    contextId_ = UserAuthNapiClientImpl::Instance().BeginWidgetAuth(
+    uint64_t contextId = UserAuthNapiClientImpl::Instance().BeginWidgetAuth(
         API_VERSION_10, authParam_, widgetParamExt_, callback_, modalCallback_);
-    isAuthStarted_ = true;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        contextId_ = contextId;
+        if (contextId == BAD_CONTEXT_ID) {
+            isAuthStarted_ = false;
+        }
+    }
+    if (contextId == BAD_CONTEXT_ID) {
+        IAM_LOGE("BeginWidgetAuth fail");
+        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
+        return UserAuthResultCode::SUCCESS;
+    }
     reporter.ReportSuccess();
     return UserAuthResultCode::SUCCESS;
 }
@@ -144,20 +153,27 @@ UserAuthResultCode UserAuthInstanceV10::Cancel()
 {
     IAM_LOGI("UserAuthInstanceV10 cancel.");
     UserAuthApiEventReporter reporter("UserAuthInstance::cancel");
-    std::lock_guard<std::mutex> guard(mutex_);
-    if (!isAuthStarted_) {
-        IAM_LOGE("auth not started");
-        reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
-        return UserAuthResultCode::GENERAL_ERROR;
+    uint64_t contextId = 0;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        if (!isAuthStarted_) {
+            IAM_LOGE("auth not started");
+            reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
+            return UserAuthResultCode::GENERAL_ERROR;
+        }
+        contextId = contextId_;
     }
-    int32_t result = UserAuthClient::GetInstance().CancelAuthentication(contextId_);
+    int32_t result = UserAuthClient::GetInstance().CancelAuthentication(contextId);
     if (result != ResultCode::SUCCESS) {
         IAM_LOGE("CancelAuthentication fail:%{public}d", result);
         UserAuthResultCode resultCode = UserAuthResultCode(UserAuthHelper::GetResultCodeV10(result));
         reporter.ReportFailed(resultCode);
         return resultCode;
     }
-    isAuthStarted_ = false;
+    {
+        std::lock_guard<std::recursive_mutex> guard(mutex_);
+        isAuthStarted_ = false;
+    }
     reporter.ReportSuccess();
     return UserAuthResultCode::SUCCESS;
 }
@@ -169,13 +185,16 @@ UserAuthResultCode UserAuthInstanceV10::onAuthTip(taihe::callback_view<void(user
         IAM_LOGE("userAuthInstance onAuthTip callback is null");
         return UserAuthResultCode::GENERAL_ERROR;
     }
+    // callback_view cannot be stored across stacks; wrap it before taking the lock.
+    taihe::optional<::taihe::callback<void(userAuth::AuthTipInfo const &)>> tipCallback{
+        std::in_place_t{}, callback};
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     if (callback_->HasTipCallback()) {
         IAM_LOGE("callback has been registered");
         return UserAuthResultCode::GENERAL_ERROR;
     }
     IAM_LOGI("getAuthInstance onAuthTip SetTipCallback");
-    callback_->SetTipCallback(
-        taihe::optional<::taihe::callback<void(userAuth::AuthTipInfo const &)>>{std::in_place_t{}, callback});
+    callback_->SetTipCallback(tipCallback);
     return UserAuthResultCode::SUCCESS;
 }
 
@@ -187,7 +206,7 @@ UserAuthResultCode UserAuthInstanceV10::offAuthTip(
         IAM_LOGE("userAuthInstance offAuthTip callback is null");
         return UserAuthResultCode::GENERAL_ERROR;
     }
-
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     if (!callback_->HasTipCallback()) {
         IAM_LOGE("no callback registerred yet");
         return UserAuthResultCode::GENERAL_ERROR;

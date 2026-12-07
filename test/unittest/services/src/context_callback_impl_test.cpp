@@ -29,6 +29,11 @@ using namespace std;
 using namespace testing;
 using namespace testing::ext;
 
+namespace {
+// A tip code outside every documented enum, used as an arbitrary executor-reported value.
+constexpr int32_t NON_STANDARD_TIP = 9999;
+} // namespace
+
 class ContextCallbackImplTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -220,7 +225,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplKeepSystemApiOnlyAttrsForSy
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_001, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResutlt", 0},
         {"authRemainAttempts", 5},
@@ -248,7 +253,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_001, 
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_002, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResutlt", 1},
         {"authRemainAttempts", 5},
@@ -304,7 +309,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_003, 
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_004, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({});
     std::string stringExtraInfo = jsonExtraInfo.dump();
     const std::vector<uint8_t> extraInfo(stringExtraInfo.data(), stringExtraInfo.data() + stringExtraInfo.length());
@@ -329,7 +334,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_004, 
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_005, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResult", "1"},
         {"authRemainAttempts", 5},
@@ -357,7 +362,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_005, 
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_006, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResult", 0},
         {"authRemainAttempts", 5},
@@ -385,7 +390,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_006, 
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_007, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResutt", 1},
         {"authRemainAttempts", 5},
@@ -408,6 +413,36 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplUserAuthOnAcquireInfo_007, 
     sptr<IIamCallback> callback = mockCallback;
     auto contextCallback = ContextCallback::NewInstance(callback, TRACE_AUTH_USER_SECURITY);
     ASSERT_NE(contextCallback, nullptr);
+    contextCallback->OnAcquireInfo(static_cast<ExecutorRole>(0), 0, testMsg);
+}
+
+// Tips reach a non-system caller exactly as the executor reported them, extraInfo included. The deprecated
+// API 8/9 tip surfaces still expose FaceTips 1..11 and FingerprintTips 0..5, so a 1..7 whitelist here would
+// silently change their behaviour.
+HWTEST_F(ContextCallbackImplTest, ContextCallbackImplTipPassThroughForNonSystemCaller, TestSize.Level0)
+{
+    int32_t acquire = NON_STANDARD_TIP;
+    const std::vector<uint8_t> extraInfo = {0, 1};
+    auto testAttr = Common::MakeShared<Attributes>();
+    ASSERT_TRUE(testAttr != nullptr);
+    EXPECT_TRUE(testAttr->SetInt32Value(Attributes::ATTR_TIP_INFO, acquire));
+    EXPECT_TRUE(testAttr->SetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, extraInfo));
+    auto testMsg = testAttr->Serialize();
+
+    sptr<MockIdmCallback> mockCallback(new (nothrow) MockIdmCallback());
+    ASSERT_TRUE(mockCallback != nullptr);
+    EXPECT_CALL(*mockCallback, OnAcquireInfo(_, _, _))
+        .Times(Exactly(1))
+        .WillOnce([&testMsg](int32_t module, int32_t tip, const std::vector<uint8_t> &reqRet) {
+            static_cast<void>(module);
+            EXPECT_EQ(tip, NON_STANDARD_TIP);
+            EXPECT_EQ(reqRet, testMsg);
+            return SUCCESS;
+        });
+    sptr<IIamCallback> callback = mockCallback;
+    auto contextCallback = ContextCallback::NewInstance(callback, TRACE_AUTH_USER_SECURITY);
+    ASSERT_NE(contextCallback, nullptr);
+    contextCallback->SetSystemApiCaller(false);
     contextCallback->OnAcquireInfo(static_cast<ExecutorRole>(0), 0, testMsg);
 }
 
@@ -542,7 +577,7 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplParseAuthTipJson_EmptyExtra
 
 HWTEST_F(ContextCallbackImplTest, ContextCallbackImplParseAuthTipJson_WrongTip, TestSize.Level0)
 {
-    int32_t acquire = 9999;
+    int32_t acquire = NON_STANDARD_TIP;
     auto jsonExtraInfo = nlohmann::json({
         {"authResult", 0},
         {"lockoutDuration", 0}});

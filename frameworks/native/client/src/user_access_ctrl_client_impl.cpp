@@ -52,7 +52,11 @@ void UserAccessCtrlClientImpl::VerifyAuthToken(const std::vector<uint8_t> &token
         callback->OnResult(GENERAL_ERROR, extraInfo);
         return;
     }
-    proxy->VerifyAuthToken(tokenIn, allowableDuration, wrapper);
+    int32_t ret = proxy->VerifyAuthToken(tokenIn, allowableDuration, wrapper);
+    if (ret != SUCCESS) {
+        IAM_LOGE("VerifyAuthToken ipc fail, ret:%{public}d", ret);
+        wrapper->OnVerifyTokenResult(ret, {});
+    }
 }
 
 void UserAccessCtrlClientImpl::RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
@@ -80,7 +84,11 @@ void UserAccessCtrlClientImpl::RedeemScheduledAuthToken(const std::vector<uint8_
         callback->OnResult(GENERAL_ERROR, extraInfo);
         return;
     }
-    proxy->RedeemScheduledAuthToken(challenge, scheduleToken, wrapper);
+    int32_t ret = proxy->RedeemScheduledAuthToken(challenge, scheduleToken, wrapper);
+    if (ret != SUCCESS) {
+        IAM_LOGE("RedeemScheduledAuthToken ipc fail, ret:%{public}d", ret);
+        wrapper->OnVerifyTokenResult(ret, {});
+    }
 }
 
 sptr<IUserAuth> UserAccessCtrlClientImpl::GetProxy()

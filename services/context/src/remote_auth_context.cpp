@@ -198,7 +198,7 @@ void RemoteAuthContext::StartAuthDelayed()
     bool ret = StartAuth();
     if (!ret) {
         IAM_LOGE("%{public}s StartAuth failed, latest error %{public}d", GetDescription(), GetLatestError());
-        NotifyResult(GetLatestError(), "RemoteAuthContext StartAuthDelayed fail");
+        NotifyResultAndStopSchedule(GetLatestError(), "RemoteAuthContext StartAuthDelayed fail");
         return;
     }
     IAM_LOGI("%{public}s success", GetDescription());
@@ -240,7 +240,7 @@ bool RemoteAuthContext::SendQueryExecutorInfoMsg()
             std::stringstream ss;
             ss << "RemoteAuthContext SendQueryExecutorInfoMsg QUERY_EXECUTOR_INFO fail " << resultCode;
             IAM_LOGE("%{public}s %{public}s", GetDescription(), ss.str().c_str());
-            NotifyResult(resultCode, ss.str());
+            NotifyResultAndStopSchedule(resultCode, ss.str());
             return;
         }
 
@@ -299,14 +299,14 @@ void RemoteAuthContext::OnConnectStatus(const std::string &connectionName, Conne
 
     if (connectStatus == ConnectStatus::DISCONNECTED) {
         IAM_LOGI("%{public}s connection is disconnected", GetDescription());
-        NotifyResult(REMOTE_DEVICE_CONNECTION_FAIL, "RemoteAuthContext OnConnectStatus disconnected");
+        NotifyResultAndStopSchedule(REMOTE_DEVICE_CONNECTION_FAIL, "RemoteAuthContext OnConnectStatus disconnected");
         return;
     } else {
         IAM_LOGI("%{public}s connection is connected", GetDescription());
         bool sendMsgRet = SendQueryExecutorInfoMsg();
         if (!sendMsgRet) {
             IAM_LOGE("%{public}s SendQueryExecutorInfoMsg failed", GetDescription());
-            NotifyResult(GENERAL_ERROR, "RemoteAuthContext OnConnectStatus send message fail");
+            NotifyResultAndStopSchedule(GENERAL_ERROR, "RemoteAuthContext OnConnectStatus send message fail");
             return;
         }
         IAM_LOGI("%{public}s connection is connected processed", GetDescription());
@@ -316,7 +316,13 @@ void RemoteAuthContext::OnConnectStatus(const std::string &connectionName, Conne
 void RemoteAuthContext::OnTimeOut()
 {
     IAM_LOGI("%{public}s timeout", GetDescription());
-    NotifyResult(TIMEOUT, "RemoteAuthContext OnTimeOut");
+    NotifyResultAndStopSchedule(TIMEOUT, "RemoteAuthContext OnTimeOut");
+}
+
+void RemoteAuthContext::NotifyResultAndStopSchedule(int32_t resultCode, const std::string &finishReason)
+{
+    NotifyResult(resultCode, finishReason);
+    StopPendingSchedule();
 }
 } // namespace UserAuth
 } // namespace UserIam

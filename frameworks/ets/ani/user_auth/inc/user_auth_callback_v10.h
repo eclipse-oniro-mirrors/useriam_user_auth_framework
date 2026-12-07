@@ -16,6 +16,8 @@
 #ifndef USER_AUTH_CALLBACK_V10_H
 #define USER_AUTH_CALLBACK_V10_H
 
+#include <atomic>
+#include <memory>
 #include <mutex>
 
 #include "nocopyable.h"
@@ -42,30 +44,34 @@ class UserAuthCallbackV10 : public AuthenticationCallback,
                             public std::enable_shared_from_this<UserAuthCallbackV10>,
                             public NoCopyable {
 public:
-    UserAuthCallbackV10() = default;
+    explicit UserAuthCallbackV10(bool isSystemAuth = false);
     ~UserAuthCallbackV10() override;
     void OnAcquireInfo(int32_t module, uint32_t acquireInfo, const Attributes &extraInfo) override;
     void OnResult(int32_t result, const Attributes &extraInfo) override;
     void SetResultCallback(const userAuth::IAuthCallback &resultCallback);
     void ClearResultCallback();
     bool HasResultCallback();
+    std::shared_ptr<userAuth::IAuthCallback> GetResultCallback();
     void SetTipCallback(taihe::optional<AuthTipCallback> tipCallback);
     void ClearTipCallback();
     bool HasTipCallback();
     void SetAcquireInfoCallback(taihe::optional<AcquireInfoCallback> acquireInfoCallback);
     void ClearAcquireInfoCallback();
     bool HasAcquireInfoCallback();
+    AcquireInfoCallbackPtr GetAcquireInfoCallback();
+    bool IsResultReceived() const;
 
 private:
     bool DoResultCallback(int32_t result, const Attributes &extraInfo);
     bool DoTipInfoCallBack(int32_t tipType, uint32_t tipCode);
     bool DoAcquireInfoCallBack(int32_t module, int32_t acquireInfo, const std::vector<uint8_t> &extraInfo);
     AuthTipCallbackPtr GetTipCallback();
-    AcquireInfoCallbackPtr GetAcquireInfoCallback();
-    std::mutex mutex_;
+    std::recursive_mutex mutex_;
+    bool isSystemAuth_ = false;
     std::shared_ptr<userAuth::IAuthCallback> resultCallback_ = nullptr;
     AuthTipCallbackPtr tipCallback_ = nullptr;
     AcquireInfoCallbackPtr acquireInfoCallback_ = nullptr;
+    std::atomic<bool> resultReceived_ {false};
 };
 }  // namespace UserAuth
 }  // namespace UserIam

@@ -82,8 +82,8 @@ int32_t CheckRedemptionWindow(const RedemptionWindow &window, const std::optiona
             " of 600000 and 15% of \"repeatInterval\".");
         return INVALID_PARAMETERS;
     }
-    if (span.has_value() && window.repeatInterval < span.value()) {
-        errorDesc = LogScheduleErrorDesc("Parameter error. \"repeatInterval\" must not be less than the difference"
+    if (span.has_value() && window.repeatInterval > span.value()) {
+        errorDesc = LogScheduleErrorDesc("Parameter error. \"repeatInterval\" must not exceed the difference"
             " between \"validEndTime\" and " + startDesc + ".");
         return INVALID_PARAMETERS;
     }
@@ -114,8 +114,13 @@ int32_t CheckOneTokenSchedule(const TokenSchedule &schedule, int64_t nowWallTime
         }
     }
     if (!schedule.windowConfig.has_value()) {
+        if (!span.has_value()) {
+            errorDesc = LogScheduleErrorDesc(
+                "Parameter error. \"validEndTime\" must be specified when \"windowConfig\" is omitted.");
+            return INVALID_PARAMETERS;
+        }
         constexpr int64_t maxScheduleSpanMs = 24LL * 60 * 60 * 1000; // 24h
-        if (span.has_value() && span.value() > maxScheduleSpanMs) {
+        if (span.value() > maxScheduleSpanMs) {
             errorDesc = LogScheduleErrorDesc("Parameter error. The difference between \"validEndTime\" and " +
                 startDesc + " must not exceed 86400000.");
             return INVALID_PARAMETERS;
