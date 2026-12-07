@@ -33,6 +33,7 @@ ohos_shared_library("cj_userauth_ffi") {
   ]
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../common:iam_log_config",
     "../../../common:iam_utils_config",
   ]

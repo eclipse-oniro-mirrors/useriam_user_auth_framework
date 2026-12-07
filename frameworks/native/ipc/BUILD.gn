@@ -100,8 +100,8 @@ ohos_source_set("userauth_client_ipc") {
   sources = filter_include(output_file_path, [ "*co_auth_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*event_listener_callback_stub.cpp" ])
-  sources +=
-      filter_include(output_file_path, [ "*user_recognition_callback_stub.cpp" ])
+  sources += filter_include(output_file_path,
+                            [ "*user_recognition_callback_stub.cpp" ])
   sources += filter_include(output_file_path, [ "*executor_callback_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*executor_messenger_proxy.cpp" ])
@@ -124,13 +124,14 @@ ohos_source_set("userauth_client_ipc") {
                             [ "*set_widget_param_callback_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*remote_auth_callback_stub.cpp" ])
-  sources += filter_include(output_file_path,
-                            [ "*launch_service_callback_stub.cpp" ])
+  sources +=
+      filter_include(output_file_path, [ "*launch_service_callback_stub.cpp" ])
   sources += filter_include(output_file_path,
                             [ "*launch_service_list_callback_stub.cpp" ])
   sources += filter_include(output_file_path, [ "*user_auth_types.cpp" ])
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../common:iam_log_config",
     "../../../common:iam_utils_config",
   ]
@@ -172,8 +173,8 @@ ohos_source_set("userauth_service_ipc") {
   sources = filter_include(output_file_path, [ "*co_auth_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*event_listener_callback_proxy.cpp" ])
-  sources +=
-      filter_include(output_file_path, [ "*user_recognition_callback_proxy.cpp" ])
+  sources += filter_include(output_file_path,
+                            [ "*user_recognition_callback_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*executor_callback_proxy.cpp" ])
   sources +=
@@ -199,13 +200,14 @@ ohos_source_set("userauth_service_ipc") {
                             [ "*set_widget_param_callback_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*remote_auth_callback_proxy.cpp" ])
-  sources += filter_include(output_file_path,
-                            [ "*launch_service_callback_proxy.cpp" ])
+  sources +=
+      filter_include(output_file_path, [ "*launch_service_callback_proxy.cpp" ])
   sources += filter_include(output_file_path,
                             [ "*launch_service_list_callback_proxy.cpp" ])
   sources += filter_include(output_file_path, [ "*user_auth_types.cpp" ])
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../common:iam_log_config",
     "../../../common:iam_utils_config",
   ]
@@ -247,6 +249,7 @@ ohos_source_set("iam_inner_api") {
   sources = filter_include(output_file_path, [ "*.cpp" ])
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../common:iam_log_config",
     "../../../common:iam_utils_config",
   ]
@@ -279,8 +282,8 @@ ohos_source_set("userauth_client_ipc_fuzzer") {
   sources = filter_include(output_file_path, [ "*co_auth_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*event_listener_callback_stub.cpp" ])
-  sources +=
-      filter_include(output_file_path, [ "*user_recognition_callback_stub.cpp" ])
+  sources += filter_include(output_file_path,
+                            [ "*user_recognition_callback_stub.cpp" ])
   sources += filter_include(output_file_path, [ "*executor_callback_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*executor_messenger_proxy.cpp" ])
@@ -305,8 +308,8 @@ ohos_source_set("userauth_client_ipc_fuzzer") {
                             [ "*set_widget_param_callback_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*remote_auth_callback_stub.cpp" ])
-  sources += filter_include(output_file_path,
-                            [ "*launch_service_callback_stub.cpp" ])
+  sources +=
+      filter_include(output_file_path, [ "*launch_service_callback_stub.cpp" ])
   sources += filter_include(output_file_path,
                             [ "*launch_service_list_callback_stub.cpp" ])
   sources += filter_include(output_file_path, [ "*user_auth_types.cpp" ])
@@ -344,8 +347,8 @@ ohos_source_set("userauth_service_ipc_fuzzer") {
   sources = filter_include(output_file_path, [ "*co_auth_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*event_listener_callback_proxy.cpp" ])
-  sources +=
-      filter_include(output_file_path, [ "*user_recognition_callback_proxy.cpp" ])
+  sources += filter_include(output_file_path,
+                            [ "*user_recognition_callback_proxy.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*executor_callback_proxy.cpp" ])
   sources +=
@@ -371,8 +374,8 @@ ohos_source_set("userauth_service_ipc_fuzzer") {
                             [ "*set_widget_param_callback_stub.cpp" ])
   sources +=
       filter_include(output_file_path, [ "*remote_auth_callback_proxy.cpp" ])
-  sources += filter_include(output_file_path,
-                            [ "*launch_service_callback_proxy.cpp" ])
+  sources +=
+      filter_include(output_file_path, [ "*launch_service_callback_proxy.cpp" ])
   sources += filter_include(output_file_path,
                             [ "*launch_service_list_callback_proxy.cpp" ])
   sources += filter_include(output_file_path, [ "*user_auth_types.cpp" ])

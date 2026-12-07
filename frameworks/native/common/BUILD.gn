@@ -32,7 +32,10 @@ ohos_source_set("attributes") {
 
   sources = [ "attributes/src/attributes.cpp" ]
 
-  configs = [ "../../../common:iam_log_config" ]
+  configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
+    "../../../common:iam_log_config",
+  ]
 
   public_configs = [ ":attributes_config" ]
 
@@ -69,7 +72,10 @@ ohos_source_set("dfx") {
     "dfx/src/timing_tracer.cpp",
   ]
 
-  configs = [ "../../../common:iam_log_config" ]
+  configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
+    "../../../common:iam_log_config",
+  ]
 
   public_configs = [ ":dfx_config" ]
 

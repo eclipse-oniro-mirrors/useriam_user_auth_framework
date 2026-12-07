@@ -48,12 +48,15 @@ ohos_shared_library("user_auth_extension") {
     "hitrace:hitrace_meter",
     "ipc:ipc_napi",
     "ipc:ipc_single",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
   ]
 
-  configs = [ "../../../../../common:iam_log_config" ]
+  configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
+    "../../../../../common:iam_log_config",
+  ]
 
   if (ability_runtime_graphics) {
     external_deps += [ "window_manager:libwm" ]
@@ -91,10 +94,12 @@ ohos_shared_library("user_auth_extension_module") {
     "hilog:libhilog",
     "ipc:ipc_napi",
     "ipc:ipc_single",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
   ]
+
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
 
   relative_install_dir = "extensionability/"
   if (use_musl) {

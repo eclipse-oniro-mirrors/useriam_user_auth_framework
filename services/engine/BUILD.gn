@@ -54,6 +54,7 @@ if (!user_auth_framework_has_ext) {
     ]
 
     configs = [
+      "//base/useriam/user_auth_framework/common:optimize_for_size",
       "../../common:iam_log_config",
       "../../common:iam_utils_config",
     ]

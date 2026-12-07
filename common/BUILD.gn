@@ -21,6 +21,10 @@ config("iam_utils_config") {
   include_dirs = [ "utils" ]
 }
 
+config("optimize_for_size") {
+  cflags = [ "-Oz" ]
+}
+
 ohos_static_library("iam_utils") {
   sanitize = {
     integer_overflow = true
@@ -54,6 +58,8 @@ ohos_static_library("iam_utils") {
     "ipc:ipc_core",
     "samgr:samgr_proxy",
   ]
+
+  configs = [ ":optimize_for_size" ]
 
   public_configs = [
     ":iam_utils_config",

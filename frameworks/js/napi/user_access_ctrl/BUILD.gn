@@ -50,12 +50,13 @@ ohos_shared_library("useraccessctrl") {
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
   ]
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../../common:iam_log_config",
     "../../../../common:iam_utils_config",
   ]
