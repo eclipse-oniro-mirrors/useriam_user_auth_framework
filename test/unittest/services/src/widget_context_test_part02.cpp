@@ -19,6 +19,8 @@
 #include <future>
 
 #include "mock_context.h"
+#include "mock_user_auth_engine.h"
+#include "context_pool.h"
 #include "mock_widget_schedule_node.h"
 #include "mock_remote_auth_callback.h"
 #include "mock_modal_callback.h"
@@ -59,6 +61,12 @@ void WidgetContextTestPart02::SetUp()
 
 void WidgetContextTestPart02::TearDown()
 {
+    ContextPool::Instance().CancelAll();
+    auto handler = ThreadHandler::GetSingleThreadInstance();
+    if (handler != nullptr) {
+        handler->EnsureTask([]() {});
+    }
+    MockUserAuthEngine::Holder::GetInstance().Reset();
 }
 
 std::shared_ptr<WidgetContext> CreateWidgetContextPart02(uint64_t contextId,
