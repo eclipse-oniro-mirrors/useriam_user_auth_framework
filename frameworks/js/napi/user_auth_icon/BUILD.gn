@@ -46,10 +46,12 @@ ohos_shared_library("userauthicon") {
 
   external_deps = [
     "hilog:libhilog",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
   ]
+
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
 
   relative_install_dir = "module/useriam"
   subsystem_name = "useriam"

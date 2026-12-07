@@ -76,14 +76,15 @@ ohos_shared_library("userauth") {
     "hilog:libhilog",
     "ipc:ipc_single",
     "jsoncpp:jsoncpp",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
     "samgr:samgr_proxy",
     "window_manager:window_native_kit",
   ]
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../../../../common:iam_log_config",
     "../../../../common:iam_utils_config",
   ]

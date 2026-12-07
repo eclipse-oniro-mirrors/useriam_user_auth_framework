@@ -51,21 +51,20 @@ _services_sanitize_no_cfi = {
 }
 
 _services_test_cflags = [
-  "-Oz",
   "-DIAM_TEST_ENABLE",
   "-Dprivate=public",
   "-Dprotected=public",
 ]
 
 _services_test_sources = userauth_services_sources + [
-  "../common/utils/iam_time.cpp",
-  "../common/utils/system_param_manager.cpp",
-  "../common/utils/xcollie_helper.cpp",
-]
+                           "../common/utils/iam_time.cpp",
+                           "../common/utils/system_param_manager.cpp",
+                           "../common/utils/xcollie_helper.cpp",
+                         ]
 _services_test_sources -= [ "base/src/thread_handler_manager.cpp" ]
 _services_test_deps = userauth_services_deps - [ "../common:iam_utils" ]
-_services_test_external_deps = userauth_services_external_deps +
-    [ "hicollie:libhicollie" ]
+_services_test_external_deps =
+    userauth_services_external_deps + [ "hicollie:libhicollie" ]
 
 ohos_static_library("userauthservice_static") {
   sanitize = _services_sanitize_cfi
@@ -75,7 +74,7 @@ ohos_static_library("userauthservice_static") {
   sources = userauth_services_sources
   include_dirs = userauth_services_include_dirs
 
-  cflags = [ "-Oz" ]
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
   defines = userauth_services_defines
 
   if (userauth_services_has_os_account_part) {
@@ -101,6 +100,7 @@ ohos_static_library("userauthservice_unittest_common") {
   include_dirs = userauth_services_include_dirs
 
   cflags = _services_test_cflags
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
   defines = userauth_services_defines
 
   if (userauth_services_has_os_account_part) {
@@ -126,6 +126,7 @@ ohos_static_library("userauthservice_fuzzer_common") {
   include_dirs = userauth_services_include_dirs
 
   cflags = _services_test_cflags
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
   defines = userauth_services_defines
 
   if (userauth_services_has_os_account_part) {
@@ -146,8 +147,6 @@ ohos_shared_library("userauthservice") {
   branch_protector_ret = "pac_ret"
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
-  cflags = [ "-Oz" ]
-
   # MAIN builds libuserauthservice.z.so only in standalone mode (no ext part),
   # always pairing the base service with the in-tree HDI engine. When the ext part
   # is present it owns the final .so and supplies its own non-HDI engine, so MAIN
@@ -156,9 +155,7 @@ ohos_shared_library("userauthservice") {
   if (!user_auth_framework_has_ext) {
     deps += [ "engine:userauth_engine" ]
   }
-  external_deps = [
-    "hilog:libhilog"
-  ]
+  external_deps = [ "hilog:libhilog" ]
 
   defines = userauth_services_defines
 
@@ -168,6 +165,7 @@ ohos_shared_library("userauthservice") {
   ]
 
   configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
     "../common:iam_log_config",
     "../common:iam_utils_config",
   ]

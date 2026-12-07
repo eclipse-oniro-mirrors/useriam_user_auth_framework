@@ -53,10 +53,12 @@ ohos_shared_library("userauthextensionability_napi") {
   ]
 
   external_deps = [
-    "napi:ace_napi",  
-    "node:node_header_notice",
     "libuv:uv",
+    "napi:ace_napi",
+    "node:node_header_notice",
   ]
+
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
 
   relative_install_dir = "module/app/ability"
   subsystem_name = "useriam"

@@ -96,6 +96,8 @@ taihe_shared_library("useraccessctrl_ani") {
     "runtime_core:libarkruntime",
   ]
 
+  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
+
   shlib_type = "ani"
 
   part_name = "user_auth_framework"
