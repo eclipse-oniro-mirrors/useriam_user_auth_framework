@@ -131,7 +131,7 @@ void UserLaunchServiceImpl::RegisterLaunchService(const std::vector<LaunchServic
     }
     int32_t ret = proxy->RegisterLaunchService(ipcList, wrapper);
     if (ret != SUCCESS) {
-        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
+        wrapper->OnLaunchServiceListResult(ConvertIpcErrorCode(ret), std::vector<IpcLaunchServiceFlatInfo>{});
     }
 }
 
@@ -163,7 +163,7 @@ void UserLaunchServiceImpl::UnRegisterLaunchService(int32_t uid, const std::opti
     }
     int32_t ret = proxy->UnRegisterLaunchService(uid, key.has_value(), ipcKey, wrapper);
     if (ret != SUCCESS) {
-        callback->OnResult(ConvertIpcErrorCode(ret));
+        wrapper->OnLaunchServiceResult(ConvertIpcErrorCode(ret));
     }
 }
 
@@ -195,7 +195,7 @@ void UserLaunchServiceImpl::GetLaunchServiceInfo(int32_t uid, const std::optiona
     }
     int32_t ret = proxy->GetLaunchServiceInfo(uid, key.has_value(), ipcKey, wrapper);
     if (ret != SUCCESS) {
-        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
+        wrapper->OnLaunchServiceListResult(ConvertIpcErrorCode(ret), std::vector<IpcLaunchServiceFlatInfo>{});
     }
 }
 
@@ -224,7 +224,7 @@ void UserLaunchServiceImpl::GetLaunchServiceList(const std::optional<int32_t> &u
     int32_t userIdVal = userId.has_value() ? userId.value() : INVALID_USER_ID;
     int32_t ret = proxy->GetLaunchServiceList(userId.has_value(), userIdVal, wrapper);
     if (ret != SUCCESS) {
-        callback->OnResult(ConvertIpcErrorCode(ret), std::vector<LaunchServiceFlatInfo>{});
+        wrapper->OnLaunchServiceListResult(ConvertIpcErrorCode(ret), std::vector<IpcLaunchServiceFlatInfo>{});
     }
 }
 
@@ -252,7 +252,7 @@ void UserLaunchServiceImpl::SetLaunchServiceState(int32_t uid, const std::vector
 
     int32_t ret = proxy->SetLaunchServiceState(uid, token, static_cast<int32_t>(activeState), wrapper);
     if (ret != SUCCESS) {
-        callback->OnResult(ConvertIpcErrorCode(ret));
+        wrapper->OnLaunchServiceResult(ConvertIpcErrorCode(ret));
     }
 }
 
