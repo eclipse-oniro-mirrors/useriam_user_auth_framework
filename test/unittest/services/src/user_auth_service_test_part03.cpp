@@ -717,9 +717,13 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken003, TestSize.Level0
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_SYSTEM_APP_FAILED);
+
+    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_PERMISSION_FAILED);
+    IpcCommon::DeleteAllPermission();
 
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_SYSTEM_APP_FAILED);
@@ -886,11 +890,16 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken003, TestSi
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     std::vector<uint8_t> challenge = {1};
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
+        CHECK_SYSTEM_APP_FAILED);
+
+    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
         CHECK_PERMISSION_FAILED);
+    IpcCommon::DeleteAllPermission();
 
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
