@@ -593,37 +593,29 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_006, TestSize.Le
 
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_007, TestSize.Level0)
 {
-    // both ends are caller-provided int64; a span beyond int64 range is rejected
-    // by the dedicated out-of-range check
+    // both ends are caller-provided int64; negative values are rejected outright
     TokenSchedule schedule;
     schedule.hasValidStartTime = true;
     schedule.validStartTime = INT64_MIN;
     schedule.hasValidEndTime = true;
     schedule.validEndTime = INT64_MAX;
 
-    // windowless: rejected by the out-of-range check
+    // windowless: rejected by the non-negative rule
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
-    // negative epoch values that do not overflow are validated normally
-    schedule.validStartTime = INT64_MIN;
-    schedule.validEndTime = INT64_MIN + 5;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
-
-    // a negative start with a span just past INT64_MAX is rejected
     schedule.validStartTime = -1;
     schedule.validEndTime = INT64_MAX;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
 
-    // windowed: rejected likewise
+    schedule.validStartTime = 0;
+    schedule.validEndTime = INT64_MAX;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
+
+    // windowed: the largest span (INT64_MAX) still accepts R = 1h (R <= span)
     RedemptionWindow window;
     window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
     window.windowDuration = ONE_MINUTE_MS;
     schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
-
-    // the largest non-overflowing span (INT64_MAX) still accepts R = 1h (R <= span)
-    schedule.validStartTime = 0;
-    schedule.validEndTime = INT64_MAX;
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
 }
 
@@ -775,7 +767,7 @@ static void ExpectWindowlessRequiresValidEnd(const RedemptionWindow &openWin)
     ExpectTokenSchedulesRejected({MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(2000)}, endRequiredDesc);
     ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000)}, endRequiredDesc);
     ExpectTokenSchedulesRejected({MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000)},
-        endRequiredDesc);
+        "\"validStartTime\" must not be less than 0.");
     TokenSchedule ghostEnd = MakeOpenEndedSchedule(1000);
     ghostEnd.validEndTime = INT64_MAX; // ignored when hasValidEndTime is false
     ExpectTokenSchedulesRejected({ghostEnd, MakeScheduleWithTimes(2000, 3000)}, endRequiredDesc);
