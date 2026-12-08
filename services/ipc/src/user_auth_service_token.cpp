@@ -80,15 +80,15 @@ int32_t UserAuthService::VerifyAuthToken(const std::vector<uint8_t> &tokenIn, ui
     IF_FALSE_LOGE_AND_RETURN_VAL(verifyTokenCallback != nullptr, INVALID_PARAMETERS);
 
     Attributes extraInfo;
-    if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
-        IAM_LOGE("failed to check permission");
-        verifyTokenCallback->OnVerifyTokenResult(CHECK_PERMISSION_FAILED, extraInfo.Serialize());
-        return CHECK_PERMISSION_FAILED;
-    }
     if (!IpcCommon::IsSystemCaller(*this)) {
         IAM_LOGE("caller is not systemApp.");
         verifyTokenCallback->OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, extraInfo.Serialize());
         return CHECK_SYSTEM_APP_FAILED;
+    }
+    if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
+        IAM_LOGE("failed to check permission");
+        verifyTokenCallback->OnVerifyTokenResult(CHECK_PERMISSION_FAILED, extraInfo.Serialize());
+        return CHECK_PERMISSION_FAILED;
     }
     if (!UserAuthHelper::CheckAuthTokenParam(tokenIn)) {
         verifyTokenCallback->OnVerifyTokenResult(INVALID_PARAMETERS, extraInfo.Serialize());
@@ -121,15 +121,15 @@ int32_t UserAuthService::RedeemScheduledAuthToken(const std::vector<uint8_t> &ch
     IF_FALSE_LOGE_AND_RETURN_VAL(verifyTokenCallback != nullptr, INVALID_PARAMETERS);
 
     Attributes extraInfo;
-    if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
-        IAM_LOGE("failed to check permission");
-        verifyTokenCallback->OnVerifyTokenResult(CHECK_PERMISSION_FAILED, extraInfo.Serialize());
-        return CHECK_PERMISSION_FAILED;
-    }
     if (!IpcCommon::IsSystemCaller(*this)) {
         IAM_LOGE("caller is not systemApp.");
         verifyTokenCallback->OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, extraInfo.Serialize());
         return CHECK_SYSTEM_APP_FAILED;
+    }
+    if (!IpcCommon::CheckPermission(*this, USE_USER_ACCESS_MANAGER)) {
+        IAM_LOGE("failed to check permission");
+        verifyTokenCallback->OnVerifyTokenResult(CHECK_PERMISSION_FAILED, extraInfo.Serialize());
+        return CHECK_PERMISSION_FAILED;
     }
     if (!UserAuthHelper::CheckAuthTokenParam(scheduleToken) || challenge.empty() ||
         !UserAuthHelper::CheckChallengeParam(challenge)) {

@@ -97,6 +97,14 @@ int64_t ScheduleStartTime(const TokenSchedule &schedule, int64_t nowWallTime)
 
 int32_t CheckOneTokenSchedule(const TokenSchedule &schedule, int64_t nowWallTime, std::string &errorDesc)
 {
+    if (schedule.hasValidStartTime && schedule.validStartTime < 0) {
+        errorDesc = LogScheduleErrorDesc("Parameter error. \"validStartTime\" must not be less than 0.");
+        return INVALID_PARAMETERS;
+    }
+    if (schedule.hasValidEndTime && schedule.validEndTime < 0) {
+        errorDesc = LogScheduleErrorDesc("Parameter error. \"validEndTime\" must not be less than 0.");
+        return INVALID_PARAMETERS;
+    }
     const std::string startDesc = schedule.hasValidStartTime ? "\"validStartTime\"" : "the current time";
     std::optional<int64_t> span;
     if (schedule.hasValidEndTime) {
