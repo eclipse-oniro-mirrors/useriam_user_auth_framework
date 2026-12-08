@@ -16,6 +16,9 @@
 #ifndef USER_LAUNCH_SERVICE_CALLBACK_SERVICE_H
 #define USER_LAUNCH_SERVICE_CALLBACK_SERVICE_H
 
+#include <atomic>
+#include <memory>
+
 #include "launch_service_callback_stub.h"
 #include "launch_service_list_callback_stub.h"
 #include "user_launch_service_client_callback.h"
@@ -33,6 +36,7 @@ public:
 
 private:
     std::shared_ptr<LaunchServiceCallback> operateCallback_ {nullptr};
+    std::shared_ptr<std::atomic<bool>> resultDelivered_ {std::make_shared<std::atomic<bool>>(false)};
 };
 
 class LaunchServiceListCallbackService : public LaunchServiceListCallbackStub {
@@ -46,6 +50,7 @@ public:
 
 private:
     std::shared_ptr<LaunchServiceListCallback> listCallback_ {nullptr};
+    std::shared_ptr<std::atomic<bool>> resultDelivered_ {std::make_shared<std::atomic<bool>>(false)};
 };
 } // namespace UserAuth
 } // namespace UserIam

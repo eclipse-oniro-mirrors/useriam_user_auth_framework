@@ -29,8 +29,8 @@ namespace UserAuth {
 LaunchServiceCallbackService::LaunchServiceCallbackService(
     const std::shared_ptr<LaunchServiceCallback> &impl) : operateCallback_(impl)
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, launch service callback return default result to caller");
             impl->OnResult(GENERAL_ERROR);
         }
@@ -46,6 +46,10 @@ LaunchServiceCallbackService::~LaunchServiceCallbackService()
 int32_t LaunchServiceCallbackService::OnLaunchServiceResult(int32_t resultCode)
 {
     IAM_LOGD("start, result:%{public}d", resultCode);
+    if (resultDelivered_->exchange(true)) {
+        IAM_LOGI("duplicated result %{public}d ignored", resultCode);
+        return SUCCESS;
+    }
     if (operateCallback_ == nullptr) {
         IAM_LOGE("operate callback is nullptr");
         return GENERAL_ERROR;
@@ -70,8 +74,8 @@ int32_t LaunchServiceCallbackService::CallbackExit([[maybe_unused]] uint32_t cod
 LaunchServiceListCallbackService::LaunchServiceListCallbackService(
     const std::shared_ptr<LaunchServiceListCallback> &impl) : listCallback_(impl)
 {
-    CallbackManager::CallbackAction action = [impl]() {
-        if (impl != nullptr) {
+    CallbackManager::CallbackAction action = [impl, resultGuard = resultDelivered_]() {
+        if (impl != nullptr && !resultGuard->exchange(true)) {
             IAM_LOGI("user auth service death, launch service list callback return default result to caller");
             impl->OnResult(GENERAL_ERROR, std::vector<LaunchServiceFlatInfo>{});
         }
@@ -88,6 +92,10 @@ int32_t LaunchServiceListCallbackService::OnLaunchServiceListResult(int32_t resu
     const std::vector<IpcLaunchServiceFlatInfo> &serviceList)
 {
     IAM_LOGD("start, result:%{public}d, list size:%{public}zu", resultCode, serviceList.size());
+    if (resultDelivered_->exchange(true)) {
+        IAM_LOGI("duplicated result %{public}d ignored", resultCode);
+        return SUCCESS;
+    }
     if (listCallback_ == nullptr) {
         IAM_LOGE("list callback is nullptr");
         return GENERAL_ERROR;
