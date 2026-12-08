@@ -471,6 +471,22 @@ HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Le
     EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
 }
 
+HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedules_010, TestSize.Level0)
+{
+    TokenSchedule schedule;
+    schedule.hasValidStartTime = true;
+    schedule.validStartTime = -1000;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
+
+    schedule.validStartTime = 1000;
+    schedule.hasValidEndTime = true;
+    schedule.validEndTime = -500;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), INVALID_PARAMETERS);
+
+    schedule.validEndTime = 1000 + ONE_MINUTE_MS;
+    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({schedule}), SUCCESS);
+}
+
 HWTEST_F(FrameworkCommonTest, UserAuthHelperCheckTokenSchedulesWindow001, TestSize.Level0)
 {
     constexpr int64_t twoHours = 2LL * 60 * 60 * 1000;
