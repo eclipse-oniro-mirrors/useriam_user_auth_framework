@@ -1047,7 +1047,7 @@ HWTEST_F(UserIdmServiceTest, UserIdmServiceRegistEventListerner_001, TestSize.Le
 {
     UserIdmService service(123123, true);
     sptr<IEventListenerCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegistCredChangeEventListener(testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
@@ -1056,7 +1056,7 @@ HWTEST_F(UserIdmServiceTest, UserIdmServiceRegistEventListerner_003, TestSize.Le
 {
     UserIdmService service(123123, true);
     sptr<IEventListenerCallback> testCallback = new MockEventListener();
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegistCredChangeEventListener(testCallback),
         ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
@@ -1075,7 +1075,7 @@ HWTEST_F(UserIdmServiceTest, UserIdmServiceUnRegistEventListerner_001, TestSize.
 {
     UserIdmService service(123123, true);
     sptr<IEventListenerCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.UnRegistCredChangeEventListener(testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
@@ -1084,7 +1084,7 @@ HWTEST_F(UserIdmServiceTest, UserIdmServiceUnRegistEventListerner_002, TestSize.
 {
     UserIdmService service(123123, true);
     sptr<IEventListenerCallback> testCallback = new MockEventListener();
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.UnRegistCredChangeEventListener(testCallback), ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 }

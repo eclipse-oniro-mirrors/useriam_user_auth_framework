@@ -500,7 +500,8 @@ std::shared_ptr<ContextCallback> UserAuthService::GetAuthContextCallback(int32_t
         userAuthCallback->OnResult(GENERAL_ERROR, extraInfo.Serialize());
         return nullptr;
     }
-    contextCallback->SetSystemApiCaller(IpcCommon::IsSystemCaller(*this) || IpcCommon::IsCallingNativeRoot());
+    contextCallback->SetSystemApiCaller(IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) ||
+        IpcCommon::IsCallingNativeRoot());
     contextCallback->SetTraceAuthType(authType);
     contextCallback->SetTraceAuthWidgetType(authType);
     contextCallback->SetTraceAuthTrustLevel(authTrustLevel);
@@ -678,7 +679,7 @@ int32_t UserAuthService::CheckSystemOnlyAuthParam(const IpcAuthParamInner &ipcAu
         !ipcAuthParamInner.tokenSchedules.empty() ||
         ipcAuthParamInner.authIntent >= AuthIntent::QUESTION_AUTH || !ipcAuthParamInner.credentialIdList.empty() ||
         hasRemoteAuthParam;
-    if (hasSystemOnlyField && !IpcCommon::IsSystemCaller(*this) && !isSudoNativeRootCaller) {
+    if (hasSystemOnlyField && !IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) && !isSudoNativeRootCaller) {
         IAM_LOGE("system-only auth param rejected: not system caller nor sudo native root, "
             "hasAdditionalInfo:%{public}d, scheduleCount:%{public}zu, "
             "authIntent:%{public}d, credentialIdCount:%{public}zu, hasRemoteAuthParam:%{public}d",
@@ -861,7 +862,7 @@ int32_t UserAuthService::StartSudoAuthUser(const AuthParamInner &authParam,
     const std::shared_ptr<ContextCallback> &contextCallback, uint64_t &contextId)
 {
     Attributes extraInfo;
-    if (!IpcCommon::IsSystemCaller(*this) && !IpcCommon::IsCallingNativeRoot()) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) && !IpcCommon::IsCallingNativeRoot()) {
         IAM_LOGE("sudo auth is only allowed for system app or SA caller, callerType:%{public}d",
             IpcCommon::GetDirectCallerType(*this));
         contextCallback->SetTraceAuthFinishReason("UserAuthService AuthUser sudo caller check fail");
@@ -1112,7 +1113,8 @@ int32_t UserAuthService::Identify(const std::vector<uint8_t> &challenge, int32_t
         userAuthCallback->OnResult(GENERAL_ERROR, extraInfo.Serialize());
         return GENERAL_ERROR;
     }
-    contextCallback->SetSystemApiCaller(IpcCommon::IsSystemCaller(*this) || IpcCommon::IsCallingNativeRoot());
+    contextCallback->SetSystemApiCaller(IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) ||
+        IpcCommon::IsCallingNativeRoot());
     if (static_cast<AuthType>(authType) == PIN) {
         IAM_LOGE("type not support %{public}d", authType);
         return NotifyAuthFail(contextCallback, TYPE_NOT_SUPPORT, "UserAuthService Identify IsAuthTypeEnable fail");
@@ -1284,7 +1286,7 @@ bool UserAuthService::CheckAuthWidgetNorthPermission(const ContextFactory::AuthW
         IAM_LOGE("failed to check ACCESS_BIOMETRIC_PERMISSION permission");
         return false;
     }
-    bool isSystemApp = IpcCommon::CheckPermission(*this, IS_SYSTEM_APP);
+    bool isSystemApp = IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER);
     bool hasPrivatePin = false;
     for (auto &iter : para.authTypeList) {
         if (iter == AuthType::PRIVATE_PIN) {
@@ -1375,12 +1377,12 @@ int32_t UserAuthService::CheckAuthPermissionAndParam(const ContextFactory::AuthW
 
 int32_t UserAuthService::CheckWindowMode(const WidgetParamInner &widgetParam)
 {
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP) &&
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) &&
         (widgetParam.windowMode == WindowModeType::NONE_INTERRUPTION_DIALOG_BOX)) {
         IAM_LOGE("the caller is not a system application.");
         return CHECK_SYSTEM_APP_FAILED;
     }
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP) &&
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) &&
         (widgetParam.windowMode != WindowModeType::UNKNOWN_WINDOW_MODE)) {
         IAM_LOGE("normal app can't set window mode.");
         return INVALID_PARAMETERS;
@@ -1706,7 +1708,8 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
         userAuthCallback->OnResult(ResultCode::GENERAL_ERROR, extraInfo.Serialize());
         return GENERAL_ERROR;
     }
-    contextCallback->SetSystemApiCaller(IpcCommon::IsSystemCaller(*this) || IpcCommon::IsCallingNativeRoot());
+    contextCallback->SetSystemApiCaller(IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER) ||
+        IpcCommon::IsCallingNativeRoot());
     contextCallback->SetTraceAuthIntent(ipcAuthParam.authIntent);
 
     ContextFactory::AuthWidgetContextPara para = {};
@@ -1753,7 +1756,7 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
 int32_t UserAuthService::Notice(int32_t noticeType, const std::string &eventData)
 {
     IAM_LOGD("start");
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("the caller is not a system application");
         return ResultCode::CHECK_SYSTEM_APP_FAILED;
     }
@@ -1767,7 +1770,7 @@ int32_t UserAuthService::Notice(int32_t noticeType, const std::string &eventData
 
 int32_t UserAuthService::RegisterWidgetCallback(int32_t version, const sptr<IWidgetCallback> &widgetCallback)
 {
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("the caller is not a system application");
         return ResultCode::CHECK_SYSTEM_APP_FAILED;
     }
@@ -2048,7 +2051,7 @@ bool UserAuthService::CompleteRemoteAuthParam(RemoteAuthParam &remoteAuthParam, 
 int32_t UserAuthService::RegisterRemoteAuthCallback(const sptr<IRemoteAuthCallback> &remoteAuthCallback)
 {
     IF_FALSE_LOGE_AND_RETURN_VAL(remoteAuthCallback != nullptr, INVALID_PARAMETERS);
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("the caller is not a system application");
         return CHECK_SYSTEM_APP_FAILED;
     }
@@ -2071,7 +2074,7 @@ int32_t UserAuthService::RegisterRemoteAuthCallback(const sptr<IRemoteAuthCallba
 
 int32_t UserAuthService::UnregisterRemoteAuthCallback()
 {
-    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_APP)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("the caller is not a system application");
         return CHECK_SYSTEM_APP_FAILED;
     }

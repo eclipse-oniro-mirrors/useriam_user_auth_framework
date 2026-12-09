@@ -115,7 +115,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_003, Te
         .navigationButtonText = "navigationButtonText",
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     ContextFactory::AuthWidgetContextPara para = {};
     para.challenge = authParam.challenge;
     para.authTypeList = authParam.authTypes;
@@ -148,7 +148,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_004, Te
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     ContextFactory::AuthWidgetContextPara para = {};
@@ -186,7 +186,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_005, Te
     para.isBackgroundApplication = true;
     // inner path requires ACCESS_USER_AUTH_INTERNAL_PERMISSION even with all north permissions
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     int32_t ret = service.CheckAuthPermissionAndParam(para, authParam.isUserIdSpecified);
     EXPECT_EQ(ret, CHECK_PERMISSION_FAILED);
@@ -317,7 +317,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceNotice_001, TestSize.Level0)
 HWTEST_F(UserAuthServiceTest, UserAuthServiceNotice_002, TestSize.Level0)
 {
     UserAuthService service;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     int32_t ret = service.Notice(static_cast<int32_t>(NoticeType::WIDGET_NOTICE), "PIN");
     EXPECT_EQ(ret, ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
@@ -326,7 +326,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceNotice_002, TestSize.Level0)
 HWTEST_F(UserAuthServiceTest, UserAuthServiceNotice_003, TestSize.Level0)
 {
     UserAuthService service;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     int32_t ret = service.Notice(static_cast<int32_t>(NoticeType::WIDGET_NOTICE), "PIN");
     EXPECT_EQ(ret, ResultCode::INVALID_PARAMETERS);
@@ -344,7 +344,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterWidgetCallback_002, TestSiz
 {
     UserAuthService service;
     sptr<IWidgetCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegisterWidgetCallback(1, testCallback), ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 }
@@ -353,7 +353,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterWidgetCallback_003, TestSiz
 {
     UserAuthService service;
     sptr<IWidgetCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     EXPECT_EQ(service.RegisterWidgetCallback(2, testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
@@ -363,7 +363,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterWidgetCallback_004, TestSiz
 {
     UserAuthService service;
     sptr<IWidgetCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     EXPECT_EQ(service.RegisterWidgetCallback(1, testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
@@ -373,7 +373,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterWidgetCallback_005, TestSiz
 {
     UserAuthService service;
     sptr<IWidgetCallback> testCallback = new MockIWidgetCallback();
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     EXPECT_EQ(service.RegisterWidgetCallback(1, testCallback), ResultCode::SUCCESS);
     IpcCommon::DeleteAllPermission();
@@ -383,7 +383,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterWidgetCallback_006, TestSiz
 {
     UserAuthService service;
     sptr<IWidgetCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegisterWidgetCallback(1, testCallback), ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 }
@@ -392,7 +392,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegistEventListerner_001, TestSize.
 {
     UserAuthService service;
     sptr<IEventListenerCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegistUserAuthSuccessEventListener(testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
@@ -401,7 +401,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegistEventListerner_003, TestSize.
 {
     UserAuthService service;
     sptr<IEventListenerCallback> testCallback = new MockEventListener();
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegistUserAuthSuccessEventListener(testCallback),
         ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
@@ -430,7 +430,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceUnRegistEventListerner_001, TestSiz
 {
     UserAuthService service;
     sptr<IEventListenerCallback> testCallback = nullptr;
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.UnRegistUserAuthSuccessEventListener(testCallback), ResultCode::INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
@@ -439,7 +439,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceUnRegistEventListerner_002, TestSiz
 {
     UserAuthService service;
     sptr<IEventListenerCallback> testCallback = new MockEventListener();
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.UnRegistUserAuthSuccessEventListener(testCallback), ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 }
@@ -682,7 +682,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken001, TestSize.Level0
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(1);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface);
     IpcCommon::DeleteAllPermission();
@@ -698,7 +698,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken002, TestSize.Level0
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), INVALID_PARAMETERS);
 
@@ -721,7 +721,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken003, TestSize.Level0
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_SYSTEM_APP_FAILED);
 
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 
@@ -751,7 +751,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken004, TestSize.Level0
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(1);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), GENERAL_ERROR);
     IpcCommon::DeleteAllPermission();
@@ -779,7 +779,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken005, TestSize.Level0
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(1);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
@@ -841,7 +841,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult006, TestSize.Level0)
     EXPECT_CALL(*mockHdi, CheckReuseUnlockResult(_, _)).Times(0);
 
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> token;
     EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
@@ -869,7 +869,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken002, TestSi
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
 
@@ -896,7 +896,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken003, TestSi
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
         CHECK_SYSTEM_APP_FAILED);
 
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
         CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
@@ -917,7 +917,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken004, TestSi
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> challenge = {1};
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
@@ -953,7 +953,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult001, TestSize.Level0)
         });
 
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> token;
     EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), SUCCESS);
     IpcCommon::DeleteAllPermission();
@@ -974,7 +974,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult002, TestSize.Level0)
     ipcAuthParamInner.reuseUnlockResult.reuseMode = AUTH_TYPE_RELEVANT;
     ipcAuthParamInner.reuseUnlockResult.reuseDuration = 5 * 60 * 1000;
 
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> token;
     EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
@@ -1024,7 +1024,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult004, TestSize.Level0)
         });
 
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> token;
     EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), GENERAL_ERROR);
     IpcCommon::DeleteAllPermission();
@@ -1053,7 +1053,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult005, TestSize.Level0)
         });
 
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> token;
     EXPECT_EQ(service.QueryReusableAuthResult(ipcAuthParamInner, token), SUCCESS);
     IpcCommon::DeleteAllPermission();
@@ -1107,7 +1107,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_Utf8Tit
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     ContextFactory::AuthWidgetContextPara para = {};
@@ -1138,7 +1138,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_Utf8Tit
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     ContextFactory::AuthWidgetContextPara para = {};
@@ -1168,7 +1168,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_Utf8Nav
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     ContextFactory::AuthWidgetContextPara para = {};
@@ -1199,7 +1199,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthPermissionAndParam_Utf8Nav
         .windowMode = WindowModeType::UNKNOWN_WINDOW_MODE,
     };
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     ContextFactory::AuthWidgetContextPara para = {};

@@ -511,7 +511,7 @@ void FuzzNotice(Parcel &parcel)
     int32_t noticeType = parcel.ReadInt32();
     std::string eventData = parcel.ReadString();
     g_userAuthService.Notice(noticeType, eventData);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     g_userAuthService.Notice(noticeType, eventData);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     g_userAuthService.Notice(noticeType, eventData);
@@ -529,7 +529,7 @@ void FuzzRegisterWidgetCallback(Parcel &parcel)
         callback = sptr<IWidgetCallback>(new (std::nothrow) DummyWidgetCallback());
     }
     g_userAuthService.RegisterWidgetCallback(version, callback);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     g_userAuthService.RegisterWidgetCallback(version, callback);
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
     g_userAuthService.RegisterWidgetCallback(version, callback);
@@ -952,7 +952,7 @@ void FuzzCheckAuthWidgetPermission(Parcel &parcel)
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
     g_userAuthService.CheckAuthWidgetNorthPermission(para, isUserIdSpecified);
     g_userAuthService.CheckAuthPermissionAndParam(para, isUserIdSpecified);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     g_userAuthService.CheckAuthWidgetNorthPermission(para, isUserIdSpecified);
     g_userAuthService.CheckAuthPermissionAndParam(para, isUserIdSpecified);
@@ -1050,7 +1050,7 @@ void FuzzVerifyAuthToken(Parcel &parcel)
     }
     g_userAuthService.VerifyAuthToken(tokenIn, allowableDuration, callback);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     g_userAuthService.VerifyAuthToken(tokenIn, allowableDuration, callback);
     IpcCommon::DeleteAllPermission();
     EnsureTask();
@@ -1071,7 +1071,7 @@ void FuzzRedeemScheduledAuthToken(Parcel &parcel)
     g_userAuthService.RedeemScheduledAuthToken(challenge, scheduleToken, callback);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     g_userAuthService.RedeemScheduledAuthToken(challenge, scheduleToken, callback);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     g_userAuthService.RedeemScheduledAuthToken(challenge, scheduleToken, callback);
     IpcCommon::DeleteAllPermission();
     EnsureTask();
@@ -1092,7 +1092,7 @@ void FuzzQueryReusableAuthResult(Parcel &parcel)
     ipcAuthParamInner.reuseUnlockResult.reuseDuration = parcel.ReadUint64();
     g_userAuthService.QueryReusableAuthResult(ipcAuthParamInner, token);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     g_userAuthService.QueryReusableAuthResult(ipcAuthParamInner, token);
     IpcCommon::DeleteAllPermission();
     EnsureTask();

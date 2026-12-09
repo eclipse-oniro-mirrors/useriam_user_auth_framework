@@ -72,7 +72,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
 
     // system caller: the same malformed schedule now fails schedule validation
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
     EXPECT_EQ(ret, INVALID_PARAMETERS);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
@@ -106,7 +106,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, T
             return SUCCESS;
         });
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -183,7 +183,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount002, Test
             return SUCCESS;
         });
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);

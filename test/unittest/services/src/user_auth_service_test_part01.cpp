@@ -1182,7 +1182,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser004, TestSize.Level0)
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     // remote auth is system-only per the param matrix; grant it so the test keeps
     // exercising the remote path instead of stopping at the caller gate
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -1212,7 +1212,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser005, TestSize.Level0)
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     // remote auth is system-only per the param matrix; grant it so the test keeps
     // exercising the remote path instead of stopping at the caller gate
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t  ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -1244,7 +1244,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser006, TestSize.Level0)
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     // remote auth is system-only per the param matrix; grant it so the test keeps
     // exercising the remote path instead of stopping at the caller gate
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -1277,7 +1277,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser007, TestSize.Level0)
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     // remote auth is system-only per the param matrix; grant it so the test keeps
     // exercising the remote path instead of stopping at the caller gate
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -1310,7 +1310,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser008, TestSize.Level0)
     uint64_t contextId = 0;
     // remote auth is system-only per the param matrix; grant it so the test keeps
     // exercising the remote path instead of stopping at the caller gate
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::SetSkipCallerFlag(true);
     int32_t ret = service->AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
     EXPECT_NE(ret, SUCCESS);
@@ -1345,7 +1345,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser009, TestSize.Level0)
     EXPECT_CALL(*testCallback, OnResult(static_cast<int32_t>(INVALID_PARAMETERS), _)).Times(1);
     EXPECT_CALL(*mockHdi, BeginAuthenticationExt(_, _, _, _)).Times(0);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IIamCallback> callbackInterface = testCallback;
     uint64_t contextId = 0;
     int32_t ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
@@ -2109,7 +2109,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceQueryReusableAuthResultTest, TestSi
     IpcAuthParamInner ipcAuthParamInner = {};
     std::vector<uint8_t> token;
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     ipcAuthParamInner.isUserIdSpecified = false;
     ipcAuthParamInner.userId = 110;
     ipcAuthParamInner.authTrustLevel = ATL3;

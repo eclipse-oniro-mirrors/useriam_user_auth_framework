@@ -39,7 +39,7 @@ enum Permission {
     ACCESS_AUTH_RESPOOL,
     ENFORCE_USER_IDM,
     SUPPORT_USER_AUTH,
-    IS_SYSTEM_APP,
+    IS_SYSTEM_CALLER,
     CLEAR_REDUNDANCY_PERMISSION,
     USE_USER_ACCESS_MANAGER,
     USER_AUTH_FROM_BACKGROUND,
@@ -68,7 +68,6 @@ public:
     static bool GetRunningAppPid(int32_t uid, int32_t &pid);
     static bool IsOsAccountVerified(int32_t userId);
     static int32_t GetDirectCallerType(IPCObjectStub &stub);
-    static bool IsSystemCaller(IPCObjectStub &stub);
     static bool IsCallingNativeRoot();
     static void ReportInterfaceCall(IPCObjectStub &stub, uint32_t code, const std::string &serviceName);
     static std::optional<EngCallerType> GetEngCallerType(int32_t callerType);
