@@ -21,6 +21,7 @@
 #include <set>
 
 #include "event_listener_callback_stub.h"
+#include "iam_singleton.h"
 #include "iuser_auth.h"
 #include "iuser_idm.h"
 #include "user_auth_client_callback.h"
@@ -46,10 +47,9 @@ private:
 };
 
 template<typename T>
-class EventListenerCallbackManager {
+class EventListenerCallbackManager : public IamSingleton<EventListenerCallbackManager<T>> {
+    DECLARE_IAM_SINGLETON(EventListenerCallbackManager<T>);
 public:
-    static EventListenerCallbackManager<T> &GetInstance();
-
     int32_t RegisterListener(const std::vector<AuthType> &authTypes, const std::shared_ptr<T> &listener);
     int32_t UnRegisterListener(const std::shared_ptr<T> &listener);
     int32_t RegisterListenerDispatcher(sptr<IRemoteObject> proxy, sptr<EventListenerCallbackService> listenerImpl);
@@ -58,9 +58,6 @@ public:
     bool IsExistEventListener();
 
 private:
-    EventListenerCallbackManager();
-    ~EventListenerCallbackManager() = default;
-
     std::recursive_mutex eventListenerMutex_;
     std::map<AuthType, std::set<std::shared_ptr<T>>> eventListenerMap_ = {};
 };

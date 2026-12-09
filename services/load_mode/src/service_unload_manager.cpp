@@ -26,11 +26,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-ServiceUnloadManager &ServiceUnloadManager::GetInstance()
-{
-    static ServiceUnloadManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(ServiceUnloadManager);
+
+ServiceUnloadManager::ServiceUnloadManager() = default;
+
+ServiceUnloadManager::~ServiceUnloadManager() = default;
 
 void ServiceUnloadManager::StartSubscribe()
 {

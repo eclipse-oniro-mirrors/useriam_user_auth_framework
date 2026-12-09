@@ -34,6 +34,12 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(ContextFactory);
+
+ContextFactory::ContextFactory() = default;
+
+ContextFactory::~ContextFactory() = default;
+
 std::shared_ptr<Context> ContextFactory::CreateSimpleAuthContext(const Authentication::AuthenticationPara &para,
     bool needSubscribeAppState, bool isPrimaryContext, const std::shared_ptr<ContextCallback> &callback)
 {

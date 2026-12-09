@@ -19,19 +19,18 @@
 #include <cstdint>
 #include <map>
 
-#include "singleton.h"
-
 #include "driver.h"
 #include "iam_executor_iauth_driver_hdi.h"
 #include "iam_executor_idriver_manager.h"
+#include "iam_singleton.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class DriverManager : public Singleton<DriverManager> {
+class DriverManager final : public IamSingleton<DriverManager> {
+    DECLARE_IAM_SINGLETON(DriverManager);
+
 public:
-    DriverManager();
-    ~DriverManager() override = default;
     int32_t Start(const std::map<std::string, HdiConfig> &hdiName2Config, bool hasHdi);
 
 private:

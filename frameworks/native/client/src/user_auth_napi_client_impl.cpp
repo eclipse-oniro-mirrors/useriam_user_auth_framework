@@ -51,6 +51,11 @@ IpcTokenSchedule TokenScheduleToIpc(const TokenSchedule &schedule)
 }
 } // namespace
 
+IMPLEMENT_IAM_SINGLETON(UserAuthNapiClientImpl);
+
+UserAuthNapiClientImpl::UserAuthNapiClientImpl() = default;
+UserAuthNapiClientImpl::~UserAuthNapiClientImpl() = default;
+
 sptr<IUserAuth> UserAuthNapiClientImpl::GetProxy()
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -99,13 +104,12 @@ void UserAuthNapiClientImpl::UserAuthImplDeathRecipient::OnRemoteDied(const wptr
         return;
     }
     CallbackManager::GetInstance().OnServiceDeath();
-    UserAuthNapiClientImpl::Instance().ResetProxy(remote);
+    UserAuthNapiClientImpl::GetInstance().ResetProxy(remote);
 }
 
 UserAuthNapiClientImpl &UserAuthNapiClientImpl::Instance()
 {
-    static UserAuthNapiClientImpl impl;
-    return impl;
+    return UserAuthNapiClientImpl::GetInstance();
 }
 
 uint64_t UserAuthNapiClientImpl::BeginWidgetAuth(int32_t apiVersion, const AuthParamInner &authParam,

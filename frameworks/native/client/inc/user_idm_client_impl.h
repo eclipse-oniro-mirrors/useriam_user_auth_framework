@@ -18,6 +18,7 @@
 
 #include <mutex>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "event_listener_callback_service.h"
@@ -27,8 +28,13 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class UserIdmClientImpl final : public UserIdmClient, public NoCopyable {
+class UserIdmClientImpl final : public UserIdmClient, public IamSingleton<UserIdmClientImpl>, public NoCopyable {
+    friend class IamSingleton<UserIdmClientImpl>;
+    UserIdmClientImpl() = default;
+    ~UserIdmClientImpl() = default;
+
 public:
+    using IamSingleton<UserIdmClientImpl>::GetInstance;
     std::vector<uint8_t> OpenSession(int32_t userId) override;
     void CloseSession(int32_t userId) override;
     void AddCredential(int32_t userId, const CredentialParameters &para,
@@ -56,9 +62,9 @@ public:
 
 private:
     friend class UserIdmClient;
-    UserIdmClientImpl() = default;
-    ~UserIdmClientImpl() override = default;
+
     static UserIdmClientImpl &Instance();
+
     class UserIdmImplDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:
         UserIdmImplDeathRecipient() = default;

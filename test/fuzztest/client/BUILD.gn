@@ -1,0 +1,136 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//base/useriam/user_auth_framework/test/test_common.gni")
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+# Merged client-side fuzz target. Each *_fuzzer.cpp case file is independent
+# and self-registers its entries via fuzz_registry.h (IAM_FUZZ_REGISTER).
+
+ohos_fuzztest("UserAuthClientFuzzTest") {
+  branch_protector_ret = "pac_ret"
+  fuzz_config_file = "${user_auth_framework_path}/test/fuzztest/client"
+
+  include_dirs = [
+    "inc",
+    "${user_auth_framework_path}/interfaces/inner_api",
+    "${user_auth_framework_path}/frameworks/common/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/inc",
+    "${user_auth_framework_path}/frameworks/native/client/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/common_defines",
+    "${user_auth_framework_path}/services/engine/pub_inc",
+    "${user_auth_framework_path}/test",
+  ]
+
+  configs = [
+    "${user_auth_framework_path}/test/common:fuzz_common_config",
+    "${user_auth_framework_path}/frameworks/native/common:attributes_config",
+    "${user_auth_framework_path}/frameworks/native/common:dfx_config",
+    "${user_auth_framework_path}/common:iam_test_config",
+  ]
+
+  # callback_manager_impl is replaced by a storing fake here: the death
+  # actions the callback services register must actually run when a death
+  # recipient fires CallbackManager::OnServiceDeath.
+  sources = filter_exclude(userauth_test_client_sources,
+                           [
+                             "*client/src/callback_manager_impl.cpp",
+                             "*client/src/ipc_client_utils.cpp",
+                           ]) +
+            userauth_test_dummies_samgr_stub_sources +
+            userauth_test_dfx_sources + [
+              "${user_auth_framework_path}/common/test/iam_fuzz_test.cpp",
+              "${user_auth_framework_path}/frameworks/native/common/attributes/src/attributes.cpp",
+            ] + [
+              "${user_auth_framework_path}/test/common/fakes/src/fake_callback_manager_impl.cpp",
+              "${user_auth_framework_path}/test/common/fakes/src/fake_remote_object.cpp",
+              "${user_auth_framework_path}/test/common/fakes/src/fake_system_ability_manager_client.cpp",
+              "${user_auth_framework_path}/test/common/fakes/src/fake_ipc_client_utils.cpp",
+              "cases/co_auth_client_fuzzer.cpp",
+              "cases/co_auth_stub_fuzzer.cpp",
+              "cases/event_listener_callback_proxy_fuzzer.cpp",
+              "cases/event_listener_callback_service_fuzzer.cpp",
+              "cases/executor_callback_proxy_fuzzer.cpp",
+              "cases/executor_callback_service_fuzzer.cpp",
+              "cases/executor_messenger_stub_fuzzer.cpp",
+              "cases/iam_callback_proxy_fuzzer.cpp",
+              "cases/idm_get_cred_info_callback_proxy_fuzzer.cpp",
+              "cases/launch_service_list_callback_proxy_fuzzer.cpp",
+              "cases/remote_auth_callback_proxy_fuzzer.cpp",
+              "cases/remote_auth_callback_service_fuzzer.cpp",
+              "cases/set_widget_param_callback_stub_fuzzer.cpp",
+              "cases/user_access_ctrl_client_fuzzer.cpp",
+              "cases/user_auth_callback_service_fuzzer.cpp",
+              "cases/user_auth_client_fuzzer.cpp",
+              "cases/user_auth_stub_fuzzer.cpp",
+              "cases/user_idm_client_fuzzer.cpp",
+              "cases/user_idm_stub_fuzzer.cpp",
+              "cases/user_launch_service_client_fuzzer.cpp",
+              "cases/userauthclient_fuzzer.cpp",
+            ]
+
+  # IDL-generated stub/proxy implementations the stub and proxy cases exercise. The client
+  # IPC source set does not compile them, so they are added here.
+  sources += [
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/co_auth_stub.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/event_listener_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/executor_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/executor_messenger_stub.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/iam_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/idm_get_cred_info_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/launch_service_list_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/remote_auth_callback_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/set_widget_param_callback_stub.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/user_auth_stub.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/user_idm_stub.cpp",
+  ]
+
+  deps = [
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client",
+
+    # generates the $root_gen_dir IDL stub/proxy sources listed above
+    "${user_auth_framework_path}/frameworks/native/ipc:auth_user_ipc_interface",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_fuzzer",
+    "${user_auth_framework_path}/test/common:iam_utils_fuzzer",
+  ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "ability_runtime:ability_context_native",
+    "ability_runtime:ability_manager",
+    "ability_runtime:abilitykit_native",
+    "ability_runtime:app_context",
+    "ability_runtime:napi_base_context",
+    "ability_runtime:ui_extension",
+    "access_token:libaccesstoken_sdk",
+    "ace_engine:ace_uicontent",
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "init:libbeget_proxy",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "libuv:uv",
+    "napi:ace_napi",
+    "node:node_header_notice",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+  ]
+
+  module_out_path = "useriam/user_auth_framework"
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
+}

@@ -25,7 +25,7 @@ namespace UserIam {
 namespace UserAuth {
 class CredentialInfoInterface {
 public:
-    virtual ~CredentialInfoInterface() = default;
+    virtual ~CredentialInfoInterface();
     virtual uint64_t GetCredentialId() const = 0;
     virtual int32_t GetUserId() const = 0;
     virtual uint64_t GetExecutorIndex() const = 0;
@@ -34,8 +34,8 @@ public:
     virtual uint32_t GetExecutorSensorHint() const = 0;
     virtual uint32_t GetExecutorMatcher() const = 0;
     virtual PinSubType GetAuthSubType() const = 0;
-    virtual bool GetAbandonFlag() const;
-    virtual int64_t GetValidPeriod() const;
+    virtual bool GetAbandonFlag() const = 0;
+    virtual int64_t GetValidPeriod() const = 0;
 };
 } // namespace UserAuth
 } // namespace UserIam

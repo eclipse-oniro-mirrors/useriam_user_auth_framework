@@ -61,6 +61,8 @@ public:
     }
 };
 
+IMPLEMENT_IAM_SINGLETON(LoadModeHandlerDynamic, LoadModeHandler);
+
 LoadModeHandlerDynamic::LoadModeHandlerDynamic()
 {
     IAM_LOGI("sa load mode is dynamic");
@@ -74,6 +76,8 @@ LoadModeHandlerDynamic::LoadModeHandlerDynamic()
         LoadModeHandler::GetInstance().OnEngineUnavailable();
     });
 }
+
+LoadModeHandlerDynamic::~LoadModeHandlerDynamic() = default;
 
 void LoadModeHandlerDynamic::SubscribeCredentialUpdatedListener()
 {

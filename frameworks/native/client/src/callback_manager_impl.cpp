@@ -19,6 +19,7 @@
 #include <mutex>
 
 #include "iam_logger.h"
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #define LOG_TAG "USER_AUTH_SDK"
@@ -27,20 +28,23 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class CallbackManagerImpl final : public CallbackManager, public NoCopyable {
+class CallbackManagerImpl final : public CallbackManager, public IamSingleton<CallbackManagerImpl>, public NoCopyable {
+    DECLARE_IAM_SINGLETON(CallbackManagerImpl);
+
 public:
+    using IamSingleton<CallbackManagerImpl>::GetInstance;
     void AddCallback(uintptr_t key, CallbackAction &action) override;
     void RemoveCallback(uintptr_t key) override;
     void OnServiceDeath() override;
 
 private:
     friend class CallbackManager;
-    CallbackManagerImpl() = default;
-    ~CallbackManagerImpl() override;
     std::mutex mutex_;
     std::map<uintptr_t, CallbackAction> callbackActionMap_;
 };
+IMPLEMENT_IAM_SINGLETON(CallbackManagerImpl);
 
+CallbackManagerImpl::CallbackManagerImpl() = default;
 CallbackManagerImpl::~CallbackManagerImpl()
 {
     IAM_LOGD("start");
@@ -75,8 +79,7 @@ void CallbackManagerImpl::OnServiceDeath()
 
 CallbackManager &CallbackManager::GetInstance()
 {
-    static CallbackManagerImpl impl;
-    return impl;
+    return CallbackManagerImpl::GetInstance();
 }
 } // namespace UserAuth
 } // namespace UserIam

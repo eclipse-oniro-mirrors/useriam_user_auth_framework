@@ -15,6 +15,8 @@
 
 #include "remote_connect_listener_manager.h"
 
+#include <memory>
+
 #include "iam_check.h"
 #include "iam_logger.h"
 
@@ -24,21 +26,22 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 namespace {
 const char *GLOBAL_CONNECTION_NAME = "GLOBAL";
 }
+
 bool RemoteConnectListenerManager::ListenerInfo::operator==(const ListenerInfo &other) const
 {
     bool compareRet = endPointName == other.endPointName &&
         (connectionName == other.connectionName || connectionName == GLOBAL_CONNECTION_NAME);
     return compareRet;
 }
+IMPLEMENT_IAM_SINGLETON(RemoteConnectListenerManager);
 
-RemoteConnectListenerManager &RemoteConnectListenerManager::GetInstance()
-{
-    static RemoteConnectListenerManager instance;
-    return instance;
-}
+RemoteConnectListenerManager::RemoteConnectListenerManager() = default;
+
+RemoteConnectListenerManager::~RemoteConnectListenerManager() = default;
 
 ResultCode RemoteConnectListenerManager::RegisterListener(const std::string &connectionName,
     const std::string &endPointName, const std::shared_ptr<ConnectionListener> &listener)

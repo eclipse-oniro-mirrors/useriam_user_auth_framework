@@ -35,7 +35,6 @@ class BaseContext : public ScheduleNodeCallback,
                     public Context,
                     public std::enable_shared_from_this<BaseContext>,
                     public ContextDeathRecipientManager,
-                    public ContextAppStateObserverManager,
                     public NoCopyable {
 public:
     BaseContext(const std::string &type, uint64_t contextId, bool needSubscribeAppState, bool isPrimaryContext,

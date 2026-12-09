@@ -24,23 +24,22 @@
 #include "refbase.h"
 
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 #include "iremote_auth_callback.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class RemoteAuthCallbackManager {
+class RemoteAuthCallbackManager : public IamSingleton<RemoteAuthCallbackManager> {
+    DECLARE_IAM_SINGLETON(RemoteAuthCallbackManager);
+
 public:
-    static RemoteAuthCallbackManager &GetInstance();
     int32_t AddRemoteAuthCallback(uint32_t tokenId, const sptr<IRemoteAuthCallback> &remoteAuthCallback);
     void DelRemoteAuthCallback(uint32_t tokenId);
     sptr<IRemoteAuthCallback> GetRemoteAuthCallback(uint32_t tokenId);
     std::string GetRemoteAuthCallerName(uint32_t tokenId);
 
 private:
-    RemoteAuthCallbackManager();
-    ~RemoteAuthCallbackManager() = default;
-
     std::unordered_map<uint32_t, sptr<IRemoteAuthCallback>> callbackMap_;
     std::unordered_map<uint32_t, sptr<IRemoteObject::DeathRecipient>> remoteDeathMap_;
     std::mutex mutex_;

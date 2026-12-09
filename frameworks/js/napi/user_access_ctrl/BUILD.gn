@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 
 ohos_shared_library("useraccessctrl") {
@@ -27,12 +28,12 @@ ohos_shared_library("useraccessctrl") {
 
   include_dirs = [
     "inc",
-    "../../../common/inc",
+    "${user_auth_framework_path}/frameworks/common/inc",
   ]
 
   sources = [
-    "../../../common/src/user_auth_helper.cpp",
-    "../user_auth/src/user_auth_napi_helper.cpp",
+    "${user_auth_framework_path}/frameworks/common/src/user_auth_helper.cpp",
+    "${user_auth_framework_path}/frameworks/js/napi/user_auth/src/user_auth_napi_helper.cpp",
     "src/user_access_ctrl_callback_v16.cpp",
     "src/user_access_ctrl_entry.cpp",
     "src/user_access_ctrl_instance_v16.cpp",
@@ -40,8 +41,8 @@ ohos_shared_library("useraccessctrl") {
   ]
 
   deps = [
-    "../../../native/client:userauth_client",
-    "../user_auth:userauth",
+    "${user_auth_framework_path}/frameworks/js/napi/user_auth:userauth",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client",
   ]
 
   external_deps = [
@@ -57,8 +58,8 @@ ohos_shared_library("useraccessctrl") {
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../../../../common:iam_log_config",
-    "../../../../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   relative_install_dir = "module/useriam"

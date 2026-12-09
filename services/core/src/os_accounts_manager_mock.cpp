@@ -15,19 +15,29 @@
 
 #include "os_accounts_manager.h"
 
-#include <singleton.h>
-
+#include "iam_singleton.h"
 #include "system_ability_listener.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class OsAccountsManagerImpl final : public OsAccountsManager, public Singleton<OsAccountsManagerImpl> {
+class OsAccountsManagerImpl final : public OsAccountsManager,
+    public IamSingleton<OsAccountsManagerImpl, OsAccountsManager> {
+    DECLARE_IAM_SINGLETON(OsAccountsManagerImpl, OsAccountsManager);
+
 public:
+#ifdef ENABLE_TEST
+    using IamSingleton<OsAccountsManagerImpl, OsAccountsManager>::ResetInstance;
+#endif
     void StartSubscribe() override;
     void OnOsAccountSaAdd() override;
     void OnOsAccountSaRemove() override;
 };
+
+IMPLEMENT_IAM_SINGLETON(OsAccountsManagerImpl, OsAccountsManager);
+
+OsAccountsManagerImpl::OsAccountsManagerImpl() = default;
+OsAccountsManagerImpl::~OsAccountsManagerImpl() = default;
 
 void OsAccountsManagerImpl::StartSubscribe()
 {
@@ -45,6 +55,13 @@ OsAccountsManager &OsAccountsManager::Instance()
 {
     return OsAccountsManagerImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void OsAccountsManager::ResetInstance()
+{
+    OsAccountsManagerImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

@@ -15,6 +15,8 @@
 
 #include "credential_updated_manager.h"
 
+#include <memory>
+
 #include "nlohmann/json.hpp"
 
 #include "event_listener_manager.h"
@@ -29,17 +31,18 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 namespace {
 const std::string USER_ID_KEY = "userId";
 const std::string AUTH_TYPE_KEY = "authType";
 const std::string CREDENTIAL_COUNT_KEY = "count";
 } // namespace
 
-CredentialUpdatedManager &CredentialUpdatedManager::GetInstance()
-{
-    static CredentialUpdatedManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(CredentialUpdatedManager);
+
+CredentialUpdatedManager::CredentialUpdatedManager() = default;
+
+CredentialUpdatedManager::~CredentialUpdatedManager() = default;
 
 void CredentialUpdatedManager::ProcessCredentialDeleted(const Deletion::DeleteParam &deletePara, uint64_t credentialId,
     AuthType authType)

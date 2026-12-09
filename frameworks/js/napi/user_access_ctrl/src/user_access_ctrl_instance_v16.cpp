@@ -87,7 +87,7 @@ bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
         IAM_LOGE("challenge is empty or too long:%{public}d", challengeStatus);
         std::string msgStr = "Parameter error. \"challenge\" must be non-empty and cannot exceed 32 bytes.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+                     UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
         return false;
     }
     napi_status tokenStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM1],
@@ -106,7 +106,7 @@ bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
         IAM_LOGE("scheduleToken is empty");
         std::string msgStr = "Parameter error. \"scheduledAuthToken\" must be non-empty.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
-        UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
+                     UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
         return false;
     }
     return true;
@@ -142,7 +142,7 @@ napi_value UserAccessCtrlInstanceV16::VerifyAuthToken(napi_env env, napi_callbac
         UserAuth::UserAuthResultCode::GENERAL_ERROR));
         return nullptr;
     }
-    UserAuth::UserAccessCtrlClientImpl::GetInstance().VerifyAuthToken(tokenIn, duration, callback_);
+    UserAuth::UserAccessCtrlClient::GetInstance().VerifyAuthToken(tokenIn, duration, callback_);
     return retPromise;
 }
 
@@ -175,7 +175,7 @@ napi_value UserAccessCtrlInstanceV16::RedeemScheduledAuthToken(napi_env env, nap
         UserAuth::UserAuthResultCode::GENERAL_ERROR));
         return nullptr;
     }
-    UserAuth::UserAccessCtrlClientImpl::GetInstance().RedeemScheduledAuthToken(challenge, scheduleToken, callback_);
+    UserAuth::UserAccessCtrlClient::GetInstance().RedeemScheduledAuthToken(challenge, scheduleToken, callback_);
     return retPromise;
 }
 } // namespace UserAccessCtrl

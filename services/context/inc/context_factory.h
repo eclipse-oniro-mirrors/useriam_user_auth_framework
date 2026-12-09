@@ -22,7 +22,7 @@
 #include <optional>
 #include <string>
 
-#include "singleton.h"
+#include "iam_singleton.h"
 #include "authentication_impl.h"
 #include "delete_impl.h"
 #include "enrollment_impl.h"
@@ -38,7 +38,9 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ContextFactory : public DelayedSingleton<ContextFactory> {
+class ContextFactory : public IamSingleton<ContextFactory> {
+    DECLARE_IAM_SINGLETON(ContextFactory);
+
 public:
     struct AuthProfile {
         int32_t pinSubType {0};

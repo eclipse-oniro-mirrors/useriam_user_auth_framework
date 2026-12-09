@@ -18,6 +18,7 @@
 
 #include <mutex>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "iuser_auth.h"
@@ -27,10 +28,12 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class UserLaunchServiceImpl final : public UserLaunchServiceClient, NoCopyable {
-public:
-    static UserLaunchServiceImpl &Instance();
+class UserLaunchServiceImpl final
+    : public UserLaunchServiceClient, public IamSingleton<UserLaunchServiceImpl>, NoCopyable {
+    DECLARE_IAM_SINGLETON(UserLaunchServiceImpl);
 
+public:
+    using IamSingleton<UserLaunchServiceImpl>::GetInstance;
     void RegisterLaunchService(const std::vector<LaunchServiceRegisterInfo> &serviceList,
         const std::shared_ptr<LaunchServiceListCallback> &callback) override;
     void UnRegisterLaunchService(int32_t uid, const std::optional<LaunchServiceKey> &key,
@@ -48,8 +51,6 @@ public:
 
 private:
     friend class UserLaunchServiceClient;
-    UserLaunchServiceImpl() = default;
-    ~UserLaunchServiceImpl() override = default;
 
     class UserLaunchServiceDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:

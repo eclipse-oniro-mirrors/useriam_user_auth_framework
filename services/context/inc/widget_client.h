@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "authentication_impl.h"
+#include "iam_singleton.h"
 #include "imodal_callback.h"
 #include "iwidget_callback.h"
 #include "widget_json.h"
@@ -30,10 +31,10 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class WidgetClient {
+class WidgetClient : public IamSingleton<WidgetClient> {
+    DECLARE_IAM_SINGLETON(WidgetClient);
+
 public:
-    static WidgetClient &Instance();
-    ~WidgetClient();
     // sets
     void SetWidgetSchedule(uint64_t contextId, const std::shared_ptr<WidgetScheduleNode> &schedule);
     void SetWidgetParam(const WidgetParamInner &param);
@@ -63,7 +64,6 @@ public:
     void SetCallingBundleName(const std::string &callingBundleName);
 
 private:
-    WidgetClient() = default;
     void SendCommand(const WidgetCommand &command);
     bool GetAuthTypeList(const WidgetNotice &notice, std::vector<AuthType> &authTypeList);
     bool IsValidNoticeType(const WidgetNotice &notice);

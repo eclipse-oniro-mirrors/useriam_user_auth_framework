@@ -14,6 +14,9 @@
  */
 
 #include "remote_connect_manager.h"
+
+#include <memory>
+
 #include "iam_logger.h"
 
 #define LOG_TAG "USER_AUTH_SA"
@@ -22,12 +25,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(RemoteConnectionManager);
 
-RemoteConnectionManager &RemoteConnectionManager::GetInstance()
-{
-    static RemoteConnectionManager instance;
-    return instance;
-}
+RemoteConnectionManager::RemoteConnectionManager() = default;
+
+RemoteConnectionManager::~RemoteConnectionManager() = default;
 
 ResultCode RemoteConnectionManager::OpenConnection(const std::string &connectionName,
     std::string remoteNetworkId, uint32_t tokenId)

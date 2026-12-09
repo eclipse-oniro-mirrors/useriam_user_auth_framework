@@ -32,11 +32,11 @@ namespace {
 static const std::string USER_AUTH_PACKAGE_NAME = "ohos.useriam";
 }
 
-DeviceManagerUtil &DeviceManagerUtil::GetInstance()
-{
-    static DeviceManagerUtil instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(DeviceManagerUtil);
+
+DeviceManagerUtil::DeviceManagerUtil() = default;
+
+DeviceManagerUtil::~DeviceManagerUtil() = default;
 
 bool DeviceManagerUtil::GetUdidByNetworkId(const std::string &networkId, std::string &udid)
 {

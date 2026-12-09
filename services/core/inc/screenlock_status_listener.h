@@ -24,6 +24,7 @@
 #include "iam_check.h"
 #include "iam_common_defines.h"
 #include "iam_ptr.h"
+#include "iam_singleton.h"
 #include "system_ability_listener.h"
 
 namespace OHOS {
@@ -42,16 +43,13 @@ public:
     void OnReceiveEvent(const CommonEventData &data) override;
 };
 
-class ScreenlockStatusListenerManager {
-public:
-    static ScreenlockStatusListenerManager &GetInstance();
+class ScreenlockStatusListenerManager : public IamSingleton<ScreenlockStatusListenerManager> {
+    DECLARE_IAM_SINGLETON(ScreenlockStatusListenerManager);
 
+public:
     ResultCode RegisterCommonEventListener();
 
 private:
-    ScreenlockStatusListenerManager() = default;
-    ~ScreenlockStatusListenerManager() = default;
-
     void RegisterScreenLockedCallback();
     void UnRegisterScreenLockedCallback();
     void SyncScreenlockStatus();

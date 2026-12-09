@@ -27,6 +27,12 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(SocketFactory);
+
+SocketFactory::SocketFactory() = default;
+
+SocketFactory::~SocketFactory() = default;
+
 std::shared_ptr<BaseSocket> SocketFactory::CreateClientSocket(const int32_t socketId, const std::string &connectionName,
     const std::string &networkId)
 {

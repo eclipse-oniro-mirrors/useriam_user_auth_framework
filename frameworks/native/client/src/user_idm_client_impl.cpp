@@ -32,6 +32,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(UserIdmClientImpl);
+
 std::vector<uint8_t> UserIdmClientImpl::OpenSession(int32_t userId)
 {
     IAM_LOGI("start, userId:%{public}d", userId);
@@ -496,18 +498,17 @@ void UserIdmClientImpl::UserIdmImplDeathRecipient::OnRemoteDied(const wptr<IRemo
         return;
     }
     CallbackManager::GetInstance().OnServiceDeath();
-    UserIdmClientImpl::Instance().ResetProxy(remote);
-}
-
-UserIdmClientImpl &UserIdmClientImpl::Instance()
-{
-    static UserIdmClientImpl impl;
-    return impl;
+    UserIdmClientImpl::GetInstance().ResetProxy(remote);
 }
 
 UserIdmClient &UserIdmClient::GetInstance()
 {
-    return UserIdmClientImpl::Instance();
+    return UserIdmClientImpl::GetInstance();
+}
+
+UserIdmClientImpl &UserIdmClientImpl::Instance()
+{
+    return UserIdmClientImpl::GetInstance();
 }
 } // namespace UserAuth
 } // namespace UserIam

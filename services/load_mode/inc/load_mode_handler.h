@@ -24,6 +24,9 @@ namespace UserAuth {
 class LoadModeHandler {
 public:
     static LoadModeHandler &GetInstance();
+#ifdef ENABLE_TEST
+    static void ResetInstance();
+#endif
 
     virtual void OnFwkReady() = 0;
     virtual void OnExecutorRegistered(AuthType authType, ExecutorRole executorRole) = 0;

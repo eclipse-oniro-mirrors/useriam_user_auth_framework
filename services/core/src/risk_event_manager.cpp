@@ -15,6 +15,8 @@
 
 #include "risk_event_manager.h"
 
+#include <memory>
+
 #include "system_ability_definition.h"
 #include "system_ability.h"
 
@@ -31,11 +33,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-RiskEventManager &RiskEventManager::GetInstance()
-{
-    static RiskEventManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(RiskEventManager);
+
+RiskEventManager::RiskEventManager() = default;
+
+RiskEventManager::~RiskEventManager() = default;
 
 void RiskEventManager::SetRiskEventPropertyForAuthType(int32_t userId,
     const AuthType authType, EventType event)

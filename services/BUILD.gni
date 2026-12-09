@@ -11,8 +11,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
-import("../user_auth_framework.gni")
 
 userauth_services_include_dirs = [
   "base/inc",
@@ -24,22 +24,23 @@ userauth_services_include_dirs = [
   "ipc/inc",
   "load_mode/inc",
   "remote_connect/inc",
-  "../frameworks/common/inc",
-  "../interfaces/inner_api",
+  "${user_auth_framework_path}/frameworks/common/inc",
+  "${user_auth_framework_path}/interfaces/inner_api",
 ]
 
 userauth_services_sources = [
+  "${user_auth_framework_path}/frameworks/common/src/user_auth_helper.cpp",
   "base/src/callback_death_recipient.cpp",
   "base/src/finite_state_machine_builder.cpp",
   "base/src/finite_state_machine_impl.cpp",
+  "base/src/iam_event_dispatcher.cpp",
   "base/src/thread_handler_impl.cpp",
   "base/src/thread_handler_manager.cpp",
   "base/src/thread_handler_singleton_impl.cpp",
-  "base/src/iam_event_dispatcher.cpp",
   "context/src/auth_widget_helper.cpp",
   "context/src/base_context.cpp",
-  "context/src/context_appstate_observer.cpp",
   "context/src/context_admission_policy.cpp",
+  "context/src/context_appstate_observer.cpp",
   "context/src/context_callback_impl.cpp",
   "context/src/context_death_recipient.cpp",
   "context/src/context_factory.cpp",
@@ -71,7 +72,6 @@ userauth_services_sources = [
   "core/src/enrolled_info_impl.cpp",
   "core/src/enrollment_impl.cpp",
   "core/src/event_listener_manager.cpp",
-  "core/src/user_recognition_state_manager.cpp",
   "core/src/identification_impl.cpp",
   "core/src/ipc_common.cpp",
   "core/src/remote_auth_callback_manager.cpp",
@@ -90,6 +90,7 @@ userauth_services_sources = [
   "core/src/update_pin_param_impl.cpp",
   "core/src/user_idm_database_impl.cpp",
   "core/src/user_info_impl.cpp",
+  "core/src/user_recognition_state_manager.cpp",
   "core/src/widget_schedule_node_impl.cpp",
   "ipc/src/co_auth_service.cpp",
   "ipc/src/executor_messenger_service.cpp",
@@ -99,20 +100,19 @@ userauth_services_sources = [
   "ipc/src/user_auth_service.cpp",
   "ipc/src/user_auth_service_global_config.cpp",
   "ipc/src/user_auth_service_helper.cpp",
-  "ipc/src/user_launch_service.cpp",
   "ipc/src/user_auth_service_token.cpp",
   "ipc/src/user_idm_service.cpp",
   "ipc/src/user_idm_service_restore.cpp",
+  "ipc/src/user_launch_service.cpp",
   "load_mode/src/load_mode_handler.cpp",
-  "../frameworks/common/src/user_auth_helper.cpp",
 ]
 
 userauth_services_deps = [
-  "../common:iam_utils",
-  "../frameworks/native/client:userauth_client",
-  "../frameworks/native/common:attributes",
-  "../frameworks/native/common:dfx",
-  "../frameworks/native/ipc:userauth_service_ipc",
+  "${user_auth_framework_path}/common:iam_utils",
+  "${user_auth_framework_path}/frameworks/native/client:userauth_client",
+  "${user_auth_framework_path}/frameworks/native/common:attributes",
+  "${user_auth_framework_path}/frameworks/native/common:dfx",
+  "${user_auth_framework_path}/frameworks/native/ipc:userauth_service_ipc",
 ]
 
 userauth_services_external_deps = [
@@ -136,9 +136,9 @@ userauth_services_external_deps = [
   "init:libbegetutil",
   "ipc:ipc_core",
   "ipc:ipc_single",
+  "libuv:uv",
   "napi:ace_napi",
   "node:node_header_notice",
-  "libuv:uv",
   "safwk:system_ability_fwk",
   "samgr:samgr_proxy",
 ]
@@ -154,9 +154,7 @@ if (user_auth_framework_enable_dynamic_load) {
   ]
   userauth_services_defines += [ "ENABLE_DYNAMIC_LOAD" ]
 } else {
-  userauth_services_sources += [
-    "load_mode/src/load_mode_handler_default.cpp",
-  ]
+  userauth_services_sources += [ "load_mode/src/load_mode_handler_default.cpp" ]
 }
 
 # remote_connect conditional
@@ -188,14 +186,14 @@ if (user_auth_framework_enable_dynamic_load) {
 }
 
 # os_account conditional
-userauth_services_has_os_account_part = !defined(global_parts_info) ||
-    defined(global_parts_info.account_os_account)
+userauth_services_has_os_account_part =
+    !defined(global_parts_info) || defined(global_parts_info.account_os_account)
 
 if (userauth_services_has_os_account_part) {
   userauth_services_sources += [ "core/src/os_accounts_manager_impl.cpp" ]
   userauth_services_external_deps += [
-    "os_account:os_account_innerkits",
     "os_account:authorization_innerkits",
+    "os_account:os_account_innerkits",
   ]
 } else {
   userauth_services_sources += [ "core/src/os_accounts_manager_mock.cpp" ]
@@ -227,13 +225,13 @@ if (window_manager_use_sceneboard) {
 }
 
 # notification conditional
-userauth_services_has_notification = !defined(global_parts_info) ||
+userauth_services_has_notification =
+    !defined(global_parts_info) ||
     defined(global_parts_info.notification_common_event_service)
 
 if (userauth_services_has_notification) {
   userauth_services_sources += [ "core/src/publish_event_adapter.cpp" ]
-  userauth_services_external_deps +=
-      [ "common_event_service:cesfwk_innerkits" ]
+  userauth_services_external_deps += [ "common_event_service:cesfwk_innerkits" ]
 } else {
   userauth_services_sources += [ "core/src/publish_event_adapter_mock.cpp" ]
 }

@@ -21,6 +21,7 @@
 #include "user_auth_client_defines.h"
 #include "user_idm_client_defines.h"
 #include "event_listener_callback_stub.h"
+#include "iam_singleton.h"
 #include <map>
 #include <mutex>
 #include <set>
@@ -66,15 +67,19 @@ private:
     };
 };
 
-class AuthEventListenerManager : public EventListenerManager {
+class AuthEventListenerManager : public EventListenerManager,
+    public IamSingleton<AuthEventListenerManager> {
+    DECLARE_IAM_SINGLETON(AuthEventListenerManager);
+
 public:
-    static AuthEventListenerManager &GetInstance();
     void OnNotifyAuthSuccessEvent(int32_t userId, AuthType authType, const AuthSuccessEventInfo &eventInfo);
 };
 
-class CredChangeEventListenerManager : public EventListenerManager {
+class CredChangeEventListenerManager : public EventListenerManager,
+    public IamSingleton<CredChangeEventListenerManager> {
+    DECLARE_IAM_SINGLETON(CredChangeEventListenerManager);
+
 public:
-    static CredChangeEventListenerManager &GetInstance();
     void OnNotifyCredChangeEvent(int32_t userId, AuthType authType, CredChangeEventType eventType,
         const CredChangeEventInfo &changeInfo);
 };

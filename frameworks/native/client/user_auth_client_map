@@ -15,7 +15,9 @@
     global:
     extern "C++" {
         OHOS::UserIam::UserAuth::CoAuthClient::*;
+        OHOS::UserIam::UserAuth::IamSingleton*::GetInstance*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::Instance*;
+        OHOS::UserIam::UserAuth::UserAuthClientImpl::CancelAuthentication*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::BeginNorthAuthentication*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::BeginWidgetAuth*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::GetVersion*;

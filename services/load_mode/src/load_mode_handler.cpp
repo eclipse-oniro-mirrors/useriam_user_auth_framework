@@ -16,6 +16,7 @@
 #include "load_mode_handler.h"
 
 #include "iam_logger.h"
+#include "iam_singleton.h"
 
 #ifdef ENABLE_DYNAMIC_LOAD
 #include "load_mode_handler_dynamic.h"
@@ -29,16 +30,25 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+namespace {
+#ifdef ENABLE_DYNAMIC_LOAD
+using LoadModeHandlerImpl = LoadModeHandlerDynamic;
+#else
+using LoadModeHandlerImpl = LoadModeHandlerDefault;
+#endif
+} // namespace
+
 LoadModeHandler &LoadModeHandler::GetInstance()
 {
-#ifdef ENABLE_DYNAMIC_LOAD
-    static LoadModeHandlerDynamic instance;
-#else
-    static LoadModeHandlerDefault instance;
-#endif
-
-    return instance;
+    return LoadModeHandlerImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void LoadModeHandler::ResetInstance()
+{
+    LoadModeHandlerImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

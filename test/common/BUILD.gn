@@ -1,0 +1,134 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
+import("//build/ohos.gni")
+
+# Compile-and-include baseline shared by every in-repo test binary: test
+# escapes, coverage instrumentation and the stand-in include paths. Configs
+# are appended last by the targets so target-local include_dirs keep
+# precedence.
+
+config("ut_common_config") {
+  cflags = [
+    "-DENABLE_TEST",
+    "-Dprivate=public",
+    "-Dprotected=public",
+  ]
+  cflags += user_auth_framework_coverage_cflags
+  ldflags = user_auth_framework_coverage_ldflags
+  include_dirs = [
+    "${user_auth_framework_path}/test/common/mocks/inc",
+    "${user_auth_framework_path}/test/common/fakes/inc",
+    "${user_auth_framework_path}/test/common/dummies/inc",
+    "${user_auth_framework_path}/test/common/shadow/inc",
+    "${user_auth_framework_path}/common/utils",
+    "${user_auth_framework_path}/test/fuzztest/common_fuzzer/inc",
+    "${user_auth_framework_path}/common/logs",
+    "${user_auth_framework_path}/test",
+  ]
+}
+
+config("fuzz_common_config") {
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+    "-Dprivate=public",
+    "-Dprotected=public",
+  ]
+  cflags += user_auth_framework_coverage_cflags
+  ldflags = user_auth_framework_coverage_ldflags
+  include_dirs = [
+    "${user_auth_framework_path}/test/common/mocks/inc",
+    "${user_auth_framework_path}/test/common/fakes/inc",
+    "${user_auth_framework_path}/test/common/dummies/inc",
+    "${user_auth_framework_path}/test/common/shadow/inc",
+    "${user_auth_framework_path}/common/utils",
+    "${user_auth_framework_path}/test/fuzztest/common_fuzzer/inc",
+    "${user_auth_framework_path}/common/logs",
+    "${user_auth_framework_path}/test",
+    "${user_auth_framework_path}/test/fuzztest/common_fuzzer/inc",
+  ]
+}
+
+# Test-only mirror of common:iam_utils with the deterministic runtime (fake
+# parameter table, fake relative timer, FIFO thread handler, no-op XCollie).
+# system_ability_listener is left to the consumer (real in UTs, mock in fuzz).
+_iam_utils_fake_sources = [
+  "${user_auth_framework_path}/common/utils/iam_time.cpp",
+  "${user_auth_framework_path}/common/utils/system_param_manager.cpp",
+  "${user_auth_framework_path}/common/utils/xcollie_helper.cpp",
+  "dummies/src/dummy_xcollie.cpp",
+  "fakes/src/fake_parameter.cpp",
+  "fakes/src/fake_relative_timer.cpp",
+  "fakes/src/fake_thread_handler.cpp",
+]
+
+ohos_source_set("iam_utils_fake") {
+  testonly = true
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  include_dirs = [ "${user_auth_framework_path}/services/base/inc" ]
+  sources = _iam_utils_fake_sources
+  configs = [ ":ut_common_config" ]
+  public_configs = [
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
+  ]
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "hicollie:libhicollie",
+    "hilog:libhilog",
+    "init:libbegetutil",
+  ]
+
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
+}
+
+# Same sources without CFI for the fuzz binaries, which carry no CFI runtime;
+# the name matches the product sanitizer whitelist entry ("iam_utils_fuzzer").
+ohos_source_set("iam_utils_fuzzer") {
+  testonly = true
+  branch_protector_ret = "pac_ret"
+  include_dirs = [ "${user_auth_framework_path}/services/base/inc" ]
+  sources = _iam_utils_fake_sources
+  defines = [ "ENABLE_TEST" ]
+  configs = [ ":fuzz_common_config" ]
+  public_configs = [
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
+  ]
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "hicollie:libhicollie",
+    "hilog:libhilog",
+    "init:libbegetutil",
+  ]
+
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
+}

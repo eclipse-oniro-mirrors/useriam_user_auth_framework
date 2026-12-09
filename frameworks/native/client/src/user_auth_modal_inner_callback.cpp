@@ -53,7 +53,7 @@ bool UserAuthModalInnerCallback::IsModalDestroy()
 void UserAuthModalInnerCallback::CancelAuthentication(uint64_t contextId, int32_t cancelReason)
 {
     // cancel for failed
-    int32_t code = UserAuthNapiClientImpl::Instance().CancelAuthentication(contextId, cancelReason);
+    int32_t code = UserAuthNapiClientImpl::GetInstance().CancelAuthentication(contextId, cancelReason);
     IAM_LOGI("CancelAuthentication, code: %{public}d, contextId: ****%{public}hx", code,
         static_cast<uint16_t>(contextId));
 }

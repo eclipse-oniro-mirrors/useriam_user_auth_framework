@@ -1,0 +1,130 @@
+# Copyright (C) 2022-2023 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//base/useriam/user_auth_framework/test/test_common.gni")
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("iam_client_test") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
+  }
+  branch_protector_ret = "pac_ret"
+
+  include_dirs = [
+    "inc",
+    "dummies/inc",
+    "fakes/inc",
+    "mocks/inc",
+    "${user_auth_framework_path}/test/unittest/services/mocks/inc",
+    "${user_auth_framework_path}/frameworks/common/inc",
+    "${user_auth_framework_path}/frameworks/native/client/inc",
+    "${user_auth_framework_path}/services/engine/pub_inc",
+  ]
+
+  # ipc_client_utils is replaced by the local mock here.
+  sources = filter_exclude(userauth_test_client_sources,
+                           [ "*client/src/ipc_client_utils.cpp" ]) +
+            userauth_test_dummies_samgr_client_sources +
+            userauth_test_dummies_samgr_stub_sources +
+            userauth_test_dfx_sources +
+            [
+              "cases/attributes_test.cpp",
+              "cases/auth_message_impl_test.cpp",
+              "cases/callback_manager_impl_test.cpp",
+              "cases/co_auth_client_test.cpp",
+              "cases/co_auth_proxy_test.cpp",
+              "cases/event_listener_callback_manager_test.cpp",
+              "cases/event_listener_callback_proxy_test.cpp",
+              "cases/event_listener_callback_service_test.cpp",
+              "cases/executor_callback_proxy_test.cpp",
+              "cases/executor_callback_service_test.cpp",
+              "cases/executor_messenger_client_test.cpp",
+              "cases/executor_messenger_proxy_test.cpp",
+              "cases/get_executor_property_callback_proxy_test.cpp",
+              "cases/iam_callback_proxy_test.cpp",
+              "cases/idm_get_cred_info_callback_proxy_test.cpp",
+              "cases/idm_get_secure_user_info_callback_proxy_test.cpp",
+              "cases/launch_service_callback_proxy_test.cpp",
+              "cases/launch_service_list_callback_proxy_test.cpp",
+              "cases/modal_callback_proxy_test.cpp",
+              "cases/modal_callback_service_test.cpp",
+              "cases/remote_auth_callback_proxy_test.cpp",
+              "cases/remote_auth_callback_service_test.cpp",
+              "cases/set_executor_property_callback_proxy_test.cpp",
+              "cases/set_widget_param_callback_proxy_test.cpp",
+              "cases/set_widget_param_callback_test.cpp",
+              "cases/user_access_ctrl_callback_service_test.cpp",
+              "cases/user_access_ctrl_client_test.cpp",
+              "cases/user_auth_callback_service_test.cpp",
+              "cases/user_auth_client_test.cpp",
+              "cases/user_auth_napi_client_test.cpp",
+              "cases/user_idm_callback_service_test.cpp",
+              "cases/user_idm_client_test.cpp",
+              "cases/user_launch_service_callback_service_test.cpp",
+              "cases/user_launch_service_client_test.cpp",
+              "cases/user_recognition_callback_proxy_test.cpp",
+              "cases/user_recognition_callback_service_test.cpp",
+              "cases/verify_token_callback_proxy_test.cpp",
+              "cases/widget_callback_proxy_test.cpp",
+              "cases/widget_callback_service_test.cpp",
+              "mocks/src/mock_ipc_client_utils.cpp",
+            ]
+
+  configs = [
+    "${user_auth_framework_path}/test/common:ut_common_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
+    "${user_auth_framework_path}/frameworks/native/common:dfx_config",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_config",
+  ]
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  deps = [
+    "${user_auth_framework_path}/frameworks/native/common:attributes",
+    "${user_auth_framework_path}/frameworks/native/ipc:iam_inner_api",
+    "${user_auth_framework_path}/test/common:iam_utils_fake",
+  ]
+
+  external_deps = [
+    "ability_runtime:ability_context_native",
+    "ability_runtime:ability_manager",
+    "ability_runtime:abilitykit_native",
+    "ability_runtime:app_context",
+    "ability_runtime:napi_base_context",
+    "ability_runtime:ui_extension",
+    "access_token:libaccesstoken_sdk",
+    "ace_engine:ace_uicontent",
+    "c_utils:utils",
+    "googletest:gmock",
+    "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "init:libbeget_proxy",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "libuv:uv",
+    "napi:ace_napi",
+    "node:node_header_notice",
+    "samgr:samgr_proxy",
+  ]
+
+  module_out_path = "useriam/user_auth_framework"
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
+}

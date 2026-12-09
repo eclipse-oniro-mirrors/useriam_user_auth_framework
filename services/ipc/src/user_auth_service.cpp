@@ -1765,7 +1765,7 @@ int32_t UserAuthService::Notice(int32_t noticeType, const std::string &eventData
         IAM_LOGE("failed to check permission");
         return ResultCode::CHECK_PERMISSION_FAILED;
     }
-    return WidgetClient::Instance().OnNotice(static_cast<NoticeType>(noticeType), eventData);
+    return WidgetClient::GetInstance().OnNotice(static_cast<NoticeType>(noticeType), eventData);
 }
 
 int32_t UserAuthService::RegisterWidgetCallback(int32_t version, const sptr<IWidgetCallback> &widgetCallback)
@@ -1791,8 +1791,8 @@ int32_t UserAuthService::RegisterWidgetCallback(int32_t version, const sptr<IWid
         IAM_LOGE("callback is nullptr");
         return ResultCode::INVALID_PARAMETERS;
     }
-    WidgetClient::Instance().SetWidgetCallback(widgetCallback);
-    WidgetClient::Instance().SetAuthTokenId(tokenId);
+    WidgetClient::GetInstance().SetWidgetCallback(widgetCallback);
+    WidgetClient::GetInstance().SetAuthTokenId(tokenId);
     return ResultCode::SUCCESS;
 }
 

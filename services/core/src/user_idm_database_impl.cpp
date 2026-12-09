@@ -23,6 +23,7 @@
 #include "user_auth_engine.h"
 #include "iam_para2str.h"
 #include "iam_ptr.h"
+#include "iam_singleton.h"
 #include "iam_hitrace_helper.h"
 #include "iam_common_defines.h"
 
@@ -32,6 +33,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(UserIdmDatabaseImpl, UserIdmDatabase);
+
+UserIdmDatabaseImpl::UserIdmDatabaseImpl() = default;
+UserIdmDatabaseImpl::~UserIdmDatabaseImpl() = default;
+
 int32_t UserIdmDatabaseImpl::GetSecUserInfo(int32_t userId, std::shared_ptr<SecureUserInfoInterface> &secUserInfo)
 {
     std::vector<EnrolledInfo> enrolledInfoVector;
@@ -213,31 +219,20 @@ int32_t UserIdmDatabaseImpl::GetLatestEnrollmentTime(int32_t userId, AuthType au
     return SUCCESS;
 }
 
-#ifdef IAM_TEST_ENABLE
-namespace {
-// Test-only override for UserIdmDatabase::Instance(); nullptr means use the real singleton.
-// Production code never touches this pointer.
-UserIdmDatabase *g_testingInstance = nullptr;
-} // namespace
-
+#ifdef ENABLE_TEST
 void UserIdmDatabase::SetInstanceForTesting(UserIdmDatabase *instance)
 {
-    g_testingInstance = instance;
+    UserIdmDatabaseImpl::SetInstanceForTesting(instance);
 }
 
 void UserIdmDatabase::ResetInstanceForTesting()
 {
-    g_testingInstance = nullptr;
+    UserIdmDatabaseImpl::ResetInstance();
 }
 #endif
 
 UserIdmDatabase &UserIdmDatabase::Instance()
 {
-#ifdef IAM_TEST_ENABLE
-    if (g_testingInstance != nullptr) {
-        return *g_testingInstance;
-    }
-#endif
     return UserIdmDatabaseImpl::GetInstance();
 }
 } // namespace UserAuth

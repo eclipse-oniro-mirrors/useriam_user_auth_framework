@@ -24,21 +24,21 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(SystemParamManager);
+
+SystemParamManager::SystemParamManager() = default;
+
+SystemParamManager::~SystemParamManager() = default;
+
 namespace {
 void OnParamChg(const char *key, const char *value, void *context)
 {
     IF_FALSE_LOGE_AND_RETURN(key != nullptr);
     IF_FALSE_LOGE_AND_RETURN(value != nullptr);
+
     SystemParamManager::GetInstance().OnParamChange(std::string(key), std::string(value));
 }
 } // namespace
-
-SystemParamManager &SystemParamManager::GetInstance()
-{
-    static SystemParamManager instance;
-    return instance;
-}
-
 std::string SystemParamManager::GetParam(const std::string &key, const std::string &defaultValue)
 {
     constexpr uint32_t maxValueLen = 128;

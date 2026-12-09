@@ -76,7 +76,7 @@ const std::string TO_PORTRAIT = "90";
 const std::string TO_INVERTED = "180";
 const std::string TO_PORTRAIT_INVERTED = "270";
 const std::string SUPPORT_FOLLOW_CALLER_UI = "const.useriam.authWidget.supportFollowCallerUi";
-#ifndef IAM_TEST_ENABLE
+#ifndef ENABLE_TEST
 static constexpr uint32_t TERMINATE_TIMER_LEN_MS = 3000;
 #else
 static constexpr uint32_t TERMINATE_TIMER_LEN_MS = 1000;
@@ -95,7 +95,7 @@ WidgetContext::WidgetContext(uint64_t contextId, const ContextFactory::AuthWidge
     callback->SetTraceIsWidgetAuth(true);
     AddDeathRecipient(callerCallback_, contextId_);
     if (!para.isBackgroundApplication) {
-        SubscribeAppState(contextId_, callerCallback_);
+        ContextAppStateObserverManager::GetInstance().SubscribeAppState(contextId_, callerCallback_);
     }
     LoadConfigJsonBuffer(jsonBuf_);
 }
@@ -105,7 +105,7 @@ WidgetContext::~WidgetContext()
     IAM_LOGD("release WidgetContext");
     StopOnTerminateTimer();
     RemoveDeathRecipient(callerCallback_);
-    UnSubscribeAppState(contextId_);
+    ContextAppStateObserverManager::GetInstance().UnSubscribeAppState(contextId_);
     UninitFaceAlgo();
 }
 
@@ -328,7 +328,7 @@ std::shared_ptr<Context> WidgetContext::BuildTask(const std::vector<uint8_t> &ch
         ReportChildError(widgetCallback, iamCallback, reason);
     });
     IF_FALSE_LOGE_AND_RETURN_VAL(callerCallback_ != nullptr, nullptr);
-    uint32_t tokenId = WidgetClient::Instance().GetAuthTokenId();
+    uint32_t tokenId = WidgetClient::GetInstance().GetAuthTokenId();
     IAM_LOGI("Real userId: %{public}d, Real tokenId: %{public}s", para_.userId,
         GET_MASKED_STRING(tokenId).c_str());
     iamCallback = new (std::nothrow) WidgetContextCallbackImpl(weak_from_this(), static_cast<int32_t>(authType));
@@ -373,11 +373,11 @@ bool WidgetContext::OnStart()
     }
     IF_FALSE_LOGE_AND_RETURN_VAL(schedule_ != nullptr, false);
     isDirectAuth_ = IsSingleCompanionDeviceAuth();
-    WidgetClient::Instance().SetWidgetParam(para_.widgetParam);
-    WidgetClient::Instance().SetAuthTypeList(para_.authTypeList);
-    WidgetClient::Instance().SetWidgetSchedule(GetContextId(), schedule_);
-    WidgetClient::Instance().SetChallenge(para_.challenge);
-    WidgetClient::Instance().SetCallingBundleName(GetCallingBundleName());
+    WidgetClient::GetInstance().SetWidgetParam(para_.widgetParam);
+    WidgetClient::GetInstance().SetAuthTypeList(para_.authTypeList);
+    WidgetClient::GetInstance().SetWidgetSchedule(GetContextId(), schedule_);
+    WidgetClient::GetInstance().SetChallenge(para_.challenge);
+    WidgetClient::GetInstance().SetCallingBundleName(GetCallingBundleName());
     InitSessionProfiles();
     if (isDirectAuth_) {
         IAM_LOGI("direct auth mode, skip widget UI, authTypeList size: %{public}zu",
@@ -415,7 +415,7 @@ bool WidgetContext::OnStop()
 {
     IAM_LOGI("%{public}s start", description_.c_str());
     End(ResultCode::CANCELED);
-    WidgetClient::Instance().ClearSchedule(contextId_);
+    WidgetClient::GetInstance().ClearSchedule(contextId_);
     return true;
 }
 
@@ -437,7 +437,7 @@ void WidgetContext::OnChildAuthResult(int32_t resultCode, int32_t authType, cons
         IAM_LOGI("get freezingTime failed.");
     }
     AuthType authTypeTmp = static_cast<AuthType>(authType);
-    WidgetClient::Instance().ReportWidgetResult(resultCode, authTypeTmp, freezingTime, remainTimes,
+    WidgetClient::GetInstance().ReportWidgetResult(resultCode, authTypeTmp, freezingTime, remainTimes,
         para_.skipLockedBiometricAuth, contextId_, para_.challenge);
     IF_FALSE_LOGE_AND_RETURN(callerCallback_ != nullptr);
     callerCallback_->SetTraceAuthType(authTypeTmp);
@@ -453,7 +453,7 @@ void WidgetContext::OnChildAuthTip(int32_t tipType, int32_t authType, const Attr
     std::vector<uint8_t> tipInfo;
     bool getTipInfoRet = extraInfo.GetUint8ArrayValue(Attributes::ATTR_EXTRA_INFO, tipInfo);
     IF_FALSE_LOGE_AND_RETURN(getTipInfoRet);
-    WidgetClient::Instance().ReportWidgetTip(tipType, static_cast<AuthType>(authType), tipInfo,
+    WidgetClient::GetInstance().ReportWidgetTip(tipType, static_cast<AuthType>(authType), tipInfo,
         para_.skipLockedBiometricAuth, contextId_);
     ProcAuthTipInfo(tipType, static_cast<AuthType>(authType), tipInfo);
 }
@@ -685,9 +685,6 @@ int32_t WidgetContext::ConnectExtensionAbility(const AAFwk::Want &want, const st
     }
 
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-#ifdef IAM_TEST_ENABLE
-    return SUCCESS;
-#endif
     auto ret = AAFwk::ExtensionManagerClient::GetInstance().ConnectServiceExtensionAbility(want, connection_, nullptr,
         DEFAULT_VALUE);
     IPCSkeleton::SetCallingIdentity(identity);
@@ -953,7 +950,7 @@ void WidgetContext::DeliverEndLocked(const ResultCode &resultCode)
     if (resultCode == ResultCode::SUCCESS || authResultInfo_.token.size() != 0) {
         if (!HandleAuthSuccessResult(attr)) {
             StartOnTerminateTimer();
-            UnSubscribeAppState(contextId_);
+            ContextAppStateObserverManager::GetInstance().UnSubscribeAppState(contextId_);
             return;
         }
     }
@@ -964,7 +961,7 @@ void WidgetContext::DeliverEndLocked(const ResultCode &resultCode)
         IAM_LOGE("invalid connection handle");
     }
     StartOnTerminateTimer();
-    UnSubscribeAppState(contextId_);
+    ContextAppStateObserverManager::GetInstance().UnSubscribeAppState(contextId_);
 }
 
 void WidgetContext::DeliverResultLocked(const std::string &reason, int32_t resultCode, const Attributes &attr)
@@ -1030,11 +1027,11 @@ void WidgetContext::InitSessionProfiles()
         pinIt = para_.authProfileMap.find(AuthType::PRIVATE_PIN);
     }
     if (pinIt != para_.authProfileMap.end()) {
-        WidgetClient::Instance().SetPinSubType(static_cast<PinSubType>(pinIt->second.pinSubType));
+        WidgetClient::GetInstance().SetPinSubType(static_cast<PinSubType>(pinIt->second.pinSubType));
     }
     auto fingerIt = para_.authProfileMap.find(AuthType::FINGERPRINT);
     if (fingerIt != para_.authProfileMap.end()) {
-        WidgetClient::Instance().SetSensorInfo(fingerIt->second.sensorInfo);
+        WidgetClient::GetInstance().SetSensorInfo(fingerIt->second.sensorInfo);
     }
 }
 
@@ -1361,7 +1358,7 @@ void WidgetContext::EndLocked()
     }
     IAM_LOGI("widget context: ****%{public}hx released", static_cast<uint16_t>(GetContextId()));
     StopOnTerminateTimer();
-    WidgetClient::Instance().ClearSchedule(GetContextId());
+    WidgetClient::GetInstance().ClearSchedule(GetContextId());
     if (reportWithoutResult) {
         IAM_LOGE("widget context: ****%{public}hx released without result, report CANCELED",
             static_cast<uint16_t>(contextId_));

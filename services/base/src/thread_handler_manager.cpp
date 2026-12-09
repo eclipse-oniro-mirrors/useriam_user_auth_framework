@@ -29,6 +29,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(ThreadHandlerManager);
+
 ThreadHandlerManager::ThreadHandlerManager()
 {
     threadHandlerMap_.emplace(SINGLETON_THREAD_NAME,

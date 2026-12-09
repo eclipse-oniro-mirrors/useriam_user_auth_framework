@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "event_listener_callback_service.h"
@@ -43,8 +44,11 @@ struct AvailableStatusParam {
     std::vector<std::string> permissions;
 };
 
-class UserAuthClientImpl final : public UserAuthClient, NoCopyable {
+class UserAuthClientImpl final : public UserAuthClient, public IamSingleton<UserAuthClientImpl>, NoCopyable {
+    DECLARE_IAM_SINGLETON(UserAuthClientImpl);
+
 public:
+    using IamSingleton<UserAuthClientImpl>::GetInstance;
     static UserAuthClientImpl &Instance();
     int32_t GetAvailableStatus(AuthType authType, AuthTrustLevel authTrustLevel);
     int32_t GetNorthAvailableStatus(int32_t apiVersion, AuthType authType, AuthTrustLevel authTrustLevel);
@@ -119,8 +123,7 @@ private:
 
     friend class UserAuthClient;
     friend class UserRecognitionServiceListener;
-    UserAuthClientImpl() = default;
-    ~UserAuthClientImpl() override;
+
     class UserAuthImplDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:
         UserAuthImplDeathRecipient() = default;

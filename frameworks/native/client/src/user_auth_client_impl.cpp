@@ -32,9 +32,9 @@
 #include "ipc_client_utils.h"
 #include "modal_callback_service.h"
 #include "nlohmann/json.hpp"
-#include "system_ability_status_change_stub.h"
 #include "user_auth_callback_service.h"
 #include "user_auth_modal_inner_callback.h"
+#include "user_recognition_service_listener.h"
 #include "widget_callback_service.h"
 
 #define LOG_TAG "USER_AUTH_SDK"
@@ -56,27 +56,6 @@ private:
 };
 } // namespace
 
-class UserRecognitionServiceListener : public SystemAbilityStatusChangeStub {
-public:
-    UserRecognitionServiceListener() = default;
-    ~UserRecognitionServiceListener() override = default;
-    void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override
-    {
-        if (systemAbilityId != SUBSYS_USERIAM_SYS_ABILITY_USERAUTH) {
-            return;
-        }
-        IAM_LOGI("OnAddSystemAbility systemAbilityId:%{public}d added", systemAbilityId);
-        UserAuthClientImpl::Instance().ReregisterUserRecognitionListeners();
-    }
-    void OnRemoveSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override
-    {
-        if (systemAbilityId != SUBSYS_USERIAM_SYS_ABILITY_USERAUTH) {
-            return;
-        }
-        IAM_LOGI("OnRemoveSystemAbility systemAbilityId:%{public}d remove", systemAbilityId);
-        UserAuthClientImpl::Instance().NotifyUserRecognitionServiceUnavailable();
-    }
-};
 namespace {
 
 NorthAuthenticationCallback::NorthAuthenticationCallback(std::shared_ptr<AuthenticationCallback> innerCallback)
@@ -151,6 +130,15 @@ void GlobalConfigValueToIpc(GlobalConfigType type, const GlobalConfigValue &valu
     }
 }
 } // namespace
+
+IMPLEMENT_IAM_SINGLETON(UserAuthClientImpl);
+
+UserAuthClientImpl::UserAuthClientImpl() = default;
+UserAuthClientImpl::~UserAuthClientImpl()
+{
+    IAM_LOGI("start");
+    CleanUpResource();
+}
 
 int32_t UserAuthClientImpl::GetAvailableStatusCommon(const AvailableStatusParam &param)
 {
@@ -665,18 +653,17 @@ void UserAuthClientImpl::UserAuthImplDeathRecipient::OnRemoteDied(const wptr<IRe
         return;
     }
     CallbackManager::GetInstance().OnServiceDeath();
-    UserAuthClientImpl::Instance().ResetProxy(remote);
+    UserAuthClientImpl::GetInstance().ResetProxy(remote);
 }
 
 UserAuthClientImpl &UserAuthClientImpl::Instance()
 {
-    static UserAuthClientImpl impl;
-    return impl;
+    return UserAuthClientImpl::GetInstance();
 }
 
 UserAuthClient &UserAuthClient::GetInstance()
 {
-    return UserAuthClientImpl::Instance();
+    return UserAuthClientImpl::GetInstance();
 }
 
 uint64_t UserAuthClientImpl::BeginWidgetAuth(const WidgetAuthParam &authParam, const WidgetParam &widgetParam,
@@ -1263,15 +1250,9 @@ void UserAuthClientImpl::CleanUpResource()
     ResetProxy(proxy_->AsObject());
 }
 
-UserAuthClientImpl::~UserAuthClientImpl()
-{
-    IAM_LOGI("start");
-    CleanUpResource();
-}
-
 extern "C" __attribute__((destructor)) void CleanUp()
 {
-    UserAuthClientImpl::Instance().CleanUpResource();
+    UserAuthClientImpl::GetInstance().CleanUpResource();
 }
 } // namespace UserAuth
 } // namespace UserIam

@@ -49,7 +49,6 @@ class WidgetContext : public WidgetScheduleNodeCallback,
                       public Context,
                       public std::enable_shared_from_this<WidgetContext>,
                       public ContextDeathRecipientManager,
-                      public ContextAppStateObserverManager,
                       public NoCopyable {
 public:
     WidgetContext(uint64_t contextId, const ContextFactory::AuthWidgetContextPara &para, bool isPrimaryContext,

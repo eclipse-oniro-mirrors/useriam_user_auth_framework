@@ -11,10 +11,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/test/test_common.gni")
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 import("//build/test.gni")
-import("../../../user_auth_framework.gni")
-import("../../test_common.gni")
 
 ohos_unittest("iam_services_test") {
   sanitize = {
@@ -24,136 +24,146 @@ ohos_unittest("iam_services_test") {
     cfi = true
     cfi_cross_dso = true
     debug = false
-    blocklist = "../../../cfi_blocklist.txt"
+    blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
   }
   branch_protector_ret = "pac_ret"
 
-  cflags = [
-    "-DIAM_TEST_ENABLE",
-    "-Dprivate=public",
-    "-Dprotected=public",
-  ]
   include_dirs = [
+    "mocks/inc",
     "inc",
-    "mocks",
-    "../../../services/base/inc",
-    "../../../services/engine/inc",
-    "../../../services/engine/pub_inc",
-    "../../../services/core/inc",
-    "../../../services/core/src",
-    "../../../services/context/inc",
-    "../../../services/context/src",
-    "../../../services/ipc/inc",
-    "../../../services/load_mode/inc",
-    "../../../services/remote_connect/inc",
-    "../../../frameworks/common/inc",
-    "../../../services/remote_connect/default/inc",
-    "../../../frameworks/js/napi/user_auth/inc",
-    "../../../frameworks/native/ipc/inc",
-    "../../../frameworks/native/ipc/common_defines",
-    "../inner_api/mocks",
+    "${user_auth_framework_path}/services/base/inc",
+    "${user_auth_framework_path}/services/engine/inc",
+    "${user_auth_framework_path}/services/engine/pub_inc",
+    "${user_auth_framework_path}/services/core/inc",
+    "${user_auth_framework_path}/services/core/src",
+    "${user_auth_framework_path}/services/context/inc",
+    "${user_auth_framework_path}/services/context/src",
+    "${user_auth_framework_path}/services/ipc/inc",
+    "${user_auth_framework_path}/services/load_mode/inc",
+    "${user_auth_framework_path}/services/remote_connect/inc",
+    "${user_auth_framework_path}/frameworks/common/inc",
+    "${user_auth_framework_path}/frameworks/native/common/dfx/inc",
+    "${user_auth_framework_path}/services/remote_connect/default/inc",
+    "${user_auth_framework_path}/frameworks/js/napi/user_auth/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/common_defines",
+    "${user_auth_framework_path}/test/unittest/client/mocks/inc",
+    "${user_auth_framework_path}/test/common/mocks/inc",
   ]
 
-  sources = userauth_test_services_sources +
-            userauth_test_remote_connect_without_device_manager_sources +
-            [
-              "../../../services/core/src/os_accounts_manager_impl.cpp",
-              "../../../services/load_mode/src/service_unload_manager.cpp",
-              "mocks/mock_device_manager_util.cpp",
-              "mocks/mock_ipc_common.cpp",
-              "mocks/mock_user_auth_engine.cpp",
-              "mocks/mock_screenlock_manager.cpp",
-              "mocks/mock_socket.cpp",
-              "src/attributes_test.cpp",
-              "src/auth_widget_helper_test.cpp",
-              "src/authentication_impl_test.cpp",
-              "src/co_auth_service_test.cpp",
-              "src/context_appstate_observer_test.cpp",
-              "src/context_admission_policy_test.cpp",
-              "src/context_callback_impl_test.cpp",
-              "src/context_factory_test.cpp",
-              "src/context_pool_test.cpp",
-              "src/credential_info_test.cpp",
-              "src/credential_updated_manager_test.cpp",
-              "src/delete_context_test.cpp",
-              "src/delete_impl_test.cpp",
-              "src/engine_state_manager_test.cpp",
-              "src/enroll_context_test.cpp",
-              "src/enrolled_info_test.cpp",
-              "src/enrollment_impl_test.cpp",
-              "src/event_listener_manager_test.cpp",
-              "src/executor_messenger_service_test.cpp",
-              "src/framework_common_test.cpp",
-              "src/hisysevent_adapter_test.cpp",
-              "src/iam_event_dispatcher_test.cpp",
-              "src/identification_impl_test.cpp",
-              "src/identify_context_test.cpp",
-              "src/ipc_common_test.cpp",
-              "src/load_mode_handler_default_test.cpp",
-              "src/local_remote_auth_context_test.cpp",
-              "src/os_accounts_manager_test.cpp",
-              "src/relative_timer_test.cpp",
-              "src/remote_auth_callback_manager_test.cpp",
-              "src/remote_auth_context_test.cpp",
-              "src/remote_auth_invoker_context_test.cpp",
-              "src/remote_auth_service_test.cpp",
-              "src/remote_executor_proxy_test.cpp",
-              "src/remote_msg_util_test.cpp",
-              "src/resource_node_pool_test.cpp",
-              "src/resource_node_test.cpp",
-              "src/resource_node_utils_test.cpp",
-              "src/risk_event_manager_test.cpp",
-              "src/schedule_node_helper_test.cpp",
-              "src/schedule_node_test.cpp",
-              "src/screenlock_status_listener_test.cpp",
-              "src/secure_user_info_test.cpp",
-              "src/service_init_manager_test.cpp",
-              "src/service_unload_manager_test.cpp",
-              "src/set_widget_param_callback_service_test.cpp",
-              "src/simple_auth_context_test.cpp",
-              "src/soft_bus_base_socket_test.cpp",
-              "src/soft_bus_client_socket_test.cpp",
-              "src/soft_bus_manager_test.cpp",
-              "src/soft_bus_server_socket_test.cpp",
-              "src/state_machine_test.cpp",
-              "src/strong_auth_status_manager_test.cpp",
-              "src/sudo_auth_context_test.cpp",
-              "src/system_ability_listener_test.cpp",
-              "src/system_param_manager_test.cpp",
-              "src/template_cache_manager_test.cpp",
-              "src/thread_handler_impl_test.cpp",
-              "src/thread_handler_manager_test.cpp",
-              "src/timing_tracer_test.cpp",
-              "src/trace_test.cpp",
-              "src/ui_extension_ability_connection_test.cpp",
-              "src/update_pin_param_test.cpp",
-              "src/user_auth_service_sudo_test.cpp",
-              "src/user_auth_service_test_part01.cpp",
-              "src/user_auth_service_test_part02.cpp",
-              "src/user_auth_service_test_part03.cpp",
-              "src/user_auth_service_test_part04.cpp",
-              "src/user_auth_service_test_part05.cpp",
-              "src/user_auth_service_test_part06.cpp",
-              "src/user_idm_database_test.cpp",
-              "src/user_idm_service_restore_test.cpp",
-              "src/user_idm_service_test.cpp",
-              "src/user_info_test.cpp",
-              "src/user_launch_service_test.cpp",
-              "src/user_recognition_state_manager_test.cpp",
-              "src/widget_client_test.cpp",
-              "src/widget_context_callback_impl_test.cpp",
-              "src/widget_context_test.cpp",
-              "src/widget_context_test_part02.cpp",
-              "src/widget_json_test.cpp",
-              "src/widget_schedule_node_impl_test.cpp",
+  # Deterministic harness: no thread and no real timer is ever started;
+  # tests drive execution via DrainPendingTasks() / DrainExpiredTimers()
+  # (see test/common/fakes/*.h).
+  sources = userauth_test_services_common_sources +
+            userauth_test_dummies_samgr_client_sources +
+            userauth_test_system_ability_listener_sources + userauth_test_dfx_sources + [
+              "${user_auth_framework_path}/test/common/dummies/src/dummy_application_state_observer_stub.cpp",
+              "${user_auth_framework_path}/test/common/fakes/src/fake_runtime_gtest_listener.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_common_event_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_device_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_os_account_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_screenlock_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_user_auth_engine.cpp",
+              "cases/attributes_test.cpp",
+              "cases/auth_widget_helper_test.cpp",
+              "cases/authentication_impl_test.cpp",
+              "cases/base_context_test.cpp",
+              "cases/callback_death_recipient_test.cpp",
+              "cases/co_auth_service_test.cpp",
+              "cases/context_admission_policy_test.cpp",
+              "cases/context_appstate_observer_test.cpp",
+              "cases/context_callback_impl_test.cpp",
+              "cases/context_death_recipient_test.cpp",
+              "cases/context_factory_test.cpp",
+              "cases/context_pool_impl_test.cpp",
+              "cases/context_pool_test.cpp",
+              "cases/credential_info_test.cpp",
+              "cases/credential_updated_manager_test.cpp",
+              "cases/delete_context_test.cpp",
+              "cases/delete_impl_test.cpp",
+              "cases/engine_state_manager_test.cpp",
+              "cases/enroll_context_test.cpp",
+              "cases/enrolled_info_test.cpp",
+              "cases/enrollment_impl_test.cpp",
+              "cases/event_listener_manager_test.cpp",
+              "cases/executor_messenger_service_test.cpp",
+              "cases/finite_state_machine_impl_test.cpp",
+              "cases/finite_state_machine_test.cpp",
+              "cases/hisysevent_adapter_test.cpp",
+              "cases/iam_event_dispatcher_test.cpp",
+              "cases/identification_impl_test.cpp",
+              "cases/identify_context_test.cpp",
+              "cases/ipc_common_test.cpp",
+              "cases/load_mode_handler_default_test.cpp",
+              "cases/local_remote_auth_context_test.cpp",
+              "cases/message_callback_service_test.cpp",
+              "cases/os_accounts_manager_test.cpp",
+              "cases/relative_timer_test.cpp",
+              "cases/remote_auth_callback_manager_test.cpp",
+              "cases/remote_auth_context_test.cpp",
+              "cases/remote_auth_invoker_context_test.cpp",
+              "cases/remote_auth_service_test.cpp",
+              "cases/remote_executor_proxy_test.cpp",
+              "cases/remote_executor_stub_test.cpp",
+              "cases/remote_msg_util_test.cpp",
+              "cases/resource_node_pool_test.cpp",
+              "cases/resource_node_test.cpp",
+              "cases/resource_node_utils_test.cpp",
+              "cases/risk_event_manager_test.cpp",
+              "cases/schedule_node_helper_test.cpp",
+              "cases/schedule_node_test.cpp",
+              "cases/schedule_resource_node_listener_test.cpp",
+              "cases/screenlock_status_listener_test.cpp",
+              "cases/secure_user_info_test.cpp",
+              "cases/service_init_manager_test.cpp",
+              "cases/service_unload_manager_test.cpp",
+              "cases/set_widget_param_callback_service_test.cpp",
+              "cases/simple_auth_context_test.cpp",
+              "cases/socket_factory_test.cpp",
+              "cases/soft_bus_base_socket_test.cpp",
+              "cases/soft_bus_client_socket_test.cpp",
+              "cases/soft_bus_manager_test.cpp",
+              "cases/soft_bus_message_test.cpp",
+              "cases/soft_bus_server_socket_test.cpp",
+              "cases/strong_auth_status_manager_test.cpp",
+              "cases/sudo_auth_context_test.cpp",
+              "cases/system_ability_listener_test.cpp",
+              "cases/system_param_manager_test.cpp",
+              "cases/template_cache_manager_test.cpp",
+              "cases/timing_tracer_test.cpp",
+              "cases/trace_test.cpp",
+              "cases/ui_extension_ability_connection_test.cpp",
+              "cases/update_pin_param_test.cpp",
+              "cases/user_auth_helper_test.cpp",
+              "cases/user_auth_service_helper_test.cpp",
+              "cases/user_auth_service_sudo_test.cpp",
+              "cases/user_auth_service_test_01.cpp",
+              "cases/user_auth_service_test_02.cpp",
+              "cases/user_auth_service_test_03.cpp",
+              "cases/user_auth_service_test_04.cpp",
+              "cases/user_auth_service_test_05.cpp",
+              "cases/user_auth_service_test_06.cpp",
+              "cases/user_idm_database_test.cpp",
+              "cases/user_idm_service_restore_test.cpp",
+              "cases/user_idm_service_test.cpp",
+              "cases/user_info_test.cpp",
+              "cases/user_launch_service_test.cpp",
+              "cases/user_recognition_state_manager_test.cpp",
+              "cases/widget_client_test.cpp",
+              "cases/widget_context_callback_impl_test.cpp",
+              "cases/widget_context_test_01.cpp",
+              "cases/widget_context_test_02.cpp",
+              "cases/widget_json_test.cpp",
+              "cases/widget_schedule_node_impl_test.cpp",
+              "mocks/src/mock_extension_manager_client.cpp",
+              "mocks/src/mock_ipc_common.cpp",
+              "mocks/src/mock_socket.cpp",
             ]
 
   deps = [
-    "../../../common:iam_utils",
-    "../../../frameworks/native/client:userauth_client",
-    "../../../frameworks/native/common:attributes",
-    "../../../frameworks/native/common:dfx",
-    "../../../frameworks/native/ipc:iam_inner_api",
+    "${user_auth_framework_path}/frameworks/native/common:attributes",
+    "${user_auth_framework_path}/frameworks/native/ipc:iam_inner_api",
+    "${user_auth_framework_path}/test/common:iam_utils_fake",
   ]
 
   external_deps = [
@@ -174,8 +184,8 @@ ohos_unittest("iam_services_test") {
     "googletest:gmock",
     "hdf_core:libhdf_utils",
     "hdf_core:libhdi",
+    "hicollie:libhicollie",
     "hilog:libhilog",
-    "hisysevent:libhisysevent",
     "hitrace:hitrace_meter",
     "init:libbeget_proxy",
     "init:libbegetutil",
@@ -183,120 +193,28 @@ ohos_unittest("iam_services_test") {
     "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "os_account:os_account_innerkits",
     "os_account:authorization_innerkits",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
-  ]
-
-  if (!user_auth_framework_enable_dynamic_load) {
-    external_deps += [
-      "device_manager:devicemanagersdk",
-      "dsoftbus:softbus_client",
-    ]
-  }
-
-  defines = []
-  if (screenlock_client_enable) {
-    external_deps += [
-      "eventhandler:libeventhandler",
-      "ffrt:libffrt",
-      "preferences:native_preferences",
-      "screenlock_mgr:screenlock_client",
-    ]
-  }
-  sources += userauth_test_screenlock_sources
-
-  configs = [
-    "../../../common:iam_log_config",
-    "../../../common:iam_utils_config",
-  ]
-
-  remove_configs = [ "//build/config/compiler:no_exceptions" ]
-
-  module_out_path = "user_auth_framework/user_auth_framework"
-
-  subsystem_name = "useriam"
-  part_name = "user_auth_framework"
-}
-
-ohos_unittest("iam_hdi_engine_test") {
-  sanitize = {
-    integer_overflow = true
-    ubsan = true
-    boundary_sanitize = true
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-    blocklist = "../../../cfi_blocklist.txt"
-  }
-  branch_protector_ret = "pac_ret"
-
-  cflags = [
-    "-DIAM_TEST_ENABLE",
-    "-Dprivate=public",
-    "-Dprotected=public",
-  ]
-  include_dirs = [
-    "mocks",
-    "../../../services/base/inc",
-    "../../../services/engine/inc",
-    "../../../services/engine/pub_inc",
-    "../../../common/test",
-    "../../../common/logs",
-    "../../../interfaces/inner_api",
-    "../../../frameworks/native/ipc/inc",
-    "../../../frameworks/native/ipc/common_defines",
-  ]
-
-  sources = [
-    "../../../services/engine/src/hdi_engine.cpp",
-    "../../../services/engine/src/hdi_type_convert.cpp",
-    "../../../services/base/src/thread_handler_impl.cpp",
-    "../../../services/base/src/thread_handler_manager.cpp",
-    "../../../services/base/src/thread_handler_singleton_impl.cpp",
-    "mocks/mock_iuser_auth_interface.cpp",
-    "src/user_auth_engine_test.cpp",
-    "src/hdi_type_convert_test.cpp",
-  ]
-
-  deps = [
-    "../../../common:iam_utils",
-    "../../../frameworks/native/ipc:iam_inner_api",
-  ]
-
-  external_deps = [
-    "access_token:libaccesstoken_sdk",
-    "access_token:libtoken_setproc",
-    "c_utils:utils",
-    "eventhandler:libeventhandler",
-    "googletest:gmock",
-    "hdf_core:libhdf_utils",
-    "hdf_core:libhdi",
-    "hilog:libhilog",
-    "init:libbegetutil",
-    "ipc:ipc_single",
     "os_account:os_account_innerkits",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
 
-  if (!user_auth_framework_has_ext) {
-    external_deps += [
-      "drivers_interface_user_auth:libuser_auth_proxy_4.0",
-      "drivers_interface_user_auth:libuser_auth_proxy_4.1",
-    ]
-  }
+  defines = [
+    "SCREENLOCK_CLIENT_ENABLE",
+    "HAS_OS_ACCOUNT_PART",
+  ]
+  external_deps += userauth_test_services_external_deps
 
   configs = [
-    "../../../common:iam_log_config",
-    "../../../common:iam_utils_config",
+    "${user_auth_framework_path}/test/common:ut_common_config",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
-  module_out_path = "user_auth_framework/user_auth_framework"
-
+  module_out_path = "useriam/user_auth_framework"
   subsystem_name = "useriam"
   part_name = "user_auth_framework"
 }

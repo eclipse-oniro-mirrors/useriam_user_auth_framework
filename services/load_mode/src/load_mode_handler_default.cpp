@@ -30,10 +30,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(LoadModeHandlerDefault, LoadModeHandler);
+
 LoadModeHandlerDefault::LoadModeHandlerDefault()
 {
     IAM_LOGI("sa load mode is default");
 }
+
+LoadModeHandlerDefault::~LoadModeHandlerDefault() = default;
 
 void LoadModeHandlerDefault::StartSubscribe()
 {
@@ -112,7 +116,7 @@ void LoadModeHandlerDefault::TriggerAllServiceStart()
 std::optional<bool> LoadModeHandlerDefault::AnyUserHasCompanionDeviceCredential()
 {
     std::vector<int32_t> userIds;
-#ifdef IAM_TEST_ENABLE
+#ifdef ENABLE_TEST
     constexpr int32_t TEST_USER_ID = 100;
     userIds.push_back(TEST_USER_ID);
 #elif defined(HAS_OS_ACCOUNT_PART)

@@ -18,6 +18,7 @@
 
 #include <mutex>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "user_access_ctrl_client.h"
@@ -26,9 +27,12 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class UserAccessCtrlClientImpl final : public UserAccessCtrlClient, NoCopyable {
+class UserAccessCtrlClientImpl final
+    : public UserAccessCtrlClient, public IamSingleton<UserAccessCtrlClientImpl>, NoCopyable {
+    DECLARE_IAM_SINGLETON(UserAccessCtrlClientImpl);
+
 public:
-    static UserAccessCtrlClientImpl &Instance();
+    using IamSingleton<UserAccessCtrlClientImpl>::GetInstance;
     void VerifyAuthToken(const std::vector<uint8_t> &tokenIn, uint64_t allowableDuration,
         const std::shared_ptr<VerifyTokenCallback> &callback) override;
     void RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
@@ -36,8 +40,6 @@ public:
         const std::shared_ptr<VerifyTokenCallback> &callback) override;
 private:
     friend class UserAccessCtrlClient;
-    UserAccessCtrlClientImpl() = default;
-    ~UserAccessCtrlClientImpl() override = default;
 
     class UserAccessCtrlImplDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:

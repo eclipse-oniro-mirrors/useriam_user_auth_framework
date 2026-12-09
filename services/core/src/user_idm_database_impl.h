@@ -20,15 +20,18 @@
 
 #include <cinttypes>
 
-#include "singleton.h"
+#include "iam_singleton.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class UserIdmDatabaseImpl : public UserIdmDatabase, public Singleton<UserIdmDatabaseImpl> {
+class UserIdmDatabaseImpl : public UserIdmDatabase, public IamSingleton<UserIdmDatabaseImpl, UserIdmDatabase> {
+    DECLARE_IAM_SINGLETON(UserIdmDatabaseImpl, UserIdmDatabase);
+
 public:
-    UserIdmDatabaseImpl() = default;
-    ~UserIdmDatabaseImpl() override = default;
+#ifdef ENABLE_TEST
+    using IamSingleton<UserIdmDatabaseImpl, UserIdmDatabase>::SetInstanceForTesting;
+#endif
     int32_t GetSecUserInfo(int32_t userId, std::shared_ptr<SecureUserInfoInterface> &secUserInfo) override;
     int32_t GetCredentialInfo(int32_t userId, AuthType authType,
         std::vector<std::shared_ptr<CredentialInfoInterface>> &credInfos) override;

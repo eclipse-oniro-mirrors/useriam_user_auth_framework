@@ -20,6 +20,7 @@
 #include "iam_check.h"
 #include "iam_logger.h"
 #include "iam_para2str.h"
+#include "iam_singleton.h"
 
 #define LOG_TAG "USER_AUTH_SA"
 #define LOG_FILE_ID LOG_FILE_EVENT_LISTENER_MANAGER
@@ -27,6 +28,7 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 using DeathRecipient = IRemoteObject::DeathRecipient;
 int32_t EventListenerManager::RegistEventListener(const sptr<IEventListenerCallback> &listener)
 {
@@ -146,12 +148,11 @@ void EventListenerManager::EventListenerDeathRecipient::OnRemoteDied(const wptr<
     }
 }
 
-AuthEventListenerManager &AuthEventListenerManager::GetInstance()
-{
-    IAM_LOGD("start");
-    static AuthEventListenerManager authEventListenerManager;
-    return authEventListenerManager;
-}
+IMPLEMENT_IAM_SINGLETON(AuthEventListenerManager);
+
+AuthEventListenerManager::AuthEventListenerManager() = default;
+
+AuthEventListenerManager::~AuthEventListenerManager() = default;
 
 void AuthEventListenerManager::OnNotifyAuthSuccessEvent(int32_t userId, AuthType authType,
     const AuthSuccessEventInfo &eventInfo)
@@ -165,13 +166,11 @@ void AuthEventListenerManager::OnNotifyAuthSuccessEvent(int32_t userId, AuthType
         }
     }
 }
+IMPLEMENT_IAM_SINGLETON(CredChangeEventListenerManager);
 
-CredChangeEventListenerManager &CredChangeEventListenerManager::GetInstance()
-{
-    IAM_LOGD("start");
-    static CredChangeEventListenerManager credChangeEventListenerManager;
-    return credChangeEventListenerManager;
-}
+CredChangeEventListenerManager::CredChangeEventListenerManager() = default;
+
+CredChangeEventListenerManager::~CredChangeEventListenerManager() = default;
 
 void CredChangeEventListenerManager::OnNotifyCredChangeEvent(int32_t userId, AuthType authType,
     CredChangeEventType eventType, const CredChangeEventInfo &changeInfo)

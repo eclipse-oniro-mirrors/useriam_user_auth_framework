@@ -21,18 +21,17 @@
 
 #include "attributes.h"
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 
 #include "remote_connect_listener.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class RemoteConnectionManager {
-public:
-    static RemoteConnectionManager &GetInstance();
-    RemoteConnectionManager() = default;
-    virtual ~RemoteConnectionManager() = default;
+class RemoteConnectionManager : public IamSingleton<RemoteConnectionManager> {
+    DECLARE_IAM_SINGLETON(RemoteConnectionManager);
 
+public:
     ResultCode OpenConnection(const std::string &connectionName,
         std::string remoteNetworkId, uint32_t tokenId);
     ResultCode CloseConnection(const std::string &connectionName);

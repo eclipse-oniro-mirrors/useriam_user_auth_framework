@@ -139,5 +139,5 @@ FFI_EXPORT uint64_t FfiUserAuthStartV2(const CjAuthParam* authParam, const CjWid
 
 int32_t FfiUserAuthCancel(const uint64_t contextId)
 {
-    return UserAuthClientImpl::GetInstance().CancelAuthentication(contextId);
+    return UserAuthClient::GetInstance().CancelAuthentication(contextId);
 }

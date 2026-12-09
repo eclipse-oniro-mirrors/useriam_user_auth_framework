@@ -17,7 +17,6 @@
 
 #include "common_event_subscribe_info.h"
 #include "matching_skills.h"
-#include "singleton.h"
 #include "want.h"
 
 #include "context_appstate_observer.h"
@@ -32,11 +31,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-ScreenlockStatusListenerManager &ScreenlockStatusListenerManager::GetInstance()
-{
-    static ScreenlockStatusListenerManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(ScreenlockStatusListenerManager);
+
+ScreenlockStatusListenerManager::ScreenlockStatusListenerManager() = default;
+
+ScreenlockStatusListenerManager::~ScreenlockStatusListenerManager() = default;
 
 ResultCode ScreenlockStatusListenerManager::RegisterCommonEventListener()
 {

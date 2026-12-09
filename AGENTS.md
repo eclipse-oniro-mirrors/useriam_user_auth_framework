@@ -42,25 +42,26 @@
 
 ### 嵌套指引
 
-本仓库无 `docs/knowledge/` 目录，暂无目录级别的嵌套指引。任务级指导见下文“知识索引”中的场景路由表；后续如补充稳定背景知识，建议放入 `docs/knowledge/` 并在该表中登记。
+本仓库无 `docs/knowledge/` 目录，也没有目录级别的嵌套指引。任务级指导见下文“知识索引”中的场景路由表；`test/` 的构建、运行与组织方式见下文「构建和验证」。
 
 ## 构建和验证
 
 构建命令从 OpenHarmony 源码根目录执行，不在本子目录执行。
 
 ```sh
-# 构建整个组件（part_name 为 user_auth_framework）
-./build.sh --product-name rk3568 --build-target user_auth_framework --ccache
+# 构建整个组件（part_name 为 user_auth_framework；<product> 按验证目标选择
+# 对应的产品名——真机或模拟器均可，产物在 out/<product>，与日志、测试目录一一对应）
+./build.sh --product-name <product> --build-target user_auth_framework --ccache
 
-# 单独构建并运行某个单测目标（目标名见 test/BUILD.gn 及各子目录 BUILD.gn）
-prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 iam_services_test
-prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 iam_inner_api_test
-prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 iam_services_core_test
-prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 iam_executors_test
-prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 iam_dynamic_test
+# 单独构建并运行某个单测目标（目标名见 test/BUILD.gn 及各子目录 BUILD.gn；
+# 本机直连 ninja 需加 -w dupbuild=warn，否则图中重复边会拒绝加载）
+prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/<product> iam_services_test
+prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/<product> iam_inner_api_test
+prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/<product> iam_executors_test
+prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/<product> iam_hdi_engine_test
 ```
 
-测试分组定义于 `test/BUILD.gn`：`iam_unittest`（含 dynamic/executors/inner_api/services/services_core）与 `iam_fuzztest`（含 clients/executors/services）。`fuzztest/common_fuzzer/` 不是分组目标，而是各 fuzz 目标依赖的共享 `ohos_source_set` 源集（如 `attributes_fuzzer`、`dfx_fuzzer`、`userauth_service_core_fuzzer`、`userauth_services_ipc_fuzzer` 等）。动态加载相关能力受 `user_auth_framework.gni` 中 `user_auth_framework_enable_dynamic_load`、`user_auth_framework_has_ext` 等 gn 参数控制，验证动态加载相关改动时需带对应 feature。
+测试分组定义于 `test/BUILD.gn`：`iam_unittest`（executors/inner_api/services，及 `!has_ext` 时的 HDI）与 `iam_fuzztest`（client、executor、service、HDI 各一个二进制）。测试布局按 `test/common/`（dummies/fakes/mocks 共享层）与各目标子目录组织。fuzz 配置目录（`project.xml` + `corpus/`）与其 BUILD.gn 同目录，`corpus/` 下只保留一个 `init`。动态加载相关能力受 `user_auth_framework.gni` 中 `user_auth_framework_enable_dynamic_load`、`user_auth_framework_has_ext` 等 gn 参数控制，验证动态加载相关改动时需带对应 feature。
 
 ### 完成标准
 

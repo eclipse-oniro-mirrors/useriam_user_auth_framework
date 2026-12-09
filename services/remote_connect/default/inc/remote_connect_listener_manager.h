@@ -20,17 +20,16 @@
 #include <vector>
 
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 #include "remote_connect_listener.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class RemoteConnectListenerManager {
-public:
-    static RemoteConnectListenerManager &GetInstance();
-    RemoteConnectListenerManager() = default;
-    ~RemoteConnectListenerManager() = default;
+class RemoteConnectListenerManager : public IamSingleton<RemoteConnectListenerManager> {
+    DECLARE_IAM_SINGLETON(RemoteConnectListenerManager);
 
+public:
     ResultCode RegisterListener(const std::string &connectionName, const std::string &endPointName,
         const std::shared_ptr<ConnectionListener> &listener);
     ResultCode RegisterListener(const std::string &endPointName, const std::shared_ptr<ConnectionListener> &listener);

@@ -19,12 +19,15 @@
 #include <mutex>
 #include <optional>
 
+#include "iam_singleton.h"
+
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ServiceUnloadManager {
+class ServiceUnloadManager : public IamSingleton<ServiceUnloadManager> {
+    DECLARE_IAM_SINGLETON(ServiceUnloadManager);
+
 public:
-    static ServiceUnloadManager &GetInstance();
     void OnTimeout();
     void OnIsPinEnrolledChange(bool isPinEnrolled);
     void OnStartSaChange(bool startSa);
@@ -33,8 +36,6 @@ public:
     void StartSubscribe();
 
 private:
-    ServiceUnloadManager() = default;
-    ~ServiceUnloadManager() = default;
     void RestartTimer();
     void StopTimer();
 

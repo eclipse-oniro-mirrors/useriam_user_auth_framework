@@ -32,8 +32,11 @@ namespace UserAuth {
 class RemoteAuthService {
 public:
     static RemoteAuthService &GetInstance();
+#ifdef ENABLE_TEST
+    static void ResetInstance();
+#endif
     RemoteAuthService() = default;
-    virtual ~RemoteAuthService() = default;
+    virtual ~RemoteAuthService();
 
     virtual bool Start() = 0;
     virtual void OnMessage(const std::string &connectionName, const std::string &srcEndPoint,
@@ -51,7 +54,7 @@ public:
 
     virtual uint64_t StartRemoteAuthContext(Authentication::AuthenticationPara para,
         RemoteAuthContextParam remoteAuthContextParam,
-        const std::shared_ptr<ContextCallback> &contextCallback, int &lastError);
+        const std::shared_ptr<ContextCallback> &contextCallback, int &lastError) = 0;
 };
 } // namespace UserAuth
 } // namespace UserIam

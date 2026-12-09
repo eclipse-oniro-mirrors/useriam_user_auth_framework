@@ -15,8 +15,6 @@
 
 #include "strong_auth_status_manager.h"
 
-#include <singleton.h>
-
 #include "screenlock_common.h"
 #include "screenlock_inner_listener.h"
 #include "screenlock_manager.h"
@@ -27,6 +25,7 @@
 #include "context_appstate_observer.h"
 #include "hisysevent_adapter.h"
 #include "iam_logger.h"
+#include "iam_singleton.h"
 #include "ipc_common.h"
 #include "resource_node_pool.h"
 #include "risk_event_manager.h"
@@ -52,11 +51,14 @@ public:
     void OnStrongAuthChanged(int32_t userId, int32_t strongAuthStatus) override;
 };
 
-class StrongAuthStatusManagerImpl final
-    : public StrongAuthStatusManager, public Singleton<StrongAuthStatusManagerImpl> {
-public:
-    ~StrongAuthStatusManagerImpl();
+class StrongAuthStatusManagerImpl final : public StrongAuthStatusManager,
+    public IamSingleton<StrongAuthStatusManagerImpl, StrongAuthStatusManager> {
+    DECLARE_IAM_SINGLETON(StrongAuthStatusManagerImpl, StrongAuthStatusManager);
 
+public:
+#ifdef ENABLE_TEST
+    using IamSingleton<StrongAuthStatusManagerImpl, StrongAuthStatusManager>::ResetInstance;
+#endif
     void RegisterStrongAuthListener() override;
     void UnRegisterStrongAuthListener() override;
     void StartSubscribe() override;
@@ -95,6 +97,9 @@ void UserIamStrongAuthListener::OnStrongAuthChanged(int32_t userId, int32_t stro
     });
 }
 
+IMPLEMENT_IAM_SINGLETON(StrongAuthStatusManagerImpl, StrongAuthStatusManager);
+
+StrongAuthStatusManagerImpl::StrongAuthStatusManagerImpl() = default;
 StrongAuthStatusManagerImpl::~StrongAuthStatusManagerImpl()
 {
     IAM_LOGD("start");
@@ -192,6 +197,13 @@ StrongAuthStatusManager &StrongAuthStatusManager::Instance()
 {
     return StrongAuthStatusManagerImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void StrongAuthStatusManager::ResetInstance()
+{
+    StrongAuthStatusManagerImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

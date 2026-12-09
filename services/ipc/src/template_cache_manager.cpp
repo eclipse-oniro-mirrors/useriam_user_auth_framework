@@ -15,6 +15,7 @@
 
 #include "template_cache_manager.h"
 
+#include <memory>
 #include <mutex>
 
 #include "os_account_manager.h"
@@ -37,16 +38,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(TemplateCacheManager);
+
 TemplateCacheManager::TemplateCacheManager()
 {
     IAM_LOGI("init");
 }
 
-TemplateCacheManager &TemplateCacheManager::GetInstance()
-{
-    static TemplateCacheManager templateCacheManager;
-    return templateCacheManager;
-}
+TemplateCacheManager::~TemplateCacheManager() = default;
 
 void TemplateCacheManager::ProcessUserIdChange(const int newUserId)
 {
