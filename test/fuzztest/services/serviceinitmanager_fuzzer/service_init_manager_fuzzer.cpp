@@ -157,6 +157,64 @@ void FuzzCheckAllFlags(Parcel &parcel)
     IAM_LOGI("FuzzCheckAllFlags end");
 }
 
+// 重复触发不处理：3 个 SA 启动事件连续触发两轮，第二轮命中重复防护直接返回
+void FuzzDuplicateServiceStart(Parcel &parcel)
+{
+    IAM_LOGI("FuzzDuplicateServiceStart begin");
+    auto &manager = ServiceInitManager::GetInstance();
+    InjectFlags(parcel, manager);
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    manager.OnIdmServiceStart();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    manager.OnIdmServiceStart();
+    DrainAndReset(manager);
+    IAM_LOGI("FuzzDuplicateServiceStart end");
+}
+
+// 重复触发不处理：3 个 SA 停止事件连续触发两轮，第二轮命中重复防护；
+// 首轮全停经 HandleServiceStop 进入 DeinitGlobalInstance，覆盖未初始化/已反初始化防护
+void FuzzDuplicateServiceStop(Parcel &parcel)
+{
+    IAM_LOGI("FuzzDuplicateServiceStop begin");
+    auto &manager = ServiceInitManager::GetInstance();
+    InjectFlags(parcel, manager);
+    manager.OnCoAuthServiceStop();
+    manager.OnUserAuthServiceStop();
+    manager.OnIdmServiceStop();
+    manager.OnCoAuthServiceStop();
+    manager.OnUserAuthServiceStop();
+    manager.OnIdmServiceStop();
+    DrainAndReset(manager);
+    IAM_LOGI("FuzzDuplicateServiceStop end");
+}
+
+// 重复触发不处理：引擎不可用事件连续触发两次，第二次必然命中未就绪防护
+void FuzzDuplicateEngineUnavailable(Parcel &parcel)
+{
+    IAM_LOGI("FuzzDuplicateEngineUnavailable begin");
+    auto &manager = ServiceInitManager::GetInstance();
+    InjectFlags(parcel, manager);
+    manager.OnEngineUnavailable();
+    manager.OnEngineUnavailable();
+    DrainAndReset(manager);
+    IAM_LOGI("FuzzDuplicateEngineUnavailable end");
+}
+
+// 重复触发不处理：access token 就绪事件连续触发两次，
+// 第二次命中已就绪重复防护或 fwk 未就绪迟到事件防护
+void FuzzDuplicateAccessTokenReady(Parcel &parcel)
+{
+    IAM_LOGI("FuzzDuplicateAccessTokenReady begin");
+    auto &manager = ServiceInitManager::GetInstance();
+    InjectFlags(parcel, manager);
+    manager.OnAccessTokenReady();
+    manager.OnAccessTokenReady();
+    DrainAndReset(manager);
+    IAM_LOGI("FuzzDuplicateAccessTokenReady end");
+}
+
 using FuzzFunc = decltype(FuzzCoAuthServiceStart);
 FuzzFunc *g_fuzzFuncs[] = {
     FuzzCoAuthServiceStart,
@@ -169,6 +227,10 @@ FuzzFunc *g_fuzzFuncs[] = {
     FuzzEngineUnavailable,
     FuzzAccessTokenReady,
     FuzzCheckAllFlags,
+    FuzzDuplicateServiceStart,
+    FuzzDuplicateServiceStop,
+    FuzzDuplicateEngineUnavailable,
+    FuzzDuplicateAccessTokenReady,
 };
 } // namespace
 

@@ -121,36 +121,60 @@ void ServiceInitManager::OnAccessTokenReady()
 
 void ServiceInitManager::StartCoAuthServiceImpl()
 {
+    if (isCoAuthServiceStart_) {
+        IAM_LOGE("co auth service already started, ignore");
+        return;
+    }
     isCoAuthServiceStart_ = true;
     HandleServiceStart();
 }
 
 void ServiceInitManager::StartUserAuthServiceImpl()
 {
+    if (isUserAuthServiceStart_) {
+        IAM_LOGE("user auth service already started, ignore");
+        return;
+    }
     isUserAuthServiceStart_ = true;
     HandleServiceStart();
 }
 
 void ServiceInitManager::StartIdmServiceImpl()
 {
+    if (isIdmServiceStart_) {
+        IAM_LOGE("idm service already started, ignore");
+        return;
+    }
     isIdmServiceStart_ = true;
     HandleServiceStart();
 }
 
 void ServiceInitManager::StopCoAuthServiceImpl()
 {
+    if (!isCoAuthServiceStart_) {
+        IAM_LOGE("co auth service already stopped, ignore");
+        return;
+    }
     isCoAuthServiceStart_ = false;
     HandleServiceStop();
 }
 
 void ServiceInitManager::StopUserAuthServiceImpl()
 {
+    if (!isUserAuthServiceStart_) {
+        IAM_LOGE("user auth service already stopped, ignore");
+        return;
+    }
     isUserAuthServiceStart_ = false;
     HandleServiceStop();
 }
 
 void ServiceInitManager::StopIdmServiceImpl()
 {
+    if (!isIdmServiceStart_) {
+        IAM_LOGE("idm service already stopped, ignore");
+        return;
+    }
     isIdmServiceStart_ = false;
     HandleServiceStop();
 }
@@ -213,6 +237,10 @@ void ServiceInitManager::InitGlobalInstance()
 void ServiceInitManager::DeinitGlobalInstance()
 {
     IAM_LOGI("deinit global instance begin");
+    if (!fwkReady_) {
+        IAM_LOGE("not inited or already deinited, ignore");
+        return;
+    }
 
     RemoteConnectionManager::GetInstance().Stop();
     UnRegisterAccessTokenListenerImpl();
@@ -288,12 +316,14 @@ void ServiceInitManager::OnEngineReadyImpl()
 void ServiceInitManager::OnEngineUnavailableImpl()
 {
     IAM_LOGE("process engine unavailable begin");
-    if (engineReady_) {
-        IAM_LOGI("service is ready, clear status");
-        ResourceNodePool::Instance().DeleteAll();
-        UserIam::UserAuth::ReportSystemFault(Common::GetNowTimeString(), "user_auth_hdi host");
-        engineReady_ = false;
+    if (!engineReady_) {
+        IAM_LOGE("engine not ready, ignore");
+        return;
     }
+    IAM_LOGI("service is ready, clear status");
+    ResourceNodePool::Instance().DeleteAll();
+    UserIam::UserAuth::ReportSystemFault(Common::GetNowTimeString(), "user_auth_hdi host");
+    engineReady_ = false;
     IAM_LOGI("process engine unavailable success");
 }
 
@@ -301,7 +331,11 @@ void ServiceInitManager::OnAccessTokenReadyImpl()
 {
     if (!fwkReady_) {
         // Ignore late event arrived after deinit
-        IAM_LOGI("access token ready while fwk not ready, ignore");
+        IAM_LOGE("access token ready while fwk not ready, ignore");
+        return;
+    }
+    if (accessTokenReady_) {
+        IAM_LOGE("access token already ready, ignore");
         return;
     }
     IAM_LOGI("access token ready");
