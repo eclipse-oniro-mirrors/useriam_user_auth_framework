@@ -17,7 +17,6 @@
 
 #include <cinttypes>
 
-#include "accesstoken_kit.h"
 #include "auth_common.h"
 #include "auth_widget_helper.h"
 #include "iam_check.h"
@@ -80,7 +79,7 @@ int32_t UserAuthService::VerifyAuthToken(const std::vector<uint8_t> &tokenIn, ui
     IF_FALSE_LOGE_AND_RETURN_VAL(verifyTokenCallback != nullptr, INVALID_PARAMETERS);
 
     Attributes extraInfo;
-    if (!IpcCommon::IsSystemCaller(*this)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("caller is not systemApp.");
         verifyTokenCallback->OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, extraInfo.Serialize());
         return CHECK_SYSTEM_APP_FAILED;
@@ -121,7 +120,7 @@ int32_t UserAuthService::RedeemScheduledAuthToken(const std::vector<uint8_t> &ch
     IF_FALSE_LOGE_AND_RETURN_VAL(verifyTokenCallback != nullptr, INVALID_PARAMETERS);
 
     Attributes extraInfo;
-    if (!IpcCommon::IsSystemCaller(*this)) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("caller is not systemApp.");
         verifyTokenCallback->OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, extraInfo.Serialize());
         return CHECK_SYSTEM_APP_FAILED;
@@ -176,8 +175,7 @@ int32_t UserAuthService::QueryReusableAuthResult(const IpcAuthParamInner &ipcAut
         return CHECK_PERMISSION_FAILED;
     }
 
-    if (!(IpcCommon::GetDirectCallerType(*this) == Security::AccessToken::TOKEN_HAP &&
-        IpcCommon::CheckPermission(*this, IS_SYSTEM_APP))) {
+    if (!IpcCommon::CheckPermission(*this, IS_SYSTEM_CALLER)) {
         IAM_LOGE("caller is not systemApp.");
         return CHECK_SYSTEM_APP_FAILED;
     }

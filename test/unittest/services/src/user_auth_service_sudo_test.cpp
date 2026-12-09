@@ -76,7 +76,7 @@ public:
         // would shadow this suite's ON_CALL defaults
         MockUserAuthEngine::Holder::GetInstance().Reset();
         IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-        IpcCommon::AddPermission(IS_SYSTEM_APP);
+        IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     }
 
     void TearDown() override
@@ -231,7 +231,7 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsTokenSchedule, T
     // sudo auth rejects token schedules at the AuthUser param gate; a system caller is required
     IpcCommon::DeleteAllPermission();
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
 
     UserAuthService service;
     auto testCallback = sptr<MockUserAuthCallback>(new (std::nothrow) MockUserAuthCallback());
@@ -355,7 +355,7 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthPermissionDenied, TestS
 HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthNativeRootAccepted, TestSize.Level0)
 {
     // a native root caller (uid 0) holding ACCESS_USER_AUTH_INTERNAL passes the sudo
-    // system-caller gates without IS_SYSTEM_APP; only system permission is substituted
+    // system-caller gates without IS_SYSTEM_CALLER; only system permission is substituted
     IpcCommon::DeleteAllPermission();
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     IpcCommon::SetNativeRootFlag(true);

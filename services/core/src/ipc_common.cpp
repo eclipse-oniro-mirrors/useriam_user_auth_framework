@@ -245,8 +245,8 @@ bool IpcCommon::CheckPermission(IPCObjectStub &stub, Permission permission)
                 CheckNativeCallingProcessWhiteList(stub, permission);
         case SUPPORT_USER_AUTH:
             return CheckDirectCallerAndFirstCallerIfSet(stub, PermissionString::SUPPORT_USER_AUTH);
-        case IS_SYSTEM_APP:
-            return CheckCallerIsSystemApp(stub);
+        case IS_SYSTEM_CALLER:
+            return IsSystemCaller(stub);
         case CLEAR_REDUNDANCY_PERMISSION:
             return CheckDirectCaller(stub, PermissionString::ENFORCE_USER_IDM);
         case USE_USER_ACCESS_MANAGER:
@@ -344,14 +344,17 @@ bool IpcCommon::CheckDirectCaller(IPCObjectStub &stub, const std::string &permis
     return true;
 }
 
-bool IpcCommon::CheckCallerIsSystemApp(IPCObjectStub &stub)
+bool IpcCommon::IsSystemCaller(IPCObjectStub &stub)
 {
     uint32_t callingTokenId = GetTokenId(stub);
     using namespace Security::AccessToken;
-    uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    bool checkRet = TokenIdKit::IsSystemAppByFullTokenID(fullTokenId);
     ATokenTypeEnum callingType = AccessTokenKit::GetTokenTypeFlag(callingTokenId);
-    if (checkRet && callingType == Security::AccessToken::TOKEN_HAP) {
+    if (callingType == Security::AccessToken::TOKEN_NATIVE) {
+        IAM_LOGI("the caller is native process");
+        return true;
+    }
+    uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
+    if (TokenIdKit::IsSystemAppByFullTokenID(fullTokenId) && callingType == Security::AccessToken::TOKEN_HAP) {
         IAM_LOGI("the caller is system application");
         return true;
     }
@@ -362,14 +365,6 @@ bool IpcCommon::CheckCallerIsSystemApp(IPCObjectStub &stub)
 int32_t IpcCommon::GetDirectCallerType(IPCObjectStub &stub)
 {
     return Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(GetTokenId(stub));
-}
-
-bool IpcCommon::IsSystemCaller(IPCObjectStub &stub)
-{
-    if (GetDirectCallerType(stub) == Security::AccessToken::TOKEN_NATIVE) {
-        return true;
-    }
-    return CheckPermission(stub, IS_SYSTEM_APP);
 }
 
 bool IpcCommon::IsCallingNativeRoot()

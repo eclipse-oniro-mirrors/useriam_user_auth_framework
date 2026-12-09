@@ -225,14 +225,6 @@ int32_t IpcCommon::GetDirectCallerType(IPCObjectStub &stub)
     return 0;
 }
 
-bool IpcCommon::IsSystemCaller(IPCObjectStub &stub)
-{
-    if (GetDirectCallerType(stub) == Security::AccessToken::TOKEN_NATIVE) {
-        return true;
-    }
-    return CheckPermission(stub, IS_SYSTEM_APP);
-}
-
 bool IpcCommon::IsCallingNativeRoot()
 {
     return isNativeRootFlag_;

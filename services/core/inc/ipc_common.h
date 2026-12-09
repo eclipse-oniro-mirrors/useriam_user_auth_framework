@@ -37,7 +37,7 @@ enum Permission {
     ACCESS_AUTH_RESPOOL,
     ENFORCE_USER_IDM,
     SUPPORT_USER_AUTH,
-    IS_SYSTEM_APP,
+    IS_SYSTEM_CALLER,
     CLEAR_REDUNDANCY_PERMISSION,
     USE_USER_ACCESS_MANAGER,
     USER_AUTH_FROM_BACKGROUND,
@@ -63,7 +63,6 @@ public:
     static bool GetRunningAppPid(int32_t uid, int32_t &pid);
     static bool IsOsAccountVerified(int32_t userId);
     static int32_t GetDirectCallerType(IPCObjectStub &stub);
-    static bool IsSystemCaller(IPCObjectStub &stub);
     static bool IsCallingNativeRoot();
     static void ReportInterfaceCall(IPCObjectStub &stub, uint32_t code, const std::string &serviceName);
     class PeerDeathRecipient final : public IPCObjectProxy::DeathRecipient {
@@ -90,7 +89,7 @@ private:
     static bool CheckNativeCallingProcessWhiteList(IPCObjectStub &stub, Permission permission);
     static bool CheckDirectCallerAndFirstCallerIfSet(IPCObjectStub &stub, const std::string &permission);
     static bool CheckDirectCaller(IPCObjectStub &stub, const std::string &permission);
-    static bool CheckCallerIsSystemApp(IPCObjectStub &stub);
+    static bool IsSystemCaller(IPCObjectStub &stub);
     static std::vector<std::pair<int32_t, std::string>> GetWhiteLists(Permission permission);
 };
 } // namespace UserAuth

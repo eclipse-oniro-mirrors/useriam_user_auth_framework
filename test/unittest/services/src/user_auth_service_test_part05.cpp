@@ -170,7 +170,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam001, TestSize.Lev
     IpcGlobalConfigParam param = {};
     EXPECT_EQ(service.SetUserConfigParam(param), ResultCode::CHECK_SYSTEM_APP_FAILED);
 
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
 
     param.type = PIN_EXPIRED_PERIOD;
@@ -198,7 +198,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam002, TestSize.Lev
 {
     UserAuthService service;
     IpcGlobalConfigParam param = {};
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
 
     param.userIds.push_back(TEST_USER_ID_1);
@@ -223,7 +223,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam003, TestSize.Lev
 {
     UserAuthService service;
     IpcGlobalConfigParam param = {};
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
 
     param.userIds.push_back(TEST_USER_ID_1);
@@ -243,7 +243,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceSetUserConfigParam004, TestSize.Lev
 {
     UserAuthService service;
     IpcGlobalConfigParam param = {};
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
 
     param.userIds.push_back(0);
@@ -305,7 +305,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRegisterRemoteAuthCallback004, Test
     EXPECT_NE(mockCallback, nullptr);
 
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_EQ(service.RegisterRemoteAuthCallback(mockCallback), ResultCode::CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 }
@@ -324,7 +324,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceUnregisterRemoteAuthCallback002, Te
 {
     UserAuthService service;
     IpcCommon::AddPermission(SUPPORT_USER_AUTH);
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
 
     sptr<MockRemoteAuthCallback> mockCallback = new (std::nothrow) MockRemoteAuthCallback();
     EXPECT_NE(mockCallback, nullptr);
@@ -495,7 +495,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceCheckAuthWidgetNorthPermissionTest,
     IpcCommon::AddPermission(USER_AUTH_FROM_BACKGROUND);
     EXPECT_EQ(service->CheckAuthWidgetNorthPermission(para, false), true);
     // system app with private pin
-    IpcCommon::AddPermission(IS_SYSTEM_APP);
+    IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     para.authTypeList = {PIN, PRIVATE_PIN};
     para.isBackgroundApplication = false;
     EXPECT_EQ(service->CheckAuthWidgetNorthPermission(para, true), true);
