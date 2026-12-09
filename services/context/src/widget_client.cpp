@@ -43,6 +43,7 @@ const std::string PIN_SUB_TYPE_MAX = "PIN_MAX";
 IMPLEMENT_IAM_SINGLETON(WidgetClient);
 
 WidgetClient::WidgetClient() = default;
+
 WidgetClient::~WidgetClient()
 {
     IAM_LOGD("start.");

@@ -134,6 +134,7 @@ void GlobalConfigValueToIpc(GlobalConfigType type, const GlobalConfigValue &valu
 IMPLEMENT_IAM_SINGLETON(UserAuthClientImpl);
 
 UserAuthClientImpl::UserAuthClientImpl() = default;
+
 UserAuthClientImpl::~UserAuthClientImpl()
 {
     IAM_LOGI("start");

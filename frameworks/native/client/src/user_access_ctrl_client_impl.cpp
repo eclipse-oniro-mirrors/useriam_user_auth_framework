@@ -33,6 +33,7 @@ IMPLEMENT_IAM_SINGLETON(UserAccessCtrlClientImpl);
 
 UserAccessCtrlClientImpl::UserAccessCtrlClientImpl() = default;
 UserAccessCtrlClientImpl::~UserAccessCtrlClientImpl() = default;
+
 void UserAccessCtrlClientImpl::VerifyAuthToken(const std::vector<uint8_t> &tokenIn, uint64_t allowableDuration,
     const std::shared_ptr<VerifyTokenCallback> &callback)
 {

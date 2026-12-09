@@ -45,6 +45,7 @@ private:
 IMPLEMENT_IAM_SINGLETON(CallbackManagerImpl);
 
 CallbackManagerImpl::CallbackManagerImpl() = default;
+
 CallbackManagerImpl::~CallbackManagerImpl()
 {
     IAM_LOGD("start");

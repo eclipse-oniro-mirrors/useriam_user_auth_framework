@@ -100,6 +100,7 @@ void UserIamStrongAuthListener::OnStrongAuthChanged(int32_t userId, int32_t stro
 IMPLEMENT_IAM_SINGLETON(StrongAuthStatusManagerImpl, StrongAuthStatusManager);
 
 StrongAuthStatusManagerImpl::StrongAuthStatusManagerImpl() = default;
+
 StrongAuthStatusManagerImpl::~StrongAuthStatusManagerImpl()
 {
     IAM_LOGD("start");
