@@ -18,14 +18,16 @@
 
 #include <mutex>
 #include <string>
+#include "iam_singleton.h"
 #include "user_idm_client_defines.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class PublishEventAdapter {
+class PublishEventAdapter : public IamSingleton<PublishEventAdapter> {
+    DECLARE_IAM_SINGLETON(PublishEventAdapter);
+
 public:
-    static PublishEventAdapter &GetInstance();
     void PublishDeletedEvent(int32_t userId);
     void PublishCreatedEvent(int32_t userId, uint64_t scheduleId);
     void PublishUpdatedEvent(int32_t userId, uint64_t scheduleId);
@@ -34,8 +36,6 @@ public:
     void CachePinUpdateParam(bool reEnrollFlag);
 
 private:
-    PublishEventAdapter() = default;
-    ~PublishEventAdapter() = default;
     void ClearPinUpdateCacheInfo();
 
     std::mutex mutex_;

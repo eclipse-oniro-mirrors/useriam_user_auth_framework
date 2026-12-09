@@ -35,6 +35,9 @@ public:
         virtual void OnResourceNodePoolUpdate(const std::shared_ptr<ResourceNode> &resource) = 0;
     };
     static ResourceNodePool &Instance();
+#ifdef ENABLE_TEST
+    static void ResetInstance();
+#endif
     virtual ~ResourceNodePool() = default;
     virtual bool Insert(const std::shared_ptr<ResourceNode> &resource) = 0;
     virtual bool Delete(uint64_t executorIndex) = 0;

@@ -26,7 +26,7 @@ namespace UserIam {
 namespace UserAuth {
 int32_t IDriverManager::Start(const std::map<std::string, HdiConfig> &hdiName2Config, bool hasHdi)
 {
-    return Singleton<UserAuth::DriverManager>::GetInstance().Start(hdiName2Config, hasHdi);
+    return UserAuth::DriverManager::GetInstance().Start(hdiName2Config, hasHdi);
 }
 } // namespace UserAuth
 } // namespace UserIam

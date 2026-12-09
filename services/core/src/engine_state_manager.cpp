@@ -26,11 +26,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-EngineStateManager &EngineStateManager::GetInstance()
-{
-    static EngineStateManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(EngineStateManager);
+
+EngineStateManager::EngineStateManager() = default;
+
+EngineStateManager::~EngineStateManager() = default;
 
 void EngineStateManager::StartSubscribe()
 {

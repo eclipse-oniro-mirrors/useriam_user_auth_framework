@@ -45,16 +45,15 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 constexpr uint32_t ENGINE_READY_TASK_TIMEOUT_SEC = 100;
-ServiceInitManager &ServiceInitManager::GetInstance()
-{
-    static ServiceInitManager instance;
-    return instance;
-}
+
+IMPLEMENT_IAM_SINGLETON(ServiceInitManager);
 
 ServiceInitManager::ServiceInitManager()
     : threadHandler_(ThreadHandler::GetSingleThreadInstance())
 {
 }
+
+ServiceInitManager::~ServiceInitManager() = default;
 
 void ServiceInitManager::OnCoAuthServiceStart()
 {

@@ -11,10 +11,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
-import("../../../../user_auth_framework.gni")
 
 copy_taihe_idl("user_auth_copy_taihe_idl") {
   sources = [
@@ -39,7 +39,7 @@ ohos_taihe("user_auth_taihe") {
 taihe_shared_library("userauth_ani") {
   include_dirs = [
     "inc",
-    "../../../common/inc",
+    "${user_auth_framework_path}/frameworks/common/inc",
   ]
   branch_protector_ret = "pac_ret"
   sources = get_target_outputs(":user_auth_taihe")
@@ -85,14 +85,14 @@ taihe_shared_library("userauth_ani") {
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../../../../common:iam_log_config",
-    "../../../../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   deps = [
     ":user_auth_taihe",
-    "../../../common:user_auth_common",
-    "../../../native/client:userauth_client",
+    "${user_auth_framework_path}/frameworks/common:user_auth_common",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client",
   ]
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
   shlib_type = "ani"

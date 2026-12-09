@@ -37,6 +37,7 @@ public:
 
     static uint64_t GetNewContextId();
     static ContextPool &Instance();
+    virtual ~ContextPool() = default;
     virtual bool Schedule(const std::shared_ptr<Context> &context) = 0;
     virtual void Cancel(uint64_t contextId) = 0;
     virtual bool Delete(uint64_t contextId) = 0;
@@ -47,7 +48,8 @@ public:
     virtual std::shared_ptr<ScheduleNode> SelectScheduleNodeByScheduleId(uint64_t scheduleId) = 0;
     virtual void RegisterSchedule(uint64_t scheduleId, uint64_t contextId) = 0;
     virtual void StartSubscribeOsAccountSaStatus() = 0;
-#ifdef IAM_TEST_ENABLE
+#ifdef ENABLE_TEST
+    static void ResetInstance();
     virtual std::vector<std::weak_ptr<Context>> SelectAll() const = 0;
 #endif
 };

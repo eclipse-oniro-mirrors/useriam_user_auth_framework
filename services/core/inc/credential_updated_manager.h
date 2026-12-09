@@ -18,23 +18,22 @@
 
 #include "deletion.h"
 #include "enrollment.h"
+#include "iam_singleton.h"
 #include "user_idm_client_defines.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class CredentialUpdatedManager {
+class CredentialUpdatedManager : public IamSingleton<CredentialUpdatedManager> {
+    DECLARE_IAM_SINGLETON(CredentialUpdatedManager);
+
 public:
-    static CredentialUpdatedManager &GetInstance();
     void ProcessCredentialDeleted(const Deletion::DeleteParam &deletePara, uint64_t credentialId, AuthType authType);
     void ProcessCredentialEnrolled(const Enrollment::EnrollmentPara &enrollPara, const EngEnrollResultInfo &resultInfo,
         bool isUpdate, uint64_t scheduleId);
     void ProcessUserDeleted(int32_t userId);
 
 private:
-    CredentialUpdatedManager() = default;
-    ~CredentialUpdatedManager() = default;
-
     void SaveCredentialUpdatedEvent(int32_t userId, AuthType authType, uint32_t credentialCount);
 };
 } // namespace UserAuth

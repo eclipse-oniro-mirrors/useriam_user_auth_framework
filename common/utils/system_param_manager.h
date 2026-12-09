@@ -19,6 +19,7 @@
 #include <mutex>
 #include <vector>
 
+#include "iam_singleton.h"
 #include "parameter.h"
 
 namespace OHOS {
@@ -40,10 +41,10 @@ inline const char *CREDENTIAL_UPDATED_KEY = "useriam.credUpdated";
 inline const char *CDA_START_SA_KEY = "companiondeviceauth.startSa";
 inline const char *CDA_IS_FUNCTION_READY_KEY = "companiondeviceauth.isFunctionReady";
 
-class SystemParamManager {
-public:
-    static SystemParamManager &GetInstance();
+class SystemParamManager : public IamSingleton<SystemParamManager> {
+    DECLARE_IAM_SINGLETON(SystemParamManager);
 
+public:
     std::string GetParam(const std::string &key, const std::string &defaultValue);
     void SetParam(const std::string &key, const std::string &value);
     void SetParamTwice(const std::string &key, const std::string &value1, const std::string &value2);
@@ -52,9 +53,6 @@ public:
     void OnParamChange(const std::string &key, const std::string &value);
 
 private:
-    SystemParamManager() = default;
-    ~SystemParamManager() = default;
-
     std::recursive_mutex mutex_;
     std::vector<std::pair<std::string, SystemParamCallback>> keyCallbackVec_;
 };

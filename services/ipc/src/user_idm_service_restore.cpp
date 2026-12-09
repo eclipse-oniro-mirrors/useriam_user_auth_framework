@@ -51,7 +51,11 @@ const std::string JSON_VALUE_TOKEN = "authToken";
 const std::string JSON_VALUE_UDID = "udid";
 const std::string EXTENSION_BACKUP = "backup";
 const std::string EXTENSION_RESTORE = "restore";
+#ifdef ENABLE_TEST
+constexpr int32_t RESTORE_ENROLL_TIMEOUT_MS = 10;
+#else
 constexpr int32_t RESTORE_ENROLL_TIMEOUT_MS = 60000;
+#endif
 constexpr uint32_t EXECUTOR_MSG_LEN = 1024;
 
 const std::vector<AuthType> SUPPORTED_CLONE_AUTH_TYPES = {AuthType::PRIVATE_PIN};

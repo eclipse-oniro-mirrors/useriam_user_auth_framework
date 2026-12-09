@@ -11,10 +11,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
-import("../../../../user_auth_framework.gni")
 
 copy_taihe_idl("user_access_ctrl_copy_taihe_idl") {
   sources = [ "idl/ohos.userIAM.userAccessCtrl.taihe" ]
@@ -75,7 +75,7 @@ taihe_shared_library("useraccessctrl_ani") {
   sources = get_target_outputs(":user_access_ctrl_taihe")
 
   sources += [
-    "../../../common/src/user_auth_helper.cpp",
+    "${user_auth_framework_path}/frameworks/common/src/user_auth_helper.cpp",
     "src/ani_constructor.cpp",
     "src/ohos.userIAM.userAccessCtrl.impl.cpp",
   ]

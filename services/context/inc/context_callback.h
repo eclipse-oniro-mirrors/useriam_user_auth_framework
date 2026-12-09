@@ -29,11 +29,14 @@
 #include "iiam_callback.h"
 #include "user_auth_common_defines.h"
 #include "iam_framework_stages.h"
+#include "iam_singleton.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ContextCallbackNotifyListener {
+class ContextCallbackNotifyListener : public IamSingleton<ContextCallbackNotifyListener> {
+    DECLARE_IAM_SINGLETON(ContextCallbackNotifyListener);
+
 public:
     struct MetaData {
         OperationType operationType;
@@ -68,7 +71,6 @@ public:
         std::optional<std::string> extraInfo;
     };
     using Notify = std::function<void(const MetaData &metaData)>;
-    static ContextCallbackNotifyListener &GetInstance();
     void AddNotifier(const Notify &notify);
     void Process(const MetaData &metaData);
 

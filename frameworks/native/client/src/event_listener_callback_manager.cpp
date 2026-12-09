@@ -29,6 +29,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(EventListenerCallbackManager<CredChangeEventListener>);
+IMPLEMENT_IAM_SINGLETON(EventListenerCallbackManager<AuthSuccessEventListener>);
 template<typename T> struct SystemAbilityId { static constexpr int32_t id = 0; };
 template<> struct SystemAbilityId<CredChangeEventListener> {
     static constexpr int32_t id = SUBSYS_USERIAM_SYS_ABILITY_USERIDM;
@@ -149,6 +151,9 @@ template<> int32_t EventListenerCallbackManager<CredChangeEventListener>::UnRegi
 }
 
 template<typename T>
+EventListenerCallbackManager<T>::~EventListenerCallbackManager() = default;
+
+template<typename T>
 std::set<std::shared_ptr<T>> EventListenerCallbackManager<T>::GetEventListenerSet(AuthType authType)
 {
     std::lock_guard<std::recursive_mutex> lock(eventListenerMutex_);
@@ -163,13 +168,6 @@ bool EventListenerCallbackManager<T>::IsExistEventListener()
 {
     std::lock_guard<std::recursive_mutex> lock(eventListenerMutex_);
     return eventListenerMap_.size() != 0;
-}
-
-template<typename T>
-EventListenerCallbackManager<T> &EventListenerCallbackManager<T>::GetInstance()
-{
-    static EventListenerCallbackManager<T> eventListenerCallbackManager;
-    return eventListenerCallbackManager;
 }
 
 template<typename T>

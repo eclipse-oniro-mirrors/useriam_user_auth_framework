@@ -15,6 +15,7 @@
 #include "context_callback_impl.h"
 
 #include <cstdlib>
+#include <memory>
 #include <new>
 #include <sstream>
 
@@ -24,6 +25,7 @@
 #include "iam_logger.h"
 #include "iam_mem.h"
 #include "iam_ptr.h"
+#include "iam_singleton.h"
 #include "nlohmann/json.hpp"
 
 #define LOG_TAG "USER_AUTH_SA"
@@ -32,6 +34,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(ContextCallbackNotifyListener);
+
+ContextCallbackNotifyListener::ContextCallbackNotifyListener() = default;
+ContextCallbackNotifyListener::~ContextCallbackNotifyListener() = default;
+
 namespace {
 const std::vector<Attributes::AttributeKey> SYSTEM_API_ONLY_KEYS = {
     Attributes::ATTR_CREDENTIAL_ID,
@@ -374,19 +381,6 @@ void ContextCallbackImpl::ExitWait(StageId id)
 {
     timingTracer_.ExitWait(id);
 }
-
-ContextCallbackNotifyListener &ContextCallbackNotifyListener::GetInstance()
-{
-    // Leaked singleton: the leaked iam_relative_timer thread may invoke Process during
-    // static destruction at process exit; never run the destructor on this object.
-    static ContextCallbackNotifyListener *instance = new (std::nothrow) ContextCallbackNotifyListener();
-    if (instance == nullptr) {
-        IAM_LOGE("ContextCallbackNotifyListener is null, abort");
-        std::abort();
-    }
-    return *instance;
-}
-
 void ContextCallbackNotifyListener::AddNotifier(const Notify &notify)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);

@@ -98,7 +98,7 @@ void DeviceManagerListener::OnStart()
         }
     ));
     IF_FALSE_LOGE_AND_RETURN(listener != nullptr);
-#ifndef IAM_TEST_ENABLE
+#ifndef ENABLE_TEST
     int32_t ret = servMgr->RegisterServiceStatusListener(listener, DEVICE_CLASS_USERAUTH);
     if (ret != USERAUTH_SUCCESS) {
         IAM_LOGE("failed to register service status listener");

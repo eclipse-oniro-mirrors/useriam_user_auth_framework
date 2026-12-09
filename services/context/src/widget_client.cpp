@@ -40,12 +40,9 @@ const std::string PIN_SUB_TYPE_FOUR = "PIN_FOUR";
 const std::string PIN_SUB_TYPE_PATTERN = "PIN_PATTERN";
 const std::string PIN_SUB_TYPE_MAX = "PIN_MAX";
 
-WidgetClient &WidgetClient::Instance()
-{
-    static WidgetClient widgetClient;
-    return widgetClient;
-}
+IMPLEMENT_IAM_SINGLETON(WidgetClient);
 
+WidgetClient::WidgetClient() = default;
 WidgetClient::~WidgetClient()
 {
     IAM_LOGD("start.");

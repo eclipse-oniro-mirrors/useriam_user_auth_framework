@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 
 config("userauth_public_config") {
@@ -25,14 +26,14 @@ ohos_shared_library("userauth") {
     cfi = true
     cfi_cross_dso = true
     debug = false
-    blocklist = "../../../../cfi_blocklist.txt"
+    blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
   }
   branch_protector_ret = "pac_ret"
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
   include_dirs = [
     "inc",
-    "../../../common/inc",
+    "${user_auth_framework_path}/frameworks/common/inc",
   ]
 
   sources = [
@@ -55,8 +56,8 @@ ohos_shared_library("userauth") {
   ]
 
   deps = [
-    "../../../common:user_auth_common",
-    "../../../native/client:userauth_client",
+    "${user_auth_framework_path}/frameworks/common:user_auth_common",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client",
   ]
 
   external_deps = [
@@ -85,8 +86,8 @@ ohos_shared_library("userauth") {
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../../../../common:iam_log_config",
-    "../../../../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   public_configs = [ ":userauth_public_config" ]

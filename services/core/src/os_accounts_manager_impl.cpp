@@ -15,9 +15,10 @@
 
 #include "os_accounts_manager.h"
 
-#include <singleton.h>
+#include <memory>
 
 #include "iservice_registry.h"
+#include "nocopyable.h"
 #include "os_account_manager.h"
 #include "system_ability_definition.h"
 #include "system_ability_status_change_stub.h"
@@ -27,6 +28,7 @@
 #include "iam_common_defines.h"
 #include "iam_logger.h"
 #include "iam_ptr.h"
+#include "iam_singleton.h"
 #include "ipc_common.h"
 #include "resource_node_pool.h"
 #include "resource_node_utils.h"
@@ -80,8 +82,14 @@ public:
     void OnAccountsChanged(const int &id) override;
 };
 
-class OsAccountsManagerImpl final : public OsAccountsManager, public Singleton<OsAccountsManagerImpl> {
+class OsAccountsManagerImpl final : public OsAccountsManager,
+    public IamSingleton<OsAccountsManagerImpl, OsAccountsManager> {
+    DECLARE_IAM_SINGLETON(OsAccountsManagerImpl, OsAccountsManager);
+
 public:
+#ifdef ENABLE_TEST
+    using IamSingleton<OsAccountsManagerImpl, OsAccountsManager>::ResetInstance;
+#endif
     void StartSubscribe() override;
     void OnOsAccountSaAdd() override;
     void OnOsAccountSaRemove() override;
@@ -102,6 +110,11 @@ void UserIamOsAccountSubscriber::OnAccountsChanged(const int &id)
     IAM_LOGI("OnAccountsChanged %{public}d", id);
     HandleAccountsChanged(id);
 }
+
+IMPLEMENT_IAM_SINGLETON(OsAccountsManagerImpl, OsAccountsManager);
+
+OsAccountsManagerImpl::OsAccountsManagerImpl() = default;
+OsAccountsManagerImpl::~OsAccountsManagerImpl() = default;
 
 void OsAccountsManagerImpl::StartSubscribe()
 {
@@ -158,6 +171,13 @@ OsAccountsManager &OsAccountsManager::Instance()
 {
     return OsAccountsManagerImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void OsAccountsManager::ResetInstance()
+{
+    OsAccountsManagerImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

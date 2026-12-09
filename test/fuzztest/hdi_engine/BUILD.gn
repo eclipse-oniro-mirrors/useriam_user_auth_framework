@@ -1,0 +1,82 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//base/useriam/user_auth_framework/test/test_common.gni")
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_fuzztest("UserAuthHdiEngineFuzzTest") {
+  branch_protector_ret = "pac_ret"
+  fuzz_config_file = "${user_auth_framework_path}/test/fuzztest/hdi_engine"
+  cflags = [ "-DENABLE_TEST" ]
+  include_dirs = [
+    "inc",
+    "${user_auth_framework_path}/services/base/inc",
+    "${user_auth_framework_path}/services/engine/inc",
+    "${user_auth_framework_path}/services/engine/pub_inc",
+    "${user_auth_framework_path}/interfaces/inner_api",
+  ]
+
+  configs = [
+    "${user_auth_framework_path}/test/common:fuzz_common_config",
+    "${user_auth_framework_path}/frameworks/native/common:attributes_config",
+    "${user_auth_framework_path}/frameworks/native/common:dfx_config",
+    "${user_auth_framework_path}/common:iam_test_config",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_config",
+  ]
+
+  sources = [
+              "${user_auth_framework_path}/common/test/iam_fuzz_test.cpp",
+              "${user_auth_framework_path}/frameworks/native/common/attributes/src/attributes.cpp",
+              "${user_auth_framework_path}/services/engine/src/hdi_engine.cpp",
+              "${user_auth_framework_path}/services/engine/src/hdi_type_convert.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_iuser_auth_interface_fuzz.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_system_ability_listener.cpp",
+              "cases/hdi_engine_fuzzer.cpp",
+              "cases/hdi_type_convert_fuzzer.cpp",
+              "cases/hdi_wrapper_fuzzer.cpp",
+              "cases/userauthhdiengine_fuzzer.cpp",
+            ] + userauth_test_dummies_samgr_client_sources +
+            userauth_test_dummies_samgr_stub_sources +
+            userauth_test_dummies_hdi_sources +
+            userauth_test_dfx_sources
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  deps = [ "${user_auth_framework_path}/test/common:iam_utils_fuzzer" ]
+
+  external_deps = [
+    "access_token:libaccesstoken_sdk",
+    "access_token:libtoken_setproc",
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "drivers_interface_user_auth:libuser_auth_proxy_4.0",
+    "drivers_interface_user_auth:libuser_auth_proxy_4.1",
+    "eventhandler:libeventhandler",
+    "hdf_core:libhdf_utils",
+    "hdf_core:libhdi",
+    "hicollie:libhicollie",
+    "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "os_account:os_account_innerkits",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+  ]
+
+  module_out_path = "useriam/user_auth_framework"
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
+}

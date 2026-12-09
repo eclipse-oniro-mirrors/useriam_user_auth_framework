@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2023 Huawei Device Co., Ltd.
+# Copyright (c) 2022-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -11,33 +11,206 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import("//build/ohos.gni")
+import("//base/useriam/user_auth_framework/test/test_common.gni")
+import("//build/config/features.gni")
 import("//build/test.gni")
-import("../../../user_auth_framework.gni")
 
-group("iam_services_fuzztest") {
-  testonly = true
-  deps = [
-    "coauthservice_fuzzer:CoAuthServiceFuzzTest",
-    "context/contextcallbackimpl_fuzzer:ContextCallbackImplFuzzTest",
-    "context/contextpoolimpl_fuzzer:ContextPoolImplFuzzTest",
-    "context/remoteauthcontext_fuzzer:RemoteAuthContextFuzzTest",
-    "context/setwidgetparamcallbackservice_fuzzer:SetWidgetParamCallbackServiceFuzzTest",
-    "context/sudoauthcontext_fuzzer:SudoAuthContextFuzzTest",
-    "context/widgetcontext_fuzzer:WidgetContextFuzzTest",
-    "core/remoteauthcallbackmanager_fuzzer:RemoteAuthCallbackManagerFuzzTest",
-    "core/remoteexecutorstub_fuzzer:RemoteExecutorStubFuzzTest",
-    "servicecore_fuzzer:ServiceCoreFuzzTest",
-    "serviceinitmanager_fuzzer:ServiceInitManagerFuzzTest",
-    "softbus_fuzzer:SoftBusFuzzTest",
-    "templatecachemanager_fuzzer:TemplateCacheManagerFuzzTest",
-    "userauthservice_fuzzer:UserAuthServiceFuzzTest",
-    "useridmservice_fuzzer:UserIdmServiceFuzzTest",
+# Merged service-side fuzz target: the IPC cases plus the former context/core
+# cases under cases/<group>. The split into two binaries only existed because
+# they linked different thread, widget and dsoftbus stand-ins; on the
+# deterministic task queue both groups run the real widget code and the socket
+# mock. Each *_fuzzer.cpp case file is independent and self-registers its
+# entries via fuzz_registry.h (IAM_FUZZ_REGISTER / FuzzDispatcher).
+
+ohos_fuzztest("UserAuthServiceFuzzTest") {
+  branch_protector_ret = "pac_ret"
+  fuzz_config_file = "${user_auth_framework_path}/test/fuzztest/services"
+
+  cflags = [ "-DENABLE_TEST" ]
+
+  include_dirs = [
+    "inc",
+    "${user_auth_framework_path}/services/base/inc",
+    "${user_auth_framework_path}/services/engine/inc",
+    "${user_auth_framework_path}/services/engine/pub_inc",
+    "${user_auth_framework_path}/services/core/inc",
+    "${user_auth_framework_path}/services/core/src",
+    "${user_auth_framework_path}/services/context/inc",
+    "${user_auth_framework_path}/services/context/src",
+    "${user_auth_framework_path}/services/ipc/inc",
+    "${user_auth_framework_path}/services/remote_connect/inc",
+    "${user_auth_framework_path}/services/load_mode/inc",
+    "${user_auth_framework_path}/interfaces/inner_api",
+    "${user_auth_framework_path}/frameworks/native/client/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/common_defines",
+    "${user_auth_framework_path}/frameworks/common/inc",
+    "${user_auth_framework_path}/frameworks/native/common/dfx/inc",
+    "${user_auth_framework_path}/test/common/shadow/screenlock_mock",
+    "${user_auth_framework_path}/test/common/shadow",
   ]
-  if (!user_auth_framework_has_ext) {
-    deps += [
-      "hditypeconvert_fuzzer:HdiTypeConvertFuzzTest",
-      "engine:iam_engine_fuzztest",
-    ]
-  }
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  # The shared spine swaps the three thread_handler files for fake_thread_handler
+  # (one FIFO queue, no thread) and the real relative_timer.cpp for
+  # fake_relative_timer (virtual clock, drained by the post-dispatch hook).
+  # widget_client / widget_context are the real implementations.
+  sources = [
+              "${user_auth_framework_path}/common/test/iam_fuzz_test.cpp",
+              "${user_auth_framework_path}/frameworks/native/common/attributes/src/attributes.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_device_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_socket.cpp",
+            ] + userauth_test_dfx_sources +
+            userauth_test_services_common_sources +
+            [
+              "${user_auth_framework_path}/test/common/dummies/src/dummy_application_state_observer_stub.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_common_event_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_ipc_common.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_iuser_auth_engine.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_os_account_manager.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_system_ability_listener.cpp",
+              "${user_auth_framework_path}/test/common/mocks/src/mock_system_ability_manager_client.cpp",
+              "cases/base/callback_death_recipient_fuzzer.cpp",
+              "cases/base/finite_state_machine_builder_fuzzer.cpp",
+              "cases/base/finite_state_machine_impl_fuzzer.cpp",
+              "cases/base/iam_event_dispatcher_fuzzer.cpp",
+              "cases/common/utils/system_param_manager_fuzzer.cpp",
+              "cases/context/auth_widget_helper_fuzzer.cpp",
+              "cases/context/context_appstate_observer_fuzzer.cpp",
+              "cases/context/context_callback_impl_fuzzer.cpp",
+              "cases/context/context_death_recipient_fuzzer.cpp",
+              "cases/context/context_factory_fuzzer.cpp",
+              "cases/context/context_pool_impl_fuzzer.cpp",
+              "cases/context/delete_context_fuzzer.cpp",
+              "cases/context/enroll_context_fuzzer.cpp",
+              "cases/context/identify_context_fuzzer.cpp",
+              "cases/context/remote_auth_context_fuzzer.cpp",
+              "cases/context/remote_auth_service_fuzzer.cpp",
+              "cases/context/remote_executor_stub_fuzzer.cpp",
+              "cases/context/schedule_holder_context_fuzzer.cpp",
+              "cases/context/set_widget_param_callback_service_fuzzer.cpp",
+              "cases/context/simple_auth_context_fuzzer.cpp",
+              "cases/context/sudo_auth_context_fuzzer.cpp",
+              "cases/context/ui_extension_ability_connection_fuzzer.cpp",
+              "cases/context/widget_client_fuzzer.cpp",
+              "cases/context/widget_context_fuzzer.cpp",
+              "cases/context/widget_json_fuzzer.cpp",
+              "cases/core/credential_updated_manager_fuzzer.cpp",
+              "cases/core/engine_state_manager_fuzzer.cpp",
+              "cases/core/enrollment_impl_fuzzer.cpp",
+              "cases/core/event_listener_manager_fuzzer.cpp",
+              "cases/core/os_accounts_manager_fuzzer.cpp",
+              "cases/core/remote_auth_callback_manager_fuzzer.cpp",
+              "cases/core/resource_node_fuzzer.cpp",
+              "cases/core/resource_node_pool_fuzzer.cpp",
+              "cases/core/resource_node_utils_fuzzer.cpp",
+              "cases/core/risk_event_manager_fuzzer.cpp",
+              "cases/core/schedule_node_builder_fuzzer.cpp",
+              "cases/core/schedule_node_fuzzer.cpp",
+              "cases/core/screenlock_status_listener_fuzzer.cpp",
+              "cases/core/strong_auth_status_manager_fuzzer.cpp",
+              "cases/core/user_auth_helper_fuzzer.cpp",
+              "cases/core/user_idm_database_fuzzer.cpp",
+              "cases/core/user_recognition_state_manager_fuzzer.cpp",
+              "cases/core/widget_schedule_node_impl_fuzzer.cpp",
+              "cases/ipc/co_auth_service_fuzzer.cpp",
+              "cases/ipc/message_callback_service_fuzzer.cpp",
+              "cases/ipc/template_cache_manager_fuzzer.cpp",
+              "cases/ipc/user_auth_service_fuzzer_01.cpp",
+              "cases/ipc/user_auth_service_fuzzer_02.cpp",
+              "cases/ipc/user_auth_service_fuzzer_03.cpp",
+              "cases/ipc/user_idm_service_fuzzer.cpp",
+              "cases/ipc/user_idm_service_restore_fuzzer.cpp",
+              "cases/ipc/user_launch_service_fuzzer.cpp",
+              "cases/ipc/user_recognition_callback_stub_fuzzer.cpp",
+              "cases/load_mode/load_mode_handler_default_fuzzer.cpp",
+              "cases/remote_connect/soft_bus_client_socket_fuzzer.cpp",
+              "cases/remote_connect/soft_bus_manager_fuzzer.cpp",
+              "cases/remote_connect/soft_bus_server_socket_fuzzer.cpp",
+              "cases/service_init/service_init_manager_fuzzer.cpp",
+              "cases/userauthservice_fuzzer.cpp",
+              "src/service_fuzz_state.cpp",
+            ]
+
+  # default-only headers (soft_bus_*.h, remote_connect_listener_manager.h);
+  # the socket stubs come with the remote_connect source set itself
+  include_dirs +=
+      [ "${user_auth_framework_path}/services/remote_connect/default/inc" ]
+
+  sources += [ "${user_auth_framework_path}/test/common/mocks/src/mock_screenlock_manager.cpp" ]
+
+  # the generated user-recognition callback stub: the event-listener case derives
+  # its callback fake from it, so the stub's OnRemoteRequest must be linked in
+  # (same arrangement the remote_auth_callback_stub.cpp line used before the merge)
+  sources += [ "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/user_recognition_callback_stub.cpp" ]
+
+  # Client-side IDL pieces the inlined client slice needs; the client *_fuzzer
+  # set is not used here because it would duplicate the
+  # user_recognition_callback_stub.cpp added above.
+  sources += [
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/co_auth_proxy.cpp",
+    "$root_gen_dir/base/useriam/user_auth_framework/frameworks/native/ipc/executor_callback_stub.cpp",
+  ]
+
+  deps = [
+    "${user_auth_framework_path}/frameworks/native/ipc:auth_user_ipc_interface",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_service_ipc_fuzzer",
+    "${user_auth_framework_path}/test/common:iam_utils_fuzzer",
+  ]
+
+  external_deps = [
+                    "ability_base:base",
+                    "ability_base:want",
+                    "ability_base:zuri",
+                    "ability_runtime:ability_connect_callback_stub",
+                    "ability_runtime:ability_context_native",
+                    "ability_runtime:abilitykit_native",
+                    "ability_runtime:app_manager",
+                    "ability_runtime:extension_manager",
+                    "ability_runtime:extensionkit_native",
+                    "access_token:libaccesstoken_sdk",
+                    "access_token:libtoken_setproc",
+                    "access_token:libtokenid_sdk",
+                    "bounds_checking_function:libsec_shared",
+                    "c_utils:utils",
+                    "config_policy:configpolicy_util",
+                    "eventhandler:libeventhandler",
+                    "hdf_core:libhdf_utils",
+                    "hdf_core:libhdi",
+                    "hicollie:libhicollie",
+                    "hilog:libhilog",
+                    "hitrace:hitrace_meter",
+                    "init:libbeget_proxy",
+                    "init:libbegetutil",
+                    "ipc:ipc_core",
+                    "ipc:ipc_single",
+                    "libuv:uv",
+                    "napi:ace_napi",
+                    "node:node_header_notice",
+                    "safwk:system_ability_fwk",
+                    "samgr:samgr_proxy",
+                  ] + userauth_test_services_external_deps
+
+  # The remote-connect singletons (SoftBusManager, RemoteConnectListenerManager,
+  # RemoteConnectionManager, RemoteAuthService) are linked via
+  # userauth_service_remote_connect_fuzzer and reset with the rest.
+  defines = [
+    "SCREENLOCK_CLIENT_ENABLE",
+    "HAS_OS_ACCOUNT_PART",
+  ]
+  configs = [
+    "${user_auth_framework_path}/test/common:fuzz_common_config",
+    "${user_auth_framework_path}/frameworks/native/common:attributes_config",
+    "${user_auth_framework_path}/frameworks/native/common:dfx_config",
+    "${user_auth_framework_path}/common:iam_test_config",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client_config",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_config",
+    "${user_auth_framework_path}/services:userauth_services_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
+  ]
+  module_out_path = "useriam/user_auth_framework"
+  subsystem_name = "useriam"
+  part_name = "user_auth_framework"
 }

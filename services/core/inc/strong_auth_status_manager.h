@@ -24,6 +24,10 @@ namespace UserAuth {
 class StrongAuthStatusManager {
 public:
     static StrongAuthStatusManager &Instance();
+#ifdef ENABLE_TEST
+    static void ResetInstance();
+#endif
+    virtual ~StrongAuthStatusManager() = default;
 
     virtual void RegisterStrongAuthListener() = 0;
     virtual void UnRegisterStrongAuthListener() = 0;

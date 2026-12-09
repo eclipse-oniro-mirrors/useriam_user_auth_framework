@@ -14,6 +14,7 @@
  */
 #include "context_appstate_observer.h"
 
+#include <memory>
 #include <sstream>
 
 #include "context_pool.h"
@@ -23,6 +24,7 @@
 #ifdef SCREENLOCK_CLIENT_ENABLE
 #include "screenlock_manager.h"
 #endif
+#include "iam_singleton.h"
 #include "system_ability_definition.h"
 
 #define LOG_TAG "USER_AUTH_SA"
@@ -32,6 +34,12 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 using namespace OHOS::AppExecFwk;
+
+IMPLEMENT_IAM_SINGLETON(ContextAppStateObserverManager);
+
+ContextAppStateObserverManager::ContextAppStateObserverManager() = default;
+
+ContextAppStateObserverManager::~ContextAppStateObserverManager() = default;
 
 sptr<IAppMgr> ContextAppStateObserverManager::GetAppManagerInstance()
 {
@@ -119,12 +127,6 @@ void ContextAppStateObserverManager::UnSubscribeAppState(uint64_t contextId)
     appStateObservers_.erase(iter);
     IAM_LOGI("UnSubscribeAppState success, contextId:****%{public}hx", static_cast<uint16_t>(contextId));
     return;
-}
-
-ContextAppStateObserverManager &ContextAppStateObserverManager::GetInstance()
-{
-    static ContextAppStateObserverManager instance;
-    return instance;
 }
 
 bool ContextAppStateObserverManager::IsScreenLocked()

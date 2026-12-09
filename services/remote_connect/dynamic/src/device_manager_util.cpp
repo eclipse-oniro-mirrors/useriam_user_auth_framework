@@ -24,11 +24,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-DeviceManagerUtil &DeviceManagerUtil::GetInstance()
-{
-    static DeviceManagerUtil instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(DeviceManagerUtil);
+
+DeviceManagerUtil::DeviceManagerUtil() = default;
+
+DeviceManagerUtil::~DeviceManagerUtil() = default;
 
 bool DeviceManagerUtil::GetUdidByNetworkId(const std::string &networkId, std::string &udid)
 {

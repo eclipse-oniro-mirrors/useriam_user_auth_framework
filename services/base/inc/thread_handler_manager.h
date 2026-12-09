@@ -20,14 +20,16 @@
 #include <mutex>
 #include <string>
 
-#include "singleton.h"
+#include "iam_singleton.h"
 #include "thread_handler.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 const std::string SINGLETON_THREAD_NAME = "ThreadHandler";
-class ThreadHandlerManager final : public DelayedRefSingleton<ThreadHandlerManager> {
+class ThreadHandlerManager final : public IamSingleton<ThreadHandlerManager> {
+    DECLARE_IAM_SINGLETON(ThreadHandlerManager);
+
 public:
     bool CreateThreadHandler(const std::string &name);
     void DestroyThreadHandler(const std::string &name);
@@ -38,8 +40,6 @@ public:
     void Stop();
 
 private:
-    DECLARE_DELAYED_REF_SINGLETON(ThreadHandlerManager);
-
     std::recursive_mutex mutex_;
     std::map<std::string, std::shared_ptr<ThreadHandler>> threadHandlerMap_;
 };

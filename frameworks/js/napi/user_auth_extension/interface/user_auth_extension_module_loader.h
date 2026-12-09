@@ -17,10 +17,12 @@
 #define OHOS_ABILITY_RUNTIME_USER_AUTH_EXTENSION_MODULE_LOADER_H
 
 #include "extension_module_loader.h"
+#include "iam_singleton.h"
 
 namespace OHOS::AbilityRuntime {
-class UserAuthExtensionModuleLoader : public ExtensionModuleLoader, public Singleton<UserAuthExtensionModuleLoader> {
-    DECLARE_SINGLETON(UserAuthExtensionModuleLoader);
+class UserAuthExtensionModuleLoader : public ExtensionModuleLoader,
+    public OHOS::UserIam::UserAuth::IamSingleton<UserAuthExtensionModuleLoader> {
+    DECLARE_IAM_SINGLETON(UserAuthExtensionModuleLoader);
 
 public:
     /**

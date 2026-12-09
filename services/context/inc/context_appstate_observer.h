@@ -24,6 +24,7 @@
 #include "application_state_observer_stub.h"
 #include "app_mgr_interface.h"
 #include "context_callback.h"
+#include "iam_singleton.h"
 #include "if_system_ability_manager.h"
 #include "iservice_registry.h"
 
@@ -31,22 +32,21 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 using namespace OHOS::AppExecFwk;
-class ContextAppStateObserverManager {
-    public:
-        ContextAppStateObserverManager() = default;
-        ~ContextAppStateObserverManager() = default;
-        static ContextAppStateObserverManager &GetInstance();
+class ContextAppStateObserverManager : public IamSingleton<ContextAppStateObserverManager> {
+    DECLARE_IAM_SINGLETON(ContextAppStateObserverManager);
+public:
+    void SubscribeAppState(uint64_t contextId, const std::shared_ptr<ContextCallback> &callback);
+    void UnSubscribeAppState(uint64_t contextId);
+    bool IsScreenLocked();
 
-        void SubscribeAppState(uint64_t contextId, const std::shared_ptr<ContextCallback> &callback);
-        void UnSubscribeAppState(uint64_t contextId);
-        bool IsScreenLocked();
+private:
+    sptr<IAppMgr> GetAppManagerInstance();
+    std::map<uint64_t, sptr<ApplicationStateObserverStub>> appStateObservers_ {};
+    std::recursive_mutex mutex_;
 
-    protected:
-        std::map<uint64_t, sptr<ApplicationStateObserverStub>> appStateObservers_ {};
-
-    private:
-        sptr<IAppMgr> GetAppManagerInstance();
-        std::recursive_mutex mutex_;
+#ifdef ENABLE_TEST
+    friend class ContextAppStateObserverTest;
+#endif
 };
 
 class ContextAppStateObserver : public ApplicationStateObserverStub {

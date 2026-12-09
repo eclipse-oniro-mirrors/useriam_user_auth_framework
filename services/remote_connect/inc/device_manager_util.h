@@ -21,17 +21,17 @@
 #include <optional>
 #include <string>
 
+#include "iam_singleton.h"
+
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 constexpr uint32_t DEFAULT_MESSAGE_VERSION = 0;
 
-class DeviceManagerUtil {
-public:
-    static DeviceManagerUtil &GetInstance();
-    DeviceManagerUtil() = default;
-    ~DeviceManagerUtil() = default;
+class DeviceManagerUtil : public IamSingleton<DeviceManagerUtil> {
+    DECLARE_IAM_SINGLETON(DeviceManagerUtil);
 
+public:
     bool GetUdidByNetworkId(const std::string &networkId, std::string &udid);
     bool GetLocalDeviceNetWorkId(std::string &networkId);
     bool GetLocalDeviceUdid(std::string &udid);

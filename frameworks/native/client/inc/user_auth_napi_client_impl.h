@@ -18,6 +18,7 @@
 
 #include <mutex>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "iuser_auth.h"
@@ -30,8 +31,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class UserAuthNapiClientImpl final : public NoCopyable {
+class UserAuthNapiClientImpl final : public IamSingleton<UserAuthNapiClientImpl>, public NoCopyable {
+    DECLARE_IAM_SINGLETON(UserAuthNapiClientImpl);
+
 public:
+    using IamSingleton<UserAuthNapiClientImpl>::GetInstance;
     static UserAuthNapiClientImpl &Instance();
     uint64_t BeginWidgetAuth(int32_t apiVersion, const AuthParamInner &authParam,
         const SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt,
@@ -50,8 +54,6 @@ private:
         IpcRemoteAuthParam &ipcRemoteAuthParam);
     void InitIpcWidgetParam(const WidgetParamInner &widgetParam, IpcWidgetParamInner &ipcWidgetParamInner);
 
-    UserAuthNapiClientImpl() = default;
-    ~UserAuthNapiClientImpl() override = default;
     class UserAuthImplDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:
         UserAuthImplDeathRecipient() = default;

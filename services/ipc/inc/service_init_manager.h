@@ -19,16 +19,17 @@
 #include <memory>
 
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 #include "system_ability_listener.h"
 #include "thread_handler.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ServiceInitManager {
-public:
-    static ServiceInitManager &GetInstance();
+class ServiceInitManager : public IamSingleton<ServiceInitManager> {
+    DECLARE_IAM_SINGLETON(ServiceInitManager);
 
+public:
     void OnCoAuthServiceStart();
     void OnCoAuthServiceStop();
     void OnUserAuthServiceStart();
@@ -41,9 +42,6 @@ public:
     void OnAccessTokenReady();
 
 private:
-    ServiceInitManager();
-    ~ServiceInitManager() = default;
-
     void StartCoAuthServiceImpl();
     void StopCoAuthServiceImpl();
     void StartUserAuthServiceImpl();

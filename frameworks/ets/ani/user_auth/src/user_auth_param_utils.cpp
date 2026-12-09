@@ -466,9 +466,6 @@ UserAuthResultCode UserAuthParamUtils::InitTitle(userAuth::WidgetParam const &wi
     std::string title(widgetParam.title.c_str(), widgetParam.title.size());
     if (title == "" || UserAuthHelper::GetUtf8CharCount(title) > TITLE_MAX) {
         IAM_LOGE("title is invalid. size: %{public}zu", UserAuthHelper::GetUtf8CharCount(title));
-        std::string msgStr = title == ""
-            ? "Parameter error. The type of \"title\" must be string."
-            : "Parameter error. The length of \"title\" cannot exceed 500.";
         return UserAuthResultCode::OHOS_INVALID_PARAM;
     }
     widgetParamExt.title = title;

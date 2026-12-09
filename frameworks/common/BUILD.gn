@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 
 config("user_auth_common_config") {
@@ -57,12 +58,13 @@ ohos_source_set("user_auth_common") {
     "window_manager:window_native_kit",
   ]
 
-  deps = [ "../native/client:userauth_client" ]
+  deps =
+      [ "${user_auth_framework_path}/frameworks/native/client:userauth_client" ]
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../../common:iam_log_config",
-    "../../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   public_configs = [ ":user_auth_common_config" ]

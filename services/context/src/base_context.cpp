@@ -17,6 +17,7 @@
 #include <sstream>
 
 #include "iam_framework_stages.h"
+#include "context_appstate_observer.h"
 #include "context_death_recipient.h"
 #include "context_pool.h"
 #include "iam_check.h"
@@ -42,7 +43,7 @@ BaseContext::BaseContext(const std::string &type, uint64_t contextId, bool needS
     description_ = ss.str();
     AddDeathRecipient(callback_, contextId_);
 
-#ifndef IAM_TEST_ENABLE
+#ifndef ENABLE_TEST
     nlohmann::json jsonBuf = {};
     LoadConfigJsonBuffer(jsonBuf);
     std::string sceneboardName = "";
@@ -55,7 +56,7 @@ BaseContext::BaseContext(const std::string &type, uint64_t contextId, bool needS
 #endif
 
     if (needSubscribeAppState) {
-        SubscribeAppState(contextId_, callback_);
+        ContextAppStateObserverManager::GetInstance().SubscribeAppState(contextId_, callback_);
     }
 }
 
@@ -63,7 +64,7 @@ BaseContext::~BaseContext()
 {
     IAM_LOGD("%{public}s start", GetDescription());
     RemoveDeathRecipient(callback_);
-    UnSubscribeAppState(contextId_);
+    ContextAppStateObserverManager::GetInstance().UnSubscribeAppState(contextId_);
 }
 
 void BaseContext::SetLatestError(int32_t error)

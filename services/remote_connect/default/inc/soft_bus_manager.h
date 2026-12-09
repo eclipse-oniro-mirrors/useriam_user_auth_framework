@@ -23,6 +23,7 @@
 
 #include "iam_check.h"
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 #include "soft_bus_client_socket.h"
 #include "soft_bus_server_socket.h"
 #include "system_ability_listener.h"
@@ -31,10 +32,10 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 inline static const std::string USER_AUTH_PACKAGE_NAME = "ohos.useriam";
-class SoftBusManager {
+class SoftBusManager : public IamSingleton<SoftBusManager> {
+    DECLARE_IAM_SINGLETON(SoftBusManager);
+
 public:
-    virtual ~SoftBusManager();
-    static SoftBusManager &GetInstance();
     void Start();
     void Stop();
 
@@ -59,7 +60,6 @@ public:
     ResultCode DoCloseConnection(const std::string &connectionName);
 
 private:
-    SoftBusManager();
     ResultCode RegistDeviceManagerListener();
     ResultCode UnRegistDeviceManagerListener();
     ResultCode RegistSoftBusListener();

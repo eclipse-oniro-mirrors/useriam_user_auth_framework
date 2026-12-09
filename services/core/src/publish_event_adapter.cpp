@@ -25,6 +25,7 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 namespace {
 const std::string TAG_USERID = "userId";
 const std::string TAG_AUTHTYPE = "authType";
@@ -51,11 +52,11 @@ void PublishEvent(EventFwk::CommonEventData data, const std::string &permission)
 }
 } // namespace
 
-PublishEventAdapter &PublishEventAdapter::GetInstance()
-{
-    static PublishEventAdapter instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(PublishEventAdapter);
+
+PublishEventAdapter::PublishEventAdapter() = default;
+
+PublishEventAdapter::~PublishEventAdapter() = default;
 
 void PublishEventAdapter::PublishDeletedEvent(int32_t userId)
 {

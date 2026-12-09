@@ -30,6 +30,9 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(EngineLoadManager);
+
+EngineLoadManager::EngineLoadManager() = default;
 
 EngineLoadManager::~EngineLoadManager()
 {
@@ -38,12 +41,6 @@ EngineLoadManager::~EngineLoadManager()
         RelativeTimer::GetInstance().Unregister(timerId_.value());
         timerId_ = std::nullopt;
     }
-}
-
-EngineLoadManager &EngineLoadManager::GetInstance()
-{
-    static EngineLoadManager instance;
-    return instance;
 }
 
 void EngineLoadManager::StartSubscribe()

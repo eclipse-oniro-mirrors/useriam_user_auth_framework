@@ -24,3 +24,14 @@ declare_args() {
 user_auth_framework_has_ext =
     defined(global_parts_info) &&
     defined(global_parts_info.useriam_user_auth_framework_ext)
+
+user_auth_framework_enable_coverage = false
+user_auth_framework_coverage_cflags = []
+user_auth_framework_coverage_ldflags = []
+if (user_auth_framework_enable_coverage) {
+  user_auth_framework_coverage_cflags = [
+    "-fprofile-instr-generate",
+    "-fcoverage-mapping",
+  ]
+  user_auth_framework_coverage_ldflags = [ "-fprofile-instr-generate" ]
+}

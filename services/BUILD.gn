@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 import("BUILD.gni")
 
@@ -24,9 +25,9 @@ declare_args() {
 
 _services_public_configs = [
   ":userauth_services_config",
-  "../frameworks/native/ipc:userauth_client_ipc_config",
-  "../common:iam_log_config",
-  "../common:iam_utils_config",
+  "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_config",
+  "${user_auth_framework_path}/common:iam_log_config",
+  "${user_auth_framework_path}/common:iam_utils_config",
 ]
 
 _services_sanitize_cfi = {
@@ -36,7 +37,7 @@ _services_sanitize_cfi = {
   cfi = true
   cfi_cross_dso = true
   debug = false
-  blocklist = "../cfi_blocklist.txt"
+  blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
 }
 
 # Test binaries (fuzzers drive their own coverage instrumentation; unittests
@@ -51,18 +52,20 @@ _services_sanitize_no_cfi = {
 }
 
 _services_test_cflags = [
-  "-DIAM_TEST_ENABLE",
+  "-DENABLE_TEST",
   "-Dprivate=public",
   "-Dprotected=public",
 ]
 
-_services_test_sources = userauth_services_sources + [
-                           "../common/utils/iam_time.cpp",
-                           "../common/utils/system_param_manager.cpp",
-                           "../common/utils/xcollie_helper.cpp",
-                         ]
+_services_test_sources =
+    userauth_services_sources + [
+      "${user_auth_framework_path}/common/utils/iam_time.cpp",
+      "${user_auth_framework_path}/common/utils/system_param_manager.cpp",
+      "${user_auth_framework_path}/common/utils/xcollie_helper.cpp",
+    ]
 _services_test_sources -= [ "base/src/thread_handler_manager.cpp" ]
-_services_test_deps = userauth_services_deps - [ "../common:iam_utils" ]
+_services_test_deps =
+    userauth_services_deps - [ "${user_auth_framework_path}/common:iam_utils" ]
 _services_test_external_deps =
     userauth_services_external_deps + [ "hicollie:libhicollie" ]
 
@@ -161,13 +164,13 @@ ohos_shared_library("userauthservice") {
 
   public_configs = [
     ":userauth_services_config",
-    "../frameworks/native/ipc:userauth_client_ipc_config",
+    "${user_auth_framework_path}/frameworks/native/ipc:userauth_client_ipc_config",
   ]
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../common:iam_log_config",
-    "../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   if (use_musl) {

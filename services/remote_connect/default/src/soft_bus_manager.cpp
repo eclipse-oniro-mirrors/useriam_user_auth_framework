@@ -16,6 +16,7 @@
 #include "soft_bus_manager.h"
 
 #include <cinttypes>
+#include <memory>
 #include <string>
 #include <thread>
 #include "socket.h"
@@ -41,6 +42,7 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 using namespace OHOS::DistributedHardware;
 static const std::string USER_AUTH_SOCKET_NAME = "ohos.useriam.";
 static constexpr uint32_t SOCKET_NAME_MAX_LEN = 256;
@@ -57,6 +59,8 @@ static constexpr int32_t BIND_SERVICE_SLEEP_TIMES_MS = 100; // 0.1s
 
 static const int32_t MAX_ONBYTES_RECEIVED_DATA_LEN = 1024 * 1024 * 10;
 
+IMPLEMENT_IAM_SINGLETON(SoftBusManager);
+
 SoftBusManager::SoftBusManager()
 {
     IAM_LOGD("start.");
@@ -66,13 +70,6 @@ SoftBusManager::~SoftBusManager()
 {
     IAM_LOGD("start.");
     Stop();
-}
-
-SoftBusManager &SoftBusManager::GetInstance()
-{
-    IAM_LOGD("start.");
-    static SoftBusManager instance;
-    return instance;
 }
 
 void SoftBusManager::Start()
@@ -126,7 +123,7 @@ ResultCode SoftBusManager::RegistDeviceManagerListener()
         return SUCCESS;
     }
 
-#ifndef IAM_TEST_ENABLE
+#ifndef ENABLE_TEST
     deviceManagerServiceListener_ = SystemAbilityListener::Subscribe(
         "device_manager", DISTRIBUTED_HARDWARE_DEVICEMANAGER_SA_ID,
         []() {

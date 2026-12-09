@@ -20,13 +20,15 @@
 
 #include <optional>
 
+#include "iam_singleton.h"
+
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class EngineLoadManager {
-public:
-    static EngineLoadManager &GetInstance();
+class EngineLoadManager : public IamSingleton<EngineLoadManager> {
+    DECLARE_IAM_SINGLETON(EngineLoadManager);
 
+public:
     void StartSubscribe();
     void OnTimeout();
     void OnEngineReady();
@@ -35,9 +37,6 @@ public:
     void OnSaStopping(bool isStopping);
 
 private:
-    EngineLoadManager() = default;
-    ~EngineLoadManager();
-
     void ProcessServiceStatus();
     bool Load();
     bool Unload();

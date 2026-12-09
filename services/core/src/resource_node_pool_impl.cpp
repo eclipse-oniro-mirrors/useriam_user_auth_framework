@@ -15,14 +15,14 @@
 
 #include "resource_node_pool.h"
 
+#include <memory>
 #include <mutex>
 #include <set>
 #include <unordered_map>
 
-#include <singleton.h>
-
 #include "iam_check.h"
 #include "iam_logger.h"
+#include "iam_singleton.h"
 
 #define LOG_TAG "USER_AUTH_SA"
 #define LOG_FILE_ID LOG_FILE_RESOURCE_NODE_POOL_IMPL
@@ -30,8 +30,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class ResourceNodePoolImpl final : public ResourceNodePool, public Singleton<ResourceNodePoolImpl> {
+class ResourceNodePoolImpl final : public ResourceNodePool,
+    public IamSingleton<ResourceNodePoolImpl, ResourceNodePool> {
+    DECLARE_IAM_SINGLETON(ResourceNodePoolImpl, ResourceNodePool);
+
 public:
+#ifdef ENABLE_TEST
+    using IamSingleton<ResourceNodePoolImpl, ResourceNodePool>::ResetInstance;
+#endif
     bool Insert(const std::shared_ptr<ResourceNode> &resource) override;
     bool Delete(uint64_t executorIndex) override;
     void DeleteAll() override;
@@ -52,6 +58,11 @@ private:
     std::unordered_map<uint64_t, ResourceNodeParam> resourceNodeMap_;
     std::set<std::shared_ptr<ResourceNodePoolListener>> listenerSet_;
 };
+
+IMPLEMENT_IAM_SINGLETON(ResourceNodePoolImpl, ResourceNodePool);
+
+ResourceNodePoolImpl::ResourceNodePoolImpl() = default;
+ResourceNodePoolImpl::~ResourceNodePoolImpl() = default;
 
 bool ResourceNodePoolImpl::Insert(const std::shared_ptr<ResourceNode> &resource)
 {
@@ -229,6 +240,13 @@ ResourceNodePool &ResourceNodePool::Instance()
 {
     return ResourceNodePoolImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void ResourceNodePool::ResetInstance()
+{
+    ResourceNodePoolImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

@@ -25,6 +25,10 @@ namespace UserAuth {
 class OsAccountsManager {
 public:
     static OsAccountsManager &Instance();
+#ifdef ENABLE_TEST
+    static void ResetInstance();
+#endif
+    virtual ~OsAccountsManager() = default;
 
     virtual void StartSubscribe() = 0;
     virtual void OnOsAccountSaAdd() = 0;

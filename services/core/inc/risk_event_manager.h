@@ -20,14 +20,15 @@
 
 #include "attributes.h"
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class RiskEventManager {
-public:
-    static RiskEventManager &GetInstance();
+class RiskEventManager : public IamSingleton<RiskEventManager> {
+    DECLARE_IAM_SINGLETON(RiskEventManager);
 
+public:
     void HandleStrongAuthEvent(int32_t userId);
     void SyncRiskEvents();
     void OnScreenLock();
@@ -37,9 +38,6 @@ private:
         UNKNOWN = 0,
         SCREENLOCK_STRONG_AUTH = 1
     };
-
-    RiskEventManager() = default;
-    ~RiskEventManager() = default;
 
     void SetRiskEventPropertyForAuthType(int32_t userId, const AuthType authType,
         EventType event);

@@ -21,13 +21,15 @@
 #include <memory>
 #include <string>
 
-#include "singleton.h"
+#include "iam_singleton.h"
 #include "soft_bus_base_socket.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class SocketFactory : public DelayedSingleton<SocketFactory> {
+class SocketFactory : public IamSingleton<SocketFactory> {
+    DECLARE_IAM_SINGLETON(SocketFactory);
+
 public:
     static std::shared_ptr<BaseSocket> CreateClientSocket(const int32_t socketId,
         const std::string &connectionName, const std::string &networkId);

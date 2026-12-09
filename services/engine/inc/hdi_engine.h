@@ -21,6 +21,7 @@
 #include "iservstat_listener_hdi.h"
 #include "system_ability_listener.h"
 #include "hdi_type_aliases.h"
+#include "iam_singleton.h"
 #include "user_auth_engine.h"
 
 namespace OHOS {
@@ -39,11 +40,9 @@ private:
     sptr<EngineMessageCallback> delegate_;
 };
 
-class HdiEngineImpl : public IUserAuthEngine {
+class HdiEngineImpl : public IUserAuthEngine, public IamSingleton<HdiEngineImpl> {
+    DECLARE_IAM_SINGLETON(HdiEngineImpl);
 public:
-    HdiEngineImpl();
-    ~HdiEngineImpl() override;
-
     int32_t Init(const std::string &deviceUdid) override;
     int32_t AddExecutor(const CoAuthInterface::ExecutorRegisterInfo &info, uint64_t &index,
         std::vector<uint8_t> &publicKey, std::vector<uint64_t> &templateIds) override;

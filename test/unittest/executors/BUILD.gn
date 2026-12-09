@@ -10,9 +10,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import("//base/useriam/user_auth_framework/test/test_common.gni")
 import("//build/ohos.gni")
 import("//build/test.gni")
-import("../../test_common.gni")
 
 ohos_unittest("iam_executors_test") {
   sanitize = {
@@ -22,44 +22,45 @@ ohos_unittest("iam_executors_test") {
     cfi = true
     cfi_cross_dso = true
     debug = false
-    blocklist = "../../../cfi_blocklist.txt"
+    blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
   }
   branch_protector_ret = "pac_ret"
-  cflags = [
-    "-Dprivate=public",
-    "-Dprotected=public",
-  ]
   include_dirs = [
-    "mock",
-    "../../../frameworks/native/executors/include",
-    "../../../interfaces/inner_api/iam_executor",
-    "../../../frameworks/native/executors/include/async_command",
-    "../../../frameworks/native/executors/include/framework",
-    "../../../frameworks/native/executors/include/listener",
-    "../../../common/utils",
-    "../../../common/logs",
+    "mocks/inc",
+    "${user_auth_framework_path}/frameworks/native/executors/include",
+    "${user_auth_framework_path}/interfaces/inner_api/iam_executor",
+    "${user_auth_framework_path}/frameworks/native/executors/include/async_command",
+    "${user_auth_framework_path}/frameworks/native/executors/include/framework",
+    "${user_auth_framework_path}/frameworks/native/executors/include/listener",
+    "${user_auth_framework_path}/frameworks/native/common/dfx/inc",
   ]
 
-  sources = userauth_test_executors_sources + [
-              "abandon_command_unit_test.cpp",
-              "auth_command_unit_test.cpp",
-              "collect_command_unit_test.cpp",
-              "custom_command_unit_test.cpp",
-              "driver_manager_unit_test.cpp",
-              "driver_unit_test.cpp",
-              "enroll_command_unit_test.cpp",
-              "executor_unit_test.cpp",
-              "iauth_executor_hdi_test.cpp",
-              "identify_command_unit_test.cpp",
+  sources = userauth_test_executors_common_sources +
+            userauth_test_system_ability_listener_sources + userauth_test_dfx_sources + [
+              "${user_auth_framework_path}/test/common/fakes/src/fake_parameter_gtest_listener.cpp",
+              "cases/abandon_command_test.cpp",
+              "cases/async_command_base_test.cpp",
+              "cases/auth_command_test.cpp",
+              "cases/collect_command_test.cpp",
+              "cases/custom_command_test.cpp",
+              "cases/device_manager_listener_test.cpp",
+              "cases/driver_manager_test.cpp",
+              "cases/driver_test.cpp",
+              "cases/enroll_command_test.cpp",
+              "cases/executor_mgr_wrapper_test.cpp",
+              "cases/executor_test.cpp",
+              "cases/framework_executor_callback_test.cpp",
+              "cases/framework_ready_listener_test.cpp",
+              "cases/iauth_executor_hdi_test.cpp",
+              "cases/identify_command_test.cpp",
             ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
   deps = [
-    "../../../common:iam_utils",
-    "../../../frameworks/native/client:userauth_client",
-    "../../../frameworks/native/common:attributes",
-    "../../../frameworks/native/common:dfx",
+    "${user_auth_framework_path}/frameworks/native/common:attributes",
+    "${user_auth_framework_path}/frameworks/native/ipc:iam_inner_api",
+    "${user_auth_framework_path}/test/common:iam_utils_fake",
   ]
 
   external_deps = [
@@ -69,20 +70,22 @@ ohos_unittest("iam_executors_test") {
     "hdf_core:libhdf_ipc_adapter",
     "hdf_core:libhdf_utils",
     "hdf_core:libhdi",
+    "hicollie:libhicollie",
     "hilog:libhilog",
+    "hitrace:hitrace_meter",
     "init:libbeget_proxy",
-    "init:libbegetutil",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
   ]
 
   configs = [
-    "../../../common:iam_log_config",
-    "../../../common:iam_utils_config",
+    "${user_auth_framework_path}/test/common:ut_common_config",
+    "${user_auth_framework_path}/frameworks/native/client:userauth_client_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
-  module_out_path = "user_auth_framework/user_auth_framework"
-
+  module_out_path = "useriam/user_auth_framework"
   subsystem_name = "useriam"
   part_name = "user_auth_framework"
 }

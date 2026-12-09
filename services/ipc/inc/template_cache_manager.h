@@ -20,20 +20,19 @@
 #include <mutex>
 
 #include "iam_common_defines.h"
+#include "iam_singleton.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class TemplateCacheManager {
+class TemplateCacheManager : public IamSingleton<TemplateCacheManager> {
+    DECLARE_IAM_SINGLETON(TemplateCacheManager);
+
 public:
-    static TemplateCacheManager &GetInstance();
     void ProcessUserIdChange(const int newUserId);
     void UpdateTemplateCache(AuthType authType);
 
 private:
-    TemplateCacheManager();
-    ~TemplateCacheManager() = default;
-
     std::recursive_mutex recursiveMutex_;
     int currUserId_ = INVALID_USER_ID;
 };

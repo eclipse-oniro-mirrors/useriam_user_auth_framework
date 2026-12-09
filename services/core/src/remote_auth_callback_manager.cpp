@@ -28,16 +28,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(RemoteAuthCallbackManager);
+
 RemoteAuthCallbackManager::RemoteAuthCallbackManager()
 {
     IAM_LOGI("init");
 }
 
-RemoteAuthCallbackManager &RemoteAuthCallbackManager::GetInstance()
-{
-    static RemoteAuthCallbackManager remoteAuthCallbackManager;
-    return remoteAuthCallbackManager;
-}
+RemoteAuthCallbackManager::~RemoteAuthCallbackManager() = default;
 
 int32_t RemoteAuthCallbackManager::AddRemoteAuthCallback(uint32_t tokenId,
     const sptr<IRemoteAuthCallback> &remoteAuthCallback)

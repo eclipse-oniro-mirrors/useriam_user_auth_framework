@@ -358,7 +358,7 @@ void UserAuthCallbackV10::OnResult(int32_t result, const Attributes &extraInfo)
     resultHolder->resultInfo.result = UserAuthHelper::GetResultCodeV10(result);
     if (isSystemAuth_ && resultHolder->resultInfo.result ==
         static_cast<int32_t>(UserAuthResultCode::OHOS_INVALID_PARAM)) {
-        // the SystemUserAuthInstance result type declares no 401; deliver invalid param instead
+        // the SystemUserAuthInstance result type declares no 401; remap it to PARAM_VERIFIED_FAILED
         IAM_LOGI("system auth maps 401 to PARAM_VERIFIED_FAILED");
         resultHolder->resultInfo.result = static_cast<int32_t>(UserAuthResultCode::PARAM_VERIFIED_FAILED);
     }

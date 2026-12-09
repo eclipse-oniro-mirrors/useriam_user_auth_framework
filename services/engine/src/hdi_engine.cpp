@@ -22,6 +22,7 @@
 #include "hdi_wrapper.h"
 #include "iam_check.h"
 #include "iam_logger.h"
+#include "iam_singleton.h"
 #include "idevmgr_hdi.h"
 #include "iservmgr_hdi.h"
 #include "system_ability_definition.h"
@@ -33,6 +34,7 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 namespace {
 using namespace HDI;
 using namespace HDI::ServiceManager::V1_0;
@@ -63,6 +65,8 @@ private:
     HdiEngineImpl *owner_ { nullptr };
 };
 } // namespace
+
+IMPLEMENT_IAM_SINGLETON(HdiEngineImpl);
 
 HdiMessageCallbackBridge::HdiMessageCallbackBridge(sptr<EngineMessageCallback> delegate)
     : delegate_(std::move(delegate))
@@ -99,8 +103,7 @@ HdiEngineImpl::~HdiEngineImpl()
 
 IUserAuthEngine &GetUserAuthEngine()
 {
-    static HdiEngineImpl instance;
-    return instance;
+    return HdiEngineImpl::GetInstance();
 }
 
 int32_t HdiEngineImpl::Init(const std::string &deviceUdid)

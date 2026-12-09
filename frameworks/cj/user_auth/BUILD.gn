@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/useriam/user_auth_framework/user_auth_framework.gni")
 import("//build/ohos.gni")
 
 ohos_shared_library("cj_userauth_ffi") {
@@ -27,15 +28,15 @@ ohos_shared_library("cj_userauth_ffi") {
 
   include_dirs = [
     "inc",
-    "../../native/client/inc",
-    "../../native/ipc/common_defines",
-    "../../../interfaces/inner_api",
+    "${user_auth_framework_path}/frameworks/native/client/inc",
+    "${user_auth_framework_path}/frameworks/native/ipc/common_defines",
+    "${user_auth_framework_path}/interfaces/inner_api",
   ]
 
   configs = [
     "//base/useriam/user_auth_framework/common:optimize_for_size",
-    "../../../common:iam_log_config",
-    "../../../common:iam_utils_config",
+    "${user_auth_framework_path}/common:iam_log_config",
+    "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
   sources = [
@@ -45,7 +46,8 @@ ohos_shared_library("cj_userauth_ffi") {
 
   version_script = "libcj_userauth_ffi.map"
 
-  deps = [ "../../native/client:userauth_client" ]
+  deps =
+      [ "${user_auth_framework_path}/frameworks/native/client:userauth_client" ]
 
   external_deps = [
     "c_utils:utils",

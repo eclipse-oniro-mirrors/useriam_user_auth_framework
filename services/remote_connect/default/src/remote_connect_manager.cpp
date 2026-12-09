@@ -15,6 +15,8 @@
 
 #include "securec.h"
 
+#include <memory>
+
 #include "remote_connect_manager.h"
 #include "remote_connect_listener.h"
 #include "remote_connect_listener_manager.h"
@@ -27,13 +29,13 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+
 using namespace OHOS::DistributedHardware;
-RemoteConnectionManager &RemoteConnectionManager::GetInstance()
-{
-    IAM_LOGD("start.");
-    static RemoteConnectionManager instance;
-    return instance;
-}
+IMPLEMENT_IAM_SINGLETON(RemoteConnectionManager);
+
+RemoteConnectionManager::RemoteConnectionManager() = default;
+
+RemoteConnectionManager::~RemoteConnectionManager() = default;
 
 ResultCode RemoteConnectionManager::OpenConnection(const std::string &connectionName,
     std::string remoteNetworkId, uint32_t tokenId)

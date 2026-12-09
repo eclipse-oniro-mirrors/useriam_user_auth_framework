@@ -33,7 +33,11 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 using namespace HDI::ServiceManager::V1_0;
-DriverManager::DriverManager() {}
+IMPLEMENT_IAM_SINGLETON(DriverManager);
+
+DriverManager::DriverManager() = default;
+
+DriverManager::~DriverManager() = default;
 
 int32_t DriverManager::Start(const std::map<std::string, HdiConfig> &hdiName2Config, bool hasHdi)
 {

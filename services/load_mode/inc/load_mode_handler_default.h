@@ -21,14 +21,19 @@
 #include <mutex>
 #include <optional>
 
+#include "iam_singleton.h"
+
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class LoadModeHandlerDefault : public LoadModeHandler {
+class LoadModeHandlerDefault : public LoadModeHandler,
+    public IamSingleton<LoadModeHandlerDefault, LoadModeHandler> {
+    DECLARE_IAM_SINGLETON(LoadModeHandlerDefault, LoadModeHandler);
 public:
-    LoadModeHandlerDefault();
-    ~LoadModeHandlerDefault() override = default;
-
+    using IamSingleton<LoadModeHandlerDefault, LoadModeHandler>::GetInstance;
+#ifdef ENABLE_TEST
+    using IamSingleton<LoadModeHandlerDefault, LoadModeHandler>::ResetInstance;
+#endif
     void OnFwkReady() override;
     void OnExecutorRegistered(AuthType authType, ExecutorRole executorRole) override;
     void OnExecutorUnregistered(AuthType authType, ExecutorRole executorRole) override;

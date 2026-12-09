@@ -18,12 +18,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(PublishEventAdapter);
 
-PublishEventAdapter &PublishEventAdapter::GetInstance()
-{
-    static PublishEventAdapter instance;
-    return instance;
-}
+PublishEventAdapter::PublishEventAdapter() = default;
+
+PublishEventAdapter::~PublishEventAdapter() = default;
 
 void PublishEventAdapter::PublishDeletedEvent(int32_t userId)
 {

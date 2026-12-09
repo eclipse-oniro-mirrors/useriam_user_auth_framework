@@ -29,6 +29,11 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(UserLaunchServiceImpl);
+
+UserLaunchServiceImpl::UserLaunchServiceImpl() = default;
+UserLaunchServiceImpl::~UserLaunchServiceImpl() = default;
+
 namespace {
 int32_t ConvertIpcErrorCode(int32_t ret)
 {
@@ -42,15 +47,9 @@ int32_t ConvertIpcErrorCode(int32_t ret)
 }
 } // namespace
 
-UserLaunchServiceImpl &UserLaunchServiceImpl::Instance()
-{
-    static UserLaunchServiceImpl impl;
-    return impl;
-}
-
 UserLaunchServiceClient &UserLaunchServiceClient::GetInstance()
 {
-    return UserLaunchServiceImpl::Instance();
+    return UserLaunchServiceImpl::GetInstance();
 }
 
 void UserLaunchServiceImpl::UserLaunchServiceDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &remote)
@@ -58,9 +57,8 @@ void UserLaunchServiceImpl::UserLaunchServiceDeathRecipient::OnRemoteDied(const 
     IAM_LOGI("start");
     IF_FALSE_LOGE_AND_RETURN(remote != nullptr);
     CallbackManager::GetInstance().OnServiceDeath();
-    UserLaunchServiceImpl::Instance().ResetProxy(remote);
+    UserLaunchServiceImpl::GetInstance().ResetProxy(remote);
 }
-
 sptr<IUserAuth> UserLaunchServiceImpl::GetProxy()
 {
     std::lock_guard<std::mutex> lock(mutex_);

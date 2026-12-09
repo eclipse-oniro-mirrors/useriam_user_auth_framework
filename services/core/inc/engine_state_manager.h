@@ -21,12 +21,15 @@
 #include <optional>
 #include <vector>
 
+#include "iam_singleton.h"
+
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class EngineStateManager {
+class EngineStateManager : public IamSingleton<EngineStateManager> {
+    DECLARE_IAM_SINGLETON(EngineStateManager);
+
 public:
-    static EngineStateManager &GetInstance();
     using EngineUpdateCallback = std::function<void()>;
 
     void OnEngineReady();
@@ -36,9 +39,6 @@ public:
     void StartSubscribe();
 
 private:
-    EngineStateManager() = default;
-    ~EngineStateManager() = default;
-
     bool isSubscribed_ = false;
     std::recursive_mutex mutex_;
     std::optional<bool> isEngineRunning_ {std::nullopt};

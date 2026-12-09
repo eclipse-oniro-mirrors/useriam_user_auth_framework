@@ -18,6 +18,7 @@
 
 #include <mutex>
 
+#include "iam_singleton.h"
 #include "nocopyable.h"
 
 #include "ico_auth.h"
@@ -27,16 +28,16 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class CoAuthClientImpl final : public CoAuthClient, public NoCopyable {
+class CoAuthClientImpl final : public CoAuthClient, public IamSingleton<CoAuthClientImpl>, public NoCopyable {
+    DECLARE_IAM_SINGLETON(CoAuthClientImpl);
+
 public:
+    using IamSingleton<CoAuthClientImpl>::GetInstance;
     uint64_t Register(const ExecutorInfo &info, const std::shared_ptr<ExecutorRegisterCallback> &callback) override;
     void Unregister(uint64_t executorIndex) override;
 
 private:
     friend class CoAuthClient;
-    CoAuthClientImpl() = default;
-    ~CoAuthClientImpl() override = default;
-    static CoAuthClientImpl &Instance();
     void InitIpcExecutorInfo(const ExecutorInfo &info, IpcExecutorRegisterInfo &ipcExecutorRegisterInfo);
     class CoAuthImplDeathRecipient : public IRemoteObject::DeathRecipient, public NoCopyable {
     public:

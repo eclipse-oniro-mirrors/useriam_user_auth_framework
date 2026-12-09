@@ -15,6 +15,8 @@
 
 #include "remote_auth_service.h"
 
+#include <memory>
+
 #include "iam_check.h"
 #include "iam_defines.h"
 #include "iam_logger.h"
@@ -26,6 +28,7 @@
 #include "context_factory.h"
 #include "context_pool.h"
 #include "device_manager_util.h"
+#include "iam_singleton.h"
 #include "remote_executor_stub.h"
 #include "remote_iam_callback.h"
 #include "remote_msg_util.h"
@@ -36,12 +39,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class RemoteAuthServiceImpl : public RemoteAuthService {
+class RemoteAuthServiceImpl : public RemoteAuthService,
+    public IamSingleton<RemoteAuthServiceImpl, RemoteAuthService> {
+    DECLARE_IAM_SINGLETON(RemoteAuthServiceImpl, RemoteAuthService);
 public:
-    static RemoteAuthServiceImpl &GetInstance();
-    RemoteAuthServiceImpl() = default;
-    ~RemoteAuthServiceImpl() override = default;
-
+    using IamSingleton<RemoteAuthServiceImpl, RemoteAuthService>::GetInstance;
+#ifdef ENABLE_TEST
+    using IamSingleton<RemoteAuthServiceImpl, RemoteAuthService>::ResetInstance;
+#endif
     bool Start() override;
     void OnMessage(const std::string &connectionName, const std::string &srcEndPoint,
         const std::shared_ptr<Attributes> &request, std::shared_ptr<Attributes> &reply) override;
@@ -79,7 +84,7 @@ public:
 
         IAM_LOGI("connectionName: %{public}s, srcEndPoint: %{public}s", connectionName.c_str(), srcEndPoint.c_str());
 
-        RemoteAuthServiceImpl::GetInstance().OnMessage(connectionName, srcEndPoint, request, reply);
+        RemoteAuthService::GetInstance().OnMessage(connectionName, srcEndPoint, request, reply);
     }
 
     void OnConnectStatus(const std::string &connectionName, ConnectStatus connectStatus) override
@@ -87,11 +92,12 @@ public:
     }
 };
 
-RemoteAuthServiceImpl &RemoteAuthServiceImpl::GetInstance()
-{
-    static RemoteAuthServiceImpl remoteAuthServiceImpl;
-    return remoteAuthServiceImpl;
-}
+IMPLEMENT_IAM_SINGLETON(RemoteAuthServiceImpl, RemoteAuthService);
+
+RemoteAuthServiceImpl::RemoteAuthServiceImpl() = default;
+RemoteAuthService::~RemoteAuthService() = default;
+
+RemoteAuthServiceImpl::~RemoteAuthServiceImpl() = default;
 
 bool RemoteAuthServiceImpl::Start()
 {
@@ -320,9 +326,15 @@ int32_t RemoteAuthServiceImpl::ProcEndExecuteRequest(const std::shared_ptr<Attri
 
 RemoteAuthService &RemoteAuthService::GetInstance()
 {
-    RemoteAuthServiceImpl &impl = RemoteAuthServiceImpl::GetInstance();
-    return impl;
+    return RemoteAuthServiceImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void RemoteAuthService::ResetInstance()
+{
+    RemoteAuthServiceImpl::ResetInstance();
+}
+#endif
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS

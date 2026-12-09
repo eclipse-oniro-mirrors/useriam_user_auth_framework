@@ -20,8 +20,8 @@
 #include <deque>
 #include <fcntl.h>
 #include <map>
+#include <memory>
 #include <mutex>
-#include <singleton.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -31,6 +31,7 @@
 #include "iam_check.h"
 #include "iam_logger.h"
 #include "iam_para2str.h"
+#include "iam_singleton.h"
 #include "system_ability_listener.h"
 #include "thread_handler.h"
 
@@ -58,8 +59,13 @@ bool GenerateRand(uint8_t *data, size_t len)
     return true;
 }
 }
-class ContextPoolImpl final : public ContextPool, public DelayedRefSingleton<ContextPoolImpl> {
+class ContextPoolImpl final : public ContextPool, public IamSingleton<ContextPoolImpl> {
+    DECLARE_IAM_SINGLETON(ContextPoolImpl);
+
 public:
+#ifdef ENABLE_TEST
+    using IamSingleton<ContextPoolImpl>::ResetInstance;
+#endif
     bool Schedule(const std::shared_ptr<Context> &context) override;
     void Cancel(uint64_t contextId) override;
     bool Delete(uint64_t contextId) override;
@@ -70,13 +76,11 @@ public:
     std::shared_ptr<ScheduleNode> SelectScheduleNodeByScheduleId(uint64_t scheduleId) override;
     void RegisterSchedule(uint64_t scheduleId, uint64_t contextId) override;
     void StartSubscribeOsAccountSaStatus() override;
-#ifdef IAM_TEST_ENABLE
+#ifdef ENABLE_TEST
     std::vector<std::weak_ptr<Context>> SelectAll() const override;
 #endif
 
 private:
-    DECLARE_DELAYED_REF_SINGLETON(ContextPoolImpl);
-
     struct AdmissionPlan {
         std::map<uint64_t, std::shared_ptr<Context>> toStop;
         std::vector<std::shared_ptr<Context>> toStart;
@@ -97,14 +101,22 @@ private:
     std::unordered_set<uint64_t> cancelRequestedIds_;
 };
 
-ContextPoolImpl::ContextPoolImpl() = default;
+IMPLEMENT_IAM_SINGLETON(ContextPoolImpl);
 
+ContextPoolImpl::ContextPoolImpl() = default;
 ContextPoolImpl::~ContextPoolImpl() = default;
 
 ContextPool &ContextPool::Instance()
 {
     return ContextPoolImpl::GetInstance();
 }
+
+#ifdef ENABLE_TEST
+void ContextPool::ResetInstance()
+{
+    ContextPoolImpl::ResetInstance();
+}
+#endif
 
 ContextPool::Cleaner::Cleaner(const std::shared_ptr<Context> &context)
     : contextId_(context != nullptr ? context->GetContextId() : BAD_CONTEXT_ID)
@@ -343,7 +355,7 @@ void ContextPoolImpl::StartSubscribeOsAccountSaStatus()
     IF_FALSE_LOGE_AND_RETURN(accountSaStatusListener_ != nullptr);
 }
 
-#ifdef IAM_TEST_ENABLE
+#ifdef ENABLE_TEST
 std::vector<std::weak_ptr<Context>> ContextPoolImpl::SelectAll() const
 {
     std::lock_guard<std::recursive_mutex> lock(poolMutex_);
@@ -464,11 +476,12 @@ void ContextPoolImpl::ExecutePlan(AdmissionPlan plan)
 
 bool ContextPoolImpl::StopIfPooled(uint64_t contextId)
 {
+    auto &self = ContextPoolImpl::GetInstance();
     {
-        std::lock_guard<std::recursive_mutex> lock(GetInstance().poolMutex_);
-        GetInstance().cancelRequestedIds_.erase(contextId);
+        std::lock_guard<std::recursive_mutex> lock(self.poolMutex_);
+        self.cancelRequestedIds_.erase(contextId);
     }
-    auto context = GetInstance().Select(contextId).lock();
+    auto context = self.Select(contextId).lock();
     if (context == nullptr) {
         IAM_LOGI("cancel context ****%{public}hx fail or already terminated", static_cast<uint16_t>(contextId));
         return false;
@@ -480,7 +493,7 @@ void ContextPoolImpl::StartIfPooled(uint64_t contextId)
 {
     std::shared_ptr<Context> context;
     {
-        auto &pool = GetInstance();
+        auto &pool = ContextPoolImpl::GetInstance();
         std::lock_guard<std::recursive_mutex> lock(pool.poolMutex_);
         auto iter = pool.runningContexts_.find(contextId);
         bool cancelRequested = pool.cancelRequestedIds_.find(contextId) != pool.cancelRequestedIds_.end();

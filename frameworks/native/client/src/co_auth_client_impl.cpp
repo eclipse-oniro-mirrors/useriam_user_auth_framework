@@ -28,6 +28,10 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+IMPLEMENT_IAM_SINGLETON(CoAuthClientImpl);
+
+CoAuthClientImpl::CoAuthClientImpl() = default;
+CoAuthClientImpl::~CoAuthClientImpl() = default;
 void CoAuthClientImpl::InitIpcExecutorInfo(const ExecutorInfo &info, IpcExecutorRegisterInfo &ipcExecutorRegisterInfo)
 {
     ipcExecutorRegisterInfo.authType = static_cast<int32_t>(info.authType);
@@ -137,18 +141,12 @@ void CoAuthClientImpl::CoAuthImplDeathRecipient::OnRemoteDied(const wptr<IRemote
         return;
     }
     CallbackManager::GetInstance().OnServiceDeath();
-    CoAuthClientImpl::Instance().ResetProxy(remote);
-}
-
-CoAuthClientImpl &CoAuthClientImpl::Instance()
-{
-    static CoAuthClientImpl impl;
-    return impl;
+    CoAuthClientImpl::GetInstance().ResetProxy(remote);
 }
 
 CoAuthClient &CoAuthClient::GetInstance()
 {
-    return CoAuthClientImpl::Instance();
+    return CoAuthClientImpl::GetInstance();
 }
 } // namespace UserAuth
 } // namespace UserIam

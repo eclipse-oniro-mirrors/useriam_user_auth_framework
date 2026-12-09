@@ -21,6 +21,8 @@
 #include <mutex>
 #include <optional>
 
+#include "iam_singleton.h"
+
 #include "common_event_manager.h"
 #include "common_event_subscriber.h"
 #include "common_event_support.h"
@@ -30,11 +32,14 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-class LoadModeHandlerDynamic : public LoadModeHandler {
+class LoadModeHandlerDynamic : public LoadModeHandler,
+    public IamSingleton<LoadModeHandlerDynamic, LoadModeHandler> {
+    DECLARE_IAM_SINGLETON(LoadModeHandlerDynamic, LoadModeHandler);
 public:
-    LoadModeHandlerDynamic();
-    ~LoadModeHandlerDynamic() override = default;
-
+    using IamSingleton<LoadModeHandlerDynamic, LoadModeHandler>::GetInstance;
+#ifdef ENABLE_TEST
+    using IamSingleton<LoadModeHandlerDynamic, LoadModeHandler>::ResetInstance;
+#endif
     void OnFwkReady() override;
     void OnExecutorRegistered(AuthType authType, ExecutorRole executorRole) override;
     void OnExecutorUnregistered(AuthType authType, ExecutorRole executorRole) override;
