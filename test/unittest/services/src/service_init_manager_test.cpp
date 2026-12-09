@@ -361,6 +361,111 @@ HWTEST_F(ServiceInitManagerTest, ThreadHandlerNullEarlyReturn, TestSize.Level0)
     });
     manager.threadHandler_ = savedHandler;
 }
+
+// 重复启动已启动的 SA：重复触发不处理，不重走启动链路
+HWTEST_F(ServiceInitManagerTest, DuplicateServiceStartIgnored, TestSize.Level0)
+{
+    auto &manager = ServiceInitManager::GetInstance();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    manager.OnIdmServiceStart();
+    DrainSingleThread();
+    EXPECT_TRUE(manager.fwkReady_);
+
+    // idm 已启动，重复启动应直接忽略
+    EXPECT_NO_THROW(manager.OnIdmServiceStart());
+    DrainSingleThread();
+    EXPECT_TRUE(manager.fwkReady_);
+    EXPECT_TRUE(manager.isIdmServiceStart_);
+    EXPECT_TRUE(manager.isCoAuthServiceStart_);
+    EXPECT_TRUE(manager.isUserAuthServiceStart_);
+}
+
+// 全停后重复停止：重复触发不处理，不二次反初始化
+HWTEST_F(ServiceInitManagerTest, DuplicateServiceStopIgnored, TestSize.Level0)
+{
+    auto &manager = ServiceInitManager::GetInstance();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    manager.OnIdmServiceStart();
+    DrainSingleThread();
+    EXPECT_TRUE(manager.fwkReady_);
+
+    manager.OnCoAuthServiceStop();
+    manager.OnUserAuthServiceStop();
+    manager.OnIdmServiceStop();
+    DrainSingleThread();
+    EXPECT_FALSE(manager.fwkReady_);
+
+    // 3 个 SA 均已停止，重复停止应直接忽略，不重复触发反初始化
+    EXPECT_NO_THROW({
+        manager.OnIdmServiceStop();
+        manager.OnCoAuthServiceStop();
+        manager.OnUserAuthServiceStop();
+    });
+    DrainSingleThread();
+    EXPECT_FALSE(manager.fwkReady_);
+    EXPECT_FALSE(manager.isCoAuthServiceStart_);
+    EXPECT_FALSE(manager.isUserAuthServiceStart_);
+    EXPECT_FALSE(manager.isIdmServiceStart_);
+    EXPECT_FALSE(manager.accessTokenReady_);
+    EXPECT_FALSE(manager.engineReady_);
+}
+
+// 重复 OnAccessTokenReady：幂等，标志保持
+HWTEST_F(ServiceInitManagerTest, DuplicateAccessTokenReadyIgnored, TestSize.Level0)
+{
+    auto &manager = ServiceInitManager::GetInstance();
+    manager.OnIdmServiceStart();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    DrainSingleThread();
+    EXPECT_TRUE(manager.fwkReady_);
+    manager.OnAccessTokenReady();
+    DrainSingleThread();
+    EXPECT_TRUE(manager.accessTokenReady_);
+
+    // 已就绪后重复触发应直接忽略
+    EXPECT_NO_THROW(manager.OnAccessTokenReady());
+    DrainSingleThread();
+    EXPECT_TRUE(manager.accessTokenReady_);
+    EXPECT_TRUE(manager.fwkReady_);
+}
+
+// 未初始化（3 SA 从未全启动）时全停：反初始化直接忽略
+HWTEST_F(ServiceInitManagerTest, AllStopWithoutInitIgnored, TestSize.Level0)
+{
+    auto &manager = ServiceInitManager::GetInstance();
+    manager.OnCoAuthServiceStart();
+    manager.OnUserAuthServiceStart();
+    DrainSingleThread();
+    EXPECT_FALSE(manager.fwkReady_);
+
+    // 从未全局初始化，全停不应进入反初始化流程
+    EXPECT_NO_THROW({
+        manager.OnCoAuthServiceStop();
+        manager.OnUserAuthServiceStop();
+    });
+    DrainSingleThread();
+    EXPECT_FALSE(manager.fwkReady_);
+    EXPECT_FALSE(manager.isCoAuthServiceStart_);
+    EXPECT_FALSE(manager.isUserAuthServiceStart_);
+}
+
+// 连续两次 OnEngineUnavailable：第一次清理，第二次忽略
+HWTEST_F(ServiceInitManagerTest, OnEngineUnavailableTwice, TestSize.Level0)
+{
+    auto &manager = ServiceInitManager::GetInstance();
+    manager.engineReady_ = true;
+    manager.OnEngineUnavailable();
+    DrainSingleThread();
+    EXPECT_FALSE(manager.engineReady_);
+
+    // 已处于未就绪态，重复触发应直接忽略
+    EXPECT_NO_THROW(manager.OnEngineUnavailable());
+    DrainSingleThread();
+    EXPECT_FALSE(manager.engineReady_);
+}
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS
