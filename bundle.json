@@ -71,8 +71,7 @@
     },
     "build": {
       "group_type": {
-        "base_group": [
-        ],
+        "base_group": [],
         "fwk_group": [
           "//base/useriam/user_auth_framework/frameworks/js/napi/user_auth:userauth",
           "//base/useriam/user_auth_framework/frameworks/js/napi/user_auth_extension/user_auth_extension:userauthextensionability_napi",
@@ -81,7 +80,7 @@
           "//base/useriam/user_auth_framework/frameworks/js/napi/user_auth_icon:userauthicon",
           "//base/useriam/user_auth_framework/frameworks/js/napi/user_access_ctrl:useraccessctrl",
           "//base/useriam/user_auth_framework/frameworks/ets/ani:user_auth_framework_ani"
-         ],
+        ],
         "service_group": [
           "//base/useriam/user_auth_framework/sa_profile:useriam_init_group",
           "//base/useriam/user_auth_framework/services:userauth_service_group",
@@ -155,7 +154,8 @@
       ],
       "test": [
         "//base/useriam/user_auth_framework/test:iam_unittest",
-        "//base/useriam/user_auth_framework/test:iam_fuzztest"
+        "//base/useriam/user_auth_framework/test:iam_fuzztest",
+        "//base/useriam/user_auth_framework/test/fuzztest/attributes_fuzzer:fuzztest"
       ]
     }
   }
