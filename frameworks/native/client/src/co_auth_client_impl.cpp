@@ -32,6 +32,7 @@ IMPLEMENT_IAM_SINGLETON(CoAuthClientImpl);
 
 CoAuthClientImpl::CoAuthClientImpl() = default;
 CoAuthClientImpl::~CoAuthClientImpl() = default;
+
 void CoAuthClientImpl::InitIpcExecutorInfo(const ExecutorInfo &info, IpcExecutorRegisterInfo &ipcExecutorRegisterInfo)
 {
     ipcExecutorRegisterInfo.authType = static_cast<int32_t>(info.authType);

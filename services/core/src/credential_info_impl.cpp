@@ -19,6 +19,7 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 CredentialInfoInterface::~CredentialInfoInterface() = default;
+
 CredentialInfoImpl::CredentialInfoImpl(int32_t userId, const EngCredentialInfo &info) : userId_(userId), info_(info)
 {
 }

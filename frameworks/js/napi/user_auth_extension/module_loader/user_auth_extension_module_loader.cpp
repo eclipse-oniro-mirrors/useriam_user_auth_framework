@@ -16,10 +16,12 @@
 #include "user_auth_extension_module_loader.h"
 #include "user_auth_extension.h"
 
+namespace OHOS::AbilityRuntime {
 namespace {
 constexpr static char USER_AUTH_EXTENSION_NAME[] = "UserAuthExtensionAbility";
 constexpr static char USER_AUTH_EXTENSION_TYPE[] = "300";
 }
+} // namespace OHOS::AbilityRuntime
 
 namespace OHOS::UserIam::UserAuth {
 IMPLEMENT_IAM_SINGLETON(::OHOS::AbilityRuntime::UserAuthExtensionModuleLoader);
