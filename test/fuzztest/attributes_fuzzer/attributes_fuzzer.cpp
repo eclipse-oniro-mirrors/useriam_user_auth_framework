@@ -16,6 +16,7 @@
 #include "attributes_fuzzer.h"
 
 #include <cstddef>
+#include <cinttypes>
 #include <cstdint>
 #include <vector>
 #include <string>
@@ -92,7 +93,7 @@ void FuzzAttributesSetGetUint64Value(Parcel &parcel)
     if (setResult) {
         uint64_t getValue = 0;
         bool getResult = attributes.GetUint64Value(key, getValue);
-        IAM_LOGI("SetGetUint64Value: set=%{public}d, get=%{public}d, value=%{public}llu",
+        IAM_LOGI("SetGetUint64Value: set=%{public}d, get=%{public}d, value=%{public}" PRIu64,
             setResult, getResult, getValue);
     }
 }
@@ -172,7 +173,7 @@ void FuzzAttributesSetGetInt64Value(Parcel &parcel)
     if (setResult) {
         int64_t getValue = 0;
         bool getResult = attributes.GetInt64Value(key, getValue);
-        IAM_LOGI("SetGetInt64Value: set=%{public}d, get=%{public}d, value=%{public}lld",
+        IAM_LOGI("SetGetInt64Value: set=%{public}d, get=%{public}d, value=%{public}" PRId64,
                  setResult, getResult, getValue);
     }
 }
@@ -373,7 +374,7 @@ void FuzzAttributesConstructor(Parcel &parcel)
     for (const auto &key : keys) {
         uint64_t value = 0;
         if (attributes.GetUint64Value(key, value)) {
-            IAM_LOGI("Key=%{public}u, Value=%{public}llu", key, value);
+            IAM_LOGI("Key=%{public}u, Value=%{public}" PRIu64, key, value);
         }
     }
 }
@@ -556,7 +557,7 @@ void FuzzAttributesSetGetAttributesValue(Parcel &parcel)
         if (getResult) {
             uint64_t sessionId = 0;
             getValue.GetUint64Value(Attributes::ATTR_SESSION_ID, sessionId);
-            IAM_LOGI("SetGetAttributesValue: set=%{public}d, get=%{public}d, sessionId=%{public}llu",
+            IAM_LOGI("SetGetAttributesValue: set=%{public}d, get=%{public}d, sessionId=%{public}" PRIu64,
                      setResult, getResult, sessionId);
         }
     }
