@@ -20,6 +20,7 @@
 #include "iam_common_defines.h"
 #include "iam_logger.h"
 #include "iservice_registry.h"
+#include "token_setproc.h"
 
 #define LOG_TAG "USER_AUTH_SDK"
 #define LOG_FILE_ID LOG_FILE_IPC_CLIENT_UTILS
@@ -54,8 +55,14 @@ int32_t IpcClientUtils::RunOnResidentSync(std::function<int32_t()> func, uint32_
     }
 
     auto future = resultPromise->get_future();
-    std::thread([taskFunc = std::move(func), promise = resultPromise]() mutable {
+    uint64_t firstCallerTokenId = GetFirstCallerTokenID();
+    std::thread([taskFunc = std::move(func), promise = resultPromise, firstCallerTokenId]() mutable {
         try {
+            if (firstCallerTokenId != 0) {
+                if (SetFirstCallerTokenID(firstCallerTokenId) != ACCESS_TOKEN_OK) {
+                    IAM_LOGE("failed to set the first caller token id");
+                }
+            }
             promise->set_value(taskFunc());
         } catch (...) {
             try {

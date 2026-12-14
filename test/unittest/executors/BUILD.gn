@@ -53,6 +53,8 @@ ohos_unittest("iam_executors_test") {
               "cases/framework_ready_listener_test.cpp",
               "cases/iauth_executor_hdi_test.cpp",
               "cases/identify_command_test.cpp",
+              "cases/ipc_client_utils_test.cpp",
+              "mocks/src/mock_token_setproc.cpp",
             ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
@@ -64,6 +66,7 @@ ohos_unittest("iam_executors_test") {
   ]
 
   external_deps = [
+    "access_token:libtoken_setproc",
     "c_utils:utils",
     "googletest:gmock_main",
     "hdf_core:libhdf_host",
@@ -85,7 +88,7 @@ ohos_unittest("iam_executors_test") {
     "${user_auth_framework_path}/common:iam_utils_config",
   ]
 
-  module_out_path = "useriam/user_auth_framework"
+  module_out_path = "user_auth_framework/user_auth_framework"
   subsystem_name = "useriam"
   part_name = "user_auth_framework"
 }
