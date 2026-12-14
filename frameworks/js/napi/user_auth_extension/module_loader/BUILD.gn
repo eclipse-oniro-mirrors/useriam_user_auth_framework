@@ -82,10 +82,7 @@ ohos_shared_library("user_auth_extension_module") {
     blocklist = "${user_auth_framework_path}/cfi_blocklist.txt"
   }
   branch_protector_ret = "pac_ret"
-  include_dirs = [
-    "${user_auth_framework_path}/frameworks/js/napi/user_auth_extension/interface",
-    "${user_auth_framework_path}/common/utils",
-  ]
+  include_dirs = [ "${user_auth_framework_path}/frameworks/js/napi/user_auth_extension/interface" ]
 
   sources = [ "user_auth_extension_module_loader.cpp" ]
 
@@ -103,7 +100,10 @@ ohos_shared_library("user_auth_extension_module") {
     "node:node_header_notice",
   ]
 
-  configs = [ "//base/useriam/user_auth_framework/common:optimize_for_size" ]
+  configs = [
+    "//base/useriam/user_auth_framework/common:optimize_for_size",
+    "${user_auth_framework_path}/common:iam_utils_config",
+  ]
 
   relative_install_dir = "extensionability/"
   if (use_musl) {

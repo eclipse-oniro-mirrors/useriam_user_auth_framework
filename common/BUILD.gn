@@ -19,7 +19,10 @@ config("iam_log_config") {
 }
 
 config("iam_utils_config") {
-  include_dirs = [ "utils" ]
+  include_dirs = [
+    "utils",
+    "pub_utils",
+  ]
 }
 
 config("optimize_for_size") {

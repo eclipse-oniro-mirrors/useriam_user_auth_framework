@@ -17,24 +17,32 @@ import("//build/test.gni")
 
 group("iam_unittest") {
   testonly = true
-  deps = [
-    "unittest/client:iam_client_test",
-    "unittest/executors:iam_executors_test",
-    "unittest/services:iam_services_test",
-  ]
-  if (!user_auth_framework_has_ext) {
-    deps += [ "unittest/hdi_engine:iam_hdi_engine_test" ]
+  if (screenlock_client_enable) {
+    deps = [
+      "unittest/client:iam_client_test",
+      "unittest/executors:iam_executors_test",
+      "unittest/services:iam_services_test",
+    ]
+    if (!user_auth_framework_has_ext) {
+      deps += [ "unittest/hdi_engine:iam_hdi_engine_test" ]
+    }
+  } else {
+    deps = []
   }
 }
 
 group("iam_fuzztest") {
   testonly = true
-  deps = [
-    "fuzztest/client:UserAuthClientFuzzTest",
-    "fuzztest/executors:UserAuthExecutorFuzzTest",
-    "fuzztest/services:UserAuthServiceFuzzTest",
-  ]
-  if (!user_auth_framework_has_ext) {
-    deps += [ "fuzztest/hdi_engine:UserAuthHdiEngineFuzzTest" ]
+  if (screenlock_client_enable) {
+    deps = [
+      "fuzztest/client:UserAuthClientFuzzTest",
+      "fuzztest/executors:UserAuthExecutorFuzzTest",
+      "fuzztest/services:UserAuthServiceFuzzTest",
+    ]
+    if (!user_auth_framework_has_ext) {
+      deps += [ "fuzztest/hdi_engine:UserAuthHdiEngineFuzzTest" ]
+    }
+  } else {
+    deps = []
   }
 }

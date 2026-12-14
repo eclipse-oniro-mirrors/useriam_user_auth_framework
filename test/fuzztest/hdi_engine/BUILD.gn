@@ -49,8 +49,7 @@ ohos_fuzztest("UserAuthHdiEngineFuzzTest") {
               "cases/userauthhdiengine_fuzzer.cpp",
             ] + userauth_test_dummies_samgr_client_sources +
             userauth_test_dummies_samgr_stub_sources +
-            userauth_test_dummies_hdi_sources +
-            userauth_test_dfx_sources
+            userauth_test_dummies_hdi_sources + userauth_test_dfx_sources
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 

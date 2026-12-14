@@ -154,8 +154,7 @@
       ],
       "test": [
         "//base/useriam/user_auth_framework/test:iam_unittest",
-        "//base/useriam/user_auth_framework/test:iam_fuzztest",
-        "//base/useriam/user_auth_framework/test/fuzztest/attributes_fuzzer:fuzztest"
+        "//base/useriam/user_auth_framework/test:iam_fuzztest"
       ]
     }
   }

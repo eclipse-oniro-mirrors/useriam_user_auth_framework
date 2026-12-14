@@ -18,7 +18,7 @@ config("userauth_client_config") {
   include_dirs = [
     "inc",
     "${user_auth_framework_path}/interfaces/inner_api",
-    "${user_auth_framework_path}/common/utils",
+    "${user_auth_framework_path}/common/pub_utils",
   ]
 }
 
