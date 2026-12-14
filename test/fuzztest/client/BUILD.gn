@@ -47,8 +47,7 @@ ohos_fuzztest("UserAuthClientFuzzTest") {
                            [
                              "*client/src/callback_manager_impl.cpp",
                              "*client/src/ipc_client_utils.cpp",
-                           ]) +
-            userauth_test_dummies_samgr_stub_sources +
+                           ]) + userauth_test_dummies_samgr_stub_sources +
             userauth_test_dfx_sources + [
               "${user_auth_framework_path}/common/test/iam_fuzz_test.cpp",
               "${user_auth_framework_path}/frameworks/native/common/attributes/src/attributes.cpp",

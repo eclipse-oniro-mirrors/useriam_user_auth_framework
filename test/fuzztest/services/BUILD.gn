@@ -62,8 +62,7 @@ ohos_fuzztest("UserAuthServiceFuzzTest") {
               "${user_auth_framework_path}/test/common/mocks/src/mock_device_manager.cpp",
               "${user_auth_framework_path}/test/common/mocks/src/mock_socket.cpp",
             ] + userauth_test_dfx_sources +
-            userauth_test_services_common_sources +
-            [
+            userauth_test_services_common_sources + [
               "${user_auth_framework_path}/test/common/dummies/src/dummy_application_state_observer_stub.cpp",
               "${user_auth_framework_path}/test/common/mocks/src/mock_common_event_manager.cpp",
               "${user_auth_framework_path}/test/common/mocks/src/mock_ipc_common.cpp",
@@ -75,6 +74,7 @@ ohos_fuzztest("UserAuthServiceFuzzTest") {
               "cases/base/finite_state_machine_builder_fuzzer.cpp",
               "cases/base/finite_state_machine_impl_fuzzer.cpp",
               "cases/base/iam_event_dispatcher_fuzzer.cpp",
+              "cases/common/attributes_fuzzer.cpp",
               "cases/common/utils/system_param_manager_fuzzer.cpp",
               "cases/context/auth_widget_helper_fuzzer.cpp",
               "cases/context/context_appstate_observer_fuzzer.cpp",
@@ -83,6 +83,7 @@ ohos_fuzztest("UserAuthServiceFuzzTest") {
               "cases/context/context_factory_fuzzer.cpp",
               "cases/context/context_pool_impl_fuzzer.cpp",
               "cases/context/delete_context_fuzzer.cpp",
+              "cases/context/enroll_context_api_fuzzer.cpp",
               "cases/context/enroll_context_fuzzer.cpp",
               "cases/context/identify_context_fuzzer.cpp",
               "cases/context/remote_auth_context_fuzzer.cpp",
@@ -90,15 +91,14 @@ ohos_fuzztest("UserAuthServiceFuzzTest") {
               "cases/context/remote_executor_stub_fuzzer.cpp",
               "cases/context/schedule_holder_context_fuzzer.cpp",
               "cases/context/set_widget_param_callback_service_fuzzer.cpp",
+              "cases/context/simple_auth_context_api_fuzzer.cpp",
               "cases/context/simple_auth_context_fuzzer.cpp",
               "cases/context/sudo_auth_context_fuzzer.cpp",
               "cases/context/ui_extension_ability_connection_fuzzer.cpp",
               "cases/context/widget_client_fuzzer.cpp",
               "cases/context/widget_context_fuzzer.cpp",
-              "cases/context/widget_json_fuzzer.cpp",
-              "cases/context/enroll_context_api_fuzzer.cpp",
-              "cases/context/simple_auth_context_api_fuzzer.cpp",
               "cases/context/widget_json_api_fuzzer.cpp",
+              "cases/context/widget_json_fuzzer.cpp",
               "cases/core/credential_updated_manager_fuzzer.cpp",
               "cases/core/engine_state_manager_fuzzer.cpp",
               "cases/core/enrollment_impl_fuzzer.cpp",

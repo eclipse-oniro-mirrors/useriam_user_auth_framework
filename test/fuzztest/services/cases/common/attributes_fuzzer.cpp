@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,23 +13,26 @@
  * limitations under the License.
  */
 
-#include "attributes_fuzzer.h"
+// Attributes class fuzz cases ported from the standalone attributes_fuzzer
+// contribution into the shared service-side dispatcher.
 
-#include <cstddef>
-#include <cinttypes>
-#include <cstdint>
-#include <vector>
-#include <string>
-#include <memory>
+#define LOG_FILE_ID LOG_FILE_ATTRIBUTES
 
 #include "attributes.h"
-#include "parcel.h"
+
+#include <cinttypes>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "fuzz_registry.h"
 #include "iam_fuzz_test.h"
 #include "iam_logger.h"
-#include "iam_ptr.h"
+#include "parcel.h"
 
 #define LOG_TAG "USER_AUTH_ATTRIBUTES"
-#define LOG_FILE_ID LOG_FILE_ATTRIBUTES
 
 namespace OHOS {
 namespace UserIam {
@@ -77,8 +80,7 @@ void FuzzAttributesSetGetBoolValue(Parcel &parcel)
     if (setResult) {
         bool getValue = false;
         bool getResult = attributes.GetBoolValue(key, getValue);
-        IAM_LOGI("SetGetBoolValue: set=%{public}d, get=%{public}d, value=%{public}d",
-            setResult, getResult, getValue);
+        IAM_LOGI("SetGetBoolValue: set=%{public}d, get=%{public}d, value=%{public}d", setResult, getResult, getValue);
     }
 }
 
@@ -93,8 +95,8 @@ void FuzzAttributesSetGetUint64Value(Parcel &parcel)
     if (setResult) {
         uint64_t getValue = 0;
         bool getResult = attributes.GetUint64Value(key, getValue);
-        IAM_LOGI("SetGetUint64Value: set=%{public}d, get=%{public}d, value=%{public}" PRIu64,
-            setResult, getResult, getValue);
+        IAM_LOGI("SetGetUint64Value: set=%{public}d, get=%{public}d, value=%{public}" PRIu64, setResult, getResult,
+            getValue);
     }
 }
 
@@ -109,8 +111,7 @@ void FuzzAttributesSetGetUint32Value(Parcel &parcel)
     if (setResult) {
         uint32_t getValue = 0;
         bool getResult = attributes.GetUint32Value(key, getValue);
-        IAM_LOGI("SetGetUint32Value: set=%{public}d, get=%{public}d, value=%{public}u",
-            setResult, getResult, getValue);
+        IAM_LOGI("SetGetUint32Value: set=%{public}d, get=%{public}d, value=%{public}u", setResult, getResult, getValue);
     }
 }
 
@@ -125,8 +126,7 @@ void FuzzAttributesSetGetUint16Value(Parcel &parcel)
     if (setResult) {
         uint16_t getValue = 0;
         bool getResult = attributes.GetUint16Value(key, getValue);
-        IAM_LOGI("SetGetUint16Value: set=%{public}d, get=%{public}d, value=%{public}u",
-                 setResult, getResult, getValue);
+        IAM_LOGI("SetGetUint16Value: set=%{public}d, get=%{public}d, value=%{public}u", setResult, getResult, getValue);
     }
 }
 
@@ -136,13 +136,12 @@ void FuzzAttributesSetGetUint8Value(Parcel &parcel)
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     uint8_t value = parcel.ReadUint8();
-    
+
     bool setResult = attributes.SetUint8Value(key, value);
     if (setResult) {
         uint8_t getValue = 0;
         bool getResult = attributes.GetUint8Value(key, getValue);
-        IAM_LOGI("SetGetUint8Value: set=%{public}d, get=%{public}d, value=%{public}u",
-                 setResult, getResult, getValue);
+        IAM_LOGI("SetGetUint8Value: set=%{public}d, get=%{public}d, value=%{public}u", setResult, getResult, getValue);
     }
 }
 
@@ -152,13 +151,12 @@ void FuzzAttributesSetGetInt32Value(Parcel &parcel)
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     int32_t value = parcel.ReadInt32();
-    
+
     bool setResult = attributes.SetInt32Value(key, value);
     if (setResult) {
         int32_t getValue = 0;
         bool getResult = attributes.GetInt32Value(key, getValue);
-        IAM_LOGI("SetGetInt32Value: set=%{public}d, get=%{public}d, value=%{public}d",
-                 setResult, getResult, getValue);
+        IAM_LOGI("SetGetInt32Value: set=%{public}d, get=%{public}d, value=%{public}d", setResult, getResult, getValue);
     }
 }
 
@@ -168,13 +166,13 @@ void FuzzAttributesSetGetInt64Value(Parcel &parcel)
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     int64_t value = parcel.ReadInt64();
-    
+
     bool setResult = attributes.SetInt64Value(key, value);
     if (setResult) {
         int64_t getValue = 0;
         bool getResult = attributes.GetInt64Value(key, getValue);
-        IAM_LOGI("SetGetInt64Value: set=%{public}d, get=%{public}d, value=%{public}" PRId64,
-                 setResult, getResult, getValue);
+        IAM_LOGI("SetGetInt64Value: set=%{public}d, get=%{public}d, value=%{public}" PRId64, setResult, getResult,
+            getValue);
     }
 }
 
@@ -185,13 +183,13 @@ void FuzzAttributesSetGetStringValue(Parcel &parcel)
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     string value;
     FillFuzzString(parcel, value);
-    
+
     bool setResult = attributes.SetStringValue(key, value);
     if (setResult) {
         string getValue;
         bool getResult = attributes.GetStringValue(key, getValue);
-        IAM_LOGI("SetGetStringValue: set=%{public}d, get=%{public}d, value=%{public}s",
-                 setResult, getResult, getValue.c_str());
+        IAM_LOGI("SetGetStringValue: set=%{public}d, get=%{public}d, value=%{public}s", setResult, getResult,
+            getValue.c_str());
     }
 }
 
@@ -202,13 +200,13 @@ void FuzzAttributesSetGetUint64ArrayValue(Parcel &parcel)
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     vector<uint64_t> value;
     FillFuzzUint64Vector(parcel, value);
-    
+
     bool setResult = attributes.SetUint64ArrayValue(key, value);
     if (setResult) {
         vector<uint64_t> getValue;
         bool getResult = attributes.GetUint64ArrayValue(key, getValue);
-        IAM_LOGI("SetGetUint64ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu",
-                 setResult, getResult, getValue.size());
+        IAM_LOGI("SetGetUint64ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
     }
 }
 
@@ -219,13 +217,13 @@ void FuzzAttributesSetGetUint32ArrayValue(Parcel &parcel)
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     vector<uint32_t> value;
     FillFuzzUint32Vector(parcel, value);
-    
+
     bool setResult = attributes.SetUint32ArrayValue(key, value);
     if (setResult) {
         vector<uint32_t> getValue;
         bool getResult = attributes.GetUint32ArrayValue(key, getValue);
-        IAM_LOGI("SetGetUint32ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu",
-                 setResult, getResult, getValue.size());
+        IAM_LOGI("SetGetUint32ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
     }
 }
 
@@ -234,20 +232,20 @@ void FuzzAttributesSetGetInt32ArrayValue(Parcel &parcel)
     IAM_LOGI("start");
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
-    
+
     vector<uint32_t> tempValue;
     FillFuzzUint32Vector(parcel, tempValue);
     vector<int32_t> value(tempValue.size());
     for (size_t i = 0; i < tempValue.size(); i++) {
         value[i] = static_cast<int32_t>(tempValue[i]);
     }
-    
+
     bool setResult = attributes.SetInt32ArrayValue(key, value);
     if (setResult) {
         vector<int32_t> getValue;
         bool getResult = attributes.GetInt32ArrayValue(key, getValue);
-        IAM_LOGI("SetGetInt32ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu",
-                 setResult, getResult, getValue.size());
+        IAM_LOGI("SetGetInt32ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
     }
 }
 
@@ -261,13 +259,13 @@ void FuzzAttributesSetGetUint16ArrayValue(Parcel &parcel)
     for (uint32_t i = 0; i < size; i++) {
         value.push_back(parcel.ReadUint16());
     }
-    
+
     bool setResult = attributes.SetUint16ArrayValue(key, value);
     if (setResult) {
         vector<uint16_t> getValue;
         bool getResult = attributes.GetUint16ArrayValue(key, getValue);
-        IAM_LOGI("SetGetUint16ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu",
-                 setResult, getResult, getValue.size());
+        IAM_LOGI("SetGetUint16ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
     }
 }
 
@@ -278,13 +276,13 @@ void FuzzAttributesSetGetUint8ArrayValue(Parcel &parcel)
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     vector<uint8_t> value;
     FillFuzzUint8Vector(parcel, value);
-    
+
     bool setResult = attributes.SetUint8ArrayValue(key, value);
     if (setResult) {
         vector<uint8_t> getValue;
         bool getResult = attributes.GetUint8ArrayValue(key, getValue);
-        IAM_LOGI("SetGetUint8ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu",
-                 setResult, getResult, getValue.size());
+        IAM_LOGI("SetGetUint8ArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
     }
 }
 
@@ -292,12 +290,12 @@ void FuzzAttributesSerialize(Parcel &parcel)
 {
     IAM_LOGI("start");
     Attributes attributes;
-    
+
     uint32_t numAttrs = parcel.ReadUint32() % MAX_SERIALIZE_ATTR_COUNT;
     for (uint32_t i = 0; i < numAttrs; i++) {
         Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
         uint32_t valueType = parcel.ReadUint32() % VALUE_TYPE_COUNT;
-        
+
         switch (valueType) {
             case VALUE_TYPE_BOOL:
                 attributes.SetBoolValue(key, parcel.ReadBool());
@@ -325,10 +323,10 @@ void FuzzAttributesSerialize(Parcel &parcel)
             }
         }
     }
-    
+
     vector<uint8_t> serialized = attributes.Serialize();
     IAM_LOGI("Serialize: size=%{public}zu", serialized.size());
-    
+
     if (!serialized.empty()) {
         Attributes deserialized(serialized);
         vector<Attributes::AttributeKey> keys = deserialized.GetKeys();
@@ -340,21 +338,21 @@ void FuzzAttributesHasAttribute(Parcel &parcel)
 {
     IAM_LOGI("start");
     Attributes attributes;
-    
+
     uint32_t numAttrs = parcel.ReadUint32() % MAX_ATTR_COUNT_LIMIT;
     vector<Attributes::AttributeKey> setKeys;
-    
+
     for (uint32_t i = 0; i < numAttrs; i++) {
         Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
         setKeys.push_back(key);
         attributes.SetUint64Value(key, parcel.ReadUint64());
     }
-    
+
     for (const auto &key : setKeys) {
         bool hasAttr = attributes.HasAttribute(key);
         IAM_LOGI("HasAttribute: key=%{public}u, has=%{public}d", key, hasAttr);
     }
-    
+
     Attributes::AttributeKey randomKey = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
     bool hasRandom = attributes.HasAttribute(randomKey);
     IAM_LOGI("HasAttribute random: key=%{public}u, has=%{public}d", randomKey, hasRandom);
@@ -363,14 +361,14 @@ void FuzzAttributesHasAttribute(Parcel &parcel)
 void FuzzAttributesConstructor(Parcel &parcel)
 {
     IAM_LOGI("start");
-    
+
     vector<uint8_t> rawData;
     FillFuzzUint8Vector(parcel, rawData);
-    
+
     Attributes attributes(rawData);
     vector<Attributes::AttributeKey> keys = attributes.GetKeys();
     IAM_LOGI("Constructor from raw: keyCount=%{public}zu", keys.size());
-    
+
     for (const auto &key : keys) {
         uint64_t value = 0;
         if (attributes.GetUint64Value(key, value)) {
@@ -382,14 +380,14 @@ void FuzzAttributesConstructor(Parcel &parcel)
 void FuzzAttributesMoveConstructor(Parcel &parcel)
 {
     IAM_LOGI("start");
-    
+
     Attributes source;
     uint32_t numAttrs = parcel.ReadUint32() % MAX_ATTR_COUNT_LIMIT;
     for (uint32_t i = 0; i < numAttrs; i++) {
         Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
         source.SetUint64Value(key, parcel.ReadUint64());
     }
-    
+
     Attributes destination(std::move(source));
     vector<Attributes::AttributeKey> keys = destination.GetKeys();
     IAM_LOGI("Move constructor: keyCount=%{public}zu", keys.size());
@@ -398,14 +396,14 @@ void FuzzAttributesMoveConstructor(Parcel &parcel)
 void FuzzAttributesMoveAssignment(Parcel &parcel)
 {
     IAM_LOGI("start");
-    
+
     Attributes source;
     uint32_t numAttrs = parcel.ReadUint32() % MAX_ATTR_COUNT_LIMIT;
     for (uint32_t i = 0; i < numAttrs; i++) {
         Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
         source.SetUint64Value(key, parcel.ReadUint64());
     }
-    
+
     Attributes dest(std::move(source));
     vector<Attributes::AttributeKey> keys = dest.GetKeys();
     IAM_LOGI("Move assignment: keyCount=%{public}zu", keys.size());
@@ -486,16 +484,16 @@ void HandleOpDefault(Parcel &parcel, Attributes &attributes, Attributes::Attribu
     bool has = attributes.HasAttribute(key);
     IAM_LOGI("Default: key=%{public}u, has=%{public}d", key, has);
 }
-} // namespace anonymous
+} // namespace
 
 void FuzzAttributesMultipleOperations(Parcel &parcel)
 {
     IAM_LOGI("start");
-    
+
     Attributes attributes;
     uint32_t opType = parcel.ReadUint32() % MAX_OP_TYPE;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
-    
+
     switch (opType) {
         case OP_TYPE_SET_BOOL:
             HandleOpSetBool(parcel, attributes, key);
@@ -531,7 +529,7 @@ void FuzzAttributesMultipleOperations(Parcel &parcel)
             HandleOpDefault(parcel, attributes, key);
             break;
     }
-    
+
     vector<uint8_t> finalSerialized = attributes.Serialize();
     IAM_LOGI("Final serialize: size=%{public}zu", finalSerialized.size());
 }
@@ -541,13 +539,13 @@ void FuzzAttributesSetGetAttributesValue(Parcel &parcel)
     IAM_LOGI("start");
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
-    
+
     // Create a nested Attributes value
     auto nestedAttr = make_unique<Attributes>();
     nestedAttr->SetUint64Value(Attributes::ATTR_SESSION_ID, parcel.ReadUint64());
     nestedAttr->SetUint32Value(Attributes::ATTR_SCHEDULE_VERSION, parcel.ReadUint32());
     nestedAttr->SetBoolValue(Attributes::ATTR_MSG_ACK, parcel.ReadBool());
-    
+
     // Test SetAttributesValue
     bool setResult = attributes.SetAttributesValue(key, *nestedAttr);
     if (setResult) {
@@ -557,8 +555,8 @@ void FuzzAttributesSetGetAttributesValue(Parcel &parcel)
         if (getResult) {
             uint64_t sessionId = 0;
             getValue.GetUint64Value(Attributes::ATTR_SESSION_ID, sessionId);
-            IAM_LOGI("SetGetAttributesValue: set=%{public}d, get=%{public}d, sessionId=%{public}" PRIu64,
-                     setResult, getResult, sessionId);
+            IAM_LOGI("SetGetAttributesValue: set=%{public}d, get=%{public}d, sessionId=%{public}" PRIu64, setResult,
+                getResult, sessionId);
         }
     }
 }
@@ -568,11 +566,11 @@ void FuzzAttributesSetGetAttributesArrayValue(Parcel &parcel)
     IAM_LOGI("start");
     Attributes attributes;
     Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
-    
+
     // Create an array of nested Attributes using unique_ptr to avoid copy constructor
     vector<std::unique_ptr<Attributes>> arrayPtrs;
     uint32_t arraySize = parcel.ReadUint32() % MAX_ARRAY_SIZE;
-    
+
     for (uint32_t i = 0; i < arraySize; i++) {
         auto item = make_unique<Attributes>();
         item->SetUint64Value(Attributes::ATTR_TEMPLATE_ID, parcel.ReadUint64());
@@ -580,22 +578,22 @@ void FuzzAttributesSetGetAttributesArrayValue(Parcel &parcel)
         item->SetInt32Value(Attributes::ATTR_TIP_INFO, parcel.ReadInt32());
         arrayPtrs.push_back(move(item));
     }
-    
+
     // Serialize each attribute and store as byte array
     vector<uint8_t> serializedData;
     for (auto &ptr : arrayPtrs) {
         vector<uint8_t> itemData = ptr->Serialize();
         uint32_t itemLen = static_cast<uint32_t>(itemData.size());
-        
+
         // Write length prefix (uint32_t = 4 bytes, split into 4 uint8_t)
         for (uint32_t shift = 0; shift < UINT32_BIT_WIDTH; shift += BITS_PER_BYTE) {
             serializedData.push_back(static_cast<uint8_t>((itemLen >> shift) & 0xFF));
         }
-        
+
         // Write data
         serializedData.insert(serializedData.end(), itemData.begin(), itemData.end());
     }
-    
+
     // Test SetUint8ArrayValue with serialized data
     bool setResult = attributes.SetUint8ArrayValue(key, serializedData);
     if (setResult) {
@@ -603,8 +601,8 @@ void FuzzAttributesSetGetAttributesArrayValue(Parcel &parcel)
         vector<uint8_t> getValue;
         bool getResult = attributes.GetUint8ArrayValue(key, getValue);
         if (getResult) {
-            IAM_LOGI("SetGetAttributesArray: set=%{public}d, get=%{public}d, dataSize=%{public}zu",
-                     setResult, getResult, getValue.size());
+            IAM_LOGI("SetGetAttributesArray: set=%{public}d, get=%{public}d, dataSize=%{public}zu", setResult,
+                getResult, getValue.size());
         }
     }
 }
@@ -612,76 +610,46 @@ void FuzzAttributesSetGetAttributesArrayValue(Parcel &parcel)
 void FuzzAttributesImplMoveOperations(Parcel &parcel)
 {
     IAM_LOGI("start");
-    
+
     // Test move constructor
     Attributes source;
     source.SetUint64Value(Attributes::ATTR_SESSION_ID, parcel.ReadUint64());
     source.SetStringValue(Attributes::ATTR_CALLER_NAME, "test_caller");
-    
+
     // Move constructor
     Attributes moved(std::move(source));
     vector<Attributes::AttributeKey> keys = moved.GetKeys();
     IAM_LOGI("Move constructor: keyCount=%{public}zu", keys.size());
-    
+
     // Test move assignment
     Attributes dest(std::move(moved));
     keys = dest.GetKeys();
     IAM_LOGI("Move assignment: keyCount=%{public}zu", keys.size());
 }
-
-using FuzzFunc = void (*)(Parcel &);
-FuzzFunc g_fuzzFuncs[] = {
-    FuzzAttributesSetGetBoolValue,
-    FuzzAttributesSetGetUint64Value,
-    FuzzAttributesSetGetUint32Value,
-    FuzzAttributesSetGetUint16Value,
-    FuzzAttributesSetGetUint8Value,
-    FuzzAttributesSetGetInt32Value,
-    FuzzAttributesSetGetInt64Value,
-    FuzzAttributesSetGetStringValue,
-    FuzzAttributesSetGetUint64ArrayValue,
-    FuzzAttributesSetGetUint32ArrayValue,
-    FuzzAttributesSetGetInt32ArrayValue,
-    FuzzAttributesSetGetUint16ArrayValue,
-    FuzzAttributesSetGetUint8ArrayValue,
-    FuzzAttributesSerialize,
-    FuzzAttributesHasAttribute,
-    FuzzAttributesConstructor,
-    FuzzAttributesMoveConstructor,
-    FuzzAttributesMoveAssignment,
-    FuzzAttributesMultipleOperations,
-    FuzzAttributesSetGetAttributesValue,
-    FuzzAttributesSetGetAttributesArrayValue,
-    FuzzAttributesImplMoveOperations,
-};
-
-void AttributesFuzzTest(const uint8_t *data, size_t size)
-{
-    auto parcel = Common::MakeShared<Parcel>();
-    if (parcel == nullptr) {
-        IAM_LOGI("parcel is null");
-        return;
-    }
-    parcel->WriteBuffer(data, size);
-    parcel->RewindRead(0);
-    
-    uint32_t index = parcel->ReadUint32();
-    if (sizeof(g_fuzzFuncs) > 0 && index < (sizeof(g_fuzzFuncs) / sizeof(FuzzFunc))) {
-        auto fuzzFunc = g_fuzzFuncs[index % (sizeof(g_fuzzFuncs) / sizeof(FuzzFunc))];
-        if (fuzzFunc != nullptr) {
-            fuzzFunc(*parcel);
-        }
-    }
-    return;
-}
-
 } // namespace
+
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetBoolValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint64Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint32Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint16Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint8Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetInt32Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetInt64Value);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetStringValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint64ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint32ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetInt32ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint16ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint8ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSerialize);
+IAM_FUZZ_REGISTER(FuzzAttributesHasAttribute);
+IAM_FUZZ_REGISTER(FuzzAttributesConstructor);
+IAM_FUZZ_REGISTER(FuzzAttributesMoveConstructor);
+IAM_FUZZ_REGISTER(FuzzAttributesMoveAssignment);
+IAM_FUZZ_REGISTER(FuzzAttributesMultipleOperations);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetAttributesValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetAttributesArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesImplMoveOperations);
 } // namespace UserAuth
 } // namespace UserIam
 } // namespace OHOS
-
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
-{
-    OHOS::UserIam::UserAuth::AttributesFuzzTest(data, size);
-    return 0;
-}

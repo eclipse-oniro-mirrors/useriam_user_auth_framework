@@ -124,8 +124,8 @@ userauth_test_dummies_hdi_sources = [
 ]
 userauth_test_client_coauth_sources = [
   "${user_auth_framework_path}/frameworks/native/client/src/auth_message_impl.cpp",
-  "${user_auth_framework_path}/frameworks/native/client/src/co_auth_client_impl.cpp",
   "${user_auth_framework_path}/frameworks/native/client/src/callback_manager_impl.cpp",
+  "${user_auth_framework_path}/frameworks/native/client/src/co_auth_client_impl.cpp",
   "${user_auth_framework_path}/frameworks/native/client/src/executor_callback_service.cpp",
   "${user_auth_framework_path}/frameworks/native/client/src/executor_messenger_client.cpp",
   "${user_auth_framework_path}/frameworks/native/client/src/ipc_client_utils.cpp",
@@ -220,4 +220,8 @@ userauth_test_services_common_sources = _userauth_test_services_all_sources -
                                           "${user_auth_framework_path}/services/remote_connect/default/src/soft_bus_socket_listener.cpp",
                                         ] + userauth_test_client_coauth_sources
 
-userauth_test_executors_common_sources = _userauth_test_executors_sources + userauth_test_dummies_samgr_client_sources + userauth_test_dummies_samgr_stub_sources + userauth_test_dummies_hdi_sources + userauth_test_client_coauth_sources
+userauth_test_executors_common_sources =
+    _userauth_test_executors_sources +
+    userauth_test_dummies_samgr_client_sources +
+    userauth_test_dummies_samgr_stub_sources +
+    userauth_test_dummies_hdi_sources + userauth_test_client_coauth_sources

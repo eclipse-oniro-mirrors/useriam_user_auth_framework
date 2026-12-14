@@ -39,6 +39,8 @@
         OHOS::UserIam::UserAuth::UserAuthNapiClientImpl::CancelAuthentication*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::QueryReusableAuthResult*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::GetAuthLockState*;
+        OHOS::UserIam::UserAuth::UserAuthClientImpl::RegistUserAuthSuccessEventListener*;
+        OHOS::UserIam::UserAuth::UserAuthClientImpl::UnRegistUserAuthSuccessEventListener*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::RegisterRemoteAuthCallback*;
         OHOS::UserIam::UserAuth::UserAuthClientImpl::UnregisterRemoteAuthCallback*;
         OHOS::UserIam::UserAuth::SetWidgetParamClientCallback::OnSetRemoteAuthWidgetParam*;

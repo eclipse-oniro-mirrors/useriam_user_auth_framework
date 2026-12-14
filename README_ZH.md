@@ -19,7 +19,7 @@
 **执行器管理模块**提供系统内执行器资源的统一管理和协同调度能力，当前支持口令执行器和人脸执行器的管理。
 
 **图1** 统一用户认证架构图
-<img src="figures/统一用户认证架构图.png" alt="统一用户认证架构图" style="zoom:65%;" />
+<img src="figures/userauth_architecture_zh.png" alt="userauth_architecture_zh" style="zoom:65%;" />
 
 ## 目录
 

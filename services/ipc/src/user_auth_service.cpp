@@ -1393,9 +1393,9 @@ int32_t UserAuthService::CheckWindowMode(const WidgetParamInner &widgetParam)
 uint64_t UserAuthService::StartWidgetContext(const std::shared_ptr<ContextCallback> &contextCallback,
     ContextFactory::AuthWidgetContextPara &para, const sptr<IModalCallback> &modalCallback)
 {
-    HILOG_COMM_INFO("auth service start context useId: %{public}d,"
-        "atl: %{public}d, callerName: %{public}s, isBackgroundApplication %{public}d",
-        para.userId, para.atl, para.callerName.c_str(), para.isBackgroundApplication);
+    HILOG_COMM_INFO("auth service start context useId: %{public}d, authType: %{public}d,"
+        " atl: %{public}d, callerName: %{public}s, isBackgroundApplication %{public}d",
+        para.userId, para.authTypeList[0], para.atl, para.callerName.c_str(), para.isBackgroundApplication);
     Attributes extraInfo;
     para.isOsAccountVerified = IpcCommon::IsOsAccountVerified(para.userId);
     if (para.widgetParam.windowMode == WindowModeType::UNKNOWN_WINDOW_MODE) {
@@ -1574,6 +1574,8 @@ int32_t UserAuthService::InitAuthWidgetContextPara(const IpcAuthParamInner &ipcA
 
     if (para.sdkVersion < INNER_API_VERSION_10000 && para.callerType == Security::AccessToken::TOKEN_HAP &&
         (!IpcCommon::CheckForegroundApplication(para.callerName))) {
+        IAM_LOGI("caller is treated as background, bundleName:%{public}s, sdkVersion:%{public}d",
+            para.callerName.c_str(), para.sdkVersion);
         para.isBackgroundApplication = true;
     }
 
@@ -1737,9 +1739,7 @@ int32_t UserAuthService::AuthWidget(int32_t apiVersion, const IpcAuthParamInner 
     checkRet = CheckAuthPermissionAndParam(para, ipcAuthParam.isUserIdSpecified);
     if (checkRet != SUCCESS) {
         IAM_LOGE("check permission and auth widget param failed");
-        contextCallback->SetTraceAuthFinishReason("UserAuthService AuthWidget CheckAuthPermissionAndParam fail");
-        contextCallback->OnResult(checkRet, extraInfo);
-        return checkRet;
+        return NotifyAuthFail(contextCallback, checkRet, "UserAuthService AuthWidget CheckAuthPermissionAndParam fail");
     }
 
     if (AuthWidgetHelper::CheckReuseUnlockResult(para, reuseUnlockResult, extraInfo) == SUCCESS) {
@@ -1861,7 +1861,7 @@ int32_t UserAuthService::GetAuthLockState(int32_t authType,
         getExecutorPropertyCallback->OnGetExecutorPropertyResult(GENERAL_ERROR, values.Serialize());
         return SUCCESS;
     }
-    
+
     std::vector<Attributes::AttributeKey> attrKeys;
     attrKeys.push_back(Attributes::ATTR_REMAIN_TIMES);
     attrKeys.push_back(Attributes::ATTR_FREEZING_TIME);
