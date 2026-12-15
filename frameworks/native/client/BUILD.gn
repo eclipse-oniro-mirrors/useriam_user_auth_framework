@@ -101,6 +101,7 @@ ohos_shared_library("userauth_client") {
   external_deps = [
     "ability_base:want",
     "access_token:libaccesstoken_sdk",
+    "access_token:libtokensetproc_shared",
     "c_utils:utils",
     "hilog:libhilog",
     "init:libbeget_proxy",
