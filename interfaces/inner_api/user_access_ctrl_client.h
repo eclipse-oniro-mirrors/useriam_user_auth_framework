@@ -62,7 +62,7 @@ public:
      * @brief Redeem a scheduled auth token to a real-time auth token.
      */
     virtual void RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
-        const std::vector<uint8_t> &scheduleToken,
+        const std::vector<uint8_t> &scheduledAuthToken,
         const std::shared_ptr<VerifyTokenCallback> &callback) = 0;
 };
 } // namespace UserAuth

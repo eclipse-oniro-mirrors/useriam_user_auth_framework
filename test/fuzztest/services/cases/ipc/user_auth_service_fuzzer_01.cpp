@@ -1062,19 +1062,19 @@ void FuzzVerifyAuthToken(Parcel &parcel)
 void FuzzRedeemScheduledAuthToken(Parcel &parcel)
 {
     IAM_LOGI("begin");
-    std::vector<uint8_t> scheduleToken = {};
-    Common::FillFuzzUint8Vector(parcel, scheduleToken);
+    std::vector<uint8_t> scheduledAuthToken = {};
+    Common::FillFuzzUint8Vector(parcel, scheduledAuthToken);
     std::vector<uint8_t> challenge = {};
     Common::FillFuzzUint8Vector(parcel, challenge);
     sptr<IVerifyTokenCallback> callback(nullptr);
     if (parcel.ReadBool()) {
         callback = sptr<IVerifyTokenCallback>(new (std::nothrow) DummyVerifyTokenCallback());
     }
-    GetAuthService().RedeemScheduledAuthToken(challenge, scheduleToken, callback);
+    GetAuthService().RedeemScheduledAuthToken(challenge, scheduledAuthToken, callback);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    GetAuthService().RedeemScheduledAuthToken(challenge, scheduleToken, callback);
+    GetAuthService().RedeemScheduledAuthToken(challenge, scheduledAuthToken, callback);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
-    GetAuthService().RedeemScheduledAuthToken(challenge, scheduleToken, callback);
+    GetAuthService().RedeemScheduledAuthToken(challenge, scheduledAuthToken, callback);
     IpcCommon::DeleteAllPermission();
     EnsureTask();
     IAM_LOGI("end");

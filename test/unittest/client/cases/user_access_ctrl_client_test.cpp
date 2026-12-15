@@ -163,9 +163,9 @@ HWTEST_F(UserAccessCtrlClientTest, RedeemScheduledAuthTokenSendsWrapper, TestSiz
     auto service = Common::MakeShared<MockUserAuthService>();
     ASSERT_NE(service, nullptr);
     ON_CALL(*service, RedeemScheduledAuthToken).WillByDefault([](const std::vector<uint8_t> &challenge,
-        const std::vector<uint8_t> &scheduleToken, const sptr<IVerifyTokenCallback> &) {
+        const std::vector<uint8_t> &scheduledAuthToken, const sptr<IVerifyTokenCallback> &) {
         EXPECT_THAT(challenge, ElementsAreArray({1, 2}));
-        EXPECT_THAT(scheduleToken, ElementsAreArray({3, 4}));
+        EXPECT_THAT(scheduledAuthToken, ElementsAreArray({3, 4}));
         return SUCCESS;
     });
     sptr<MockRemoteObject> obj(new (std::nothrow) MockRemoteObject());

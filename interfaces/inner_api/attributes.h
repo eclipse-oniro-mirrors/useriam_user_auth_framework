@@ -220,20 +220,22 @@ public:
         ATTR_CAMERA_STATUS  = 100097,
         /* Pin abandon flag, the value type is bool */
         ATTR_ABANDON_FLAG = 100098,
-        /** Schedule window valid start time of a scheduled auth token, the value type is int64_t
-         * (local wall-clock ms). */
-        ATTR_TOKEN_SCHEDULE_VALID_START = 100099,
-        /** Schedule window valid end time of a scheduled auth token, the value type is int64_t
-         * (local wall-clock ms). */
-        ATTR_TOKEN_SCHEDULE_VALID_END = 100100,
-        /** Repeat interval between schedule windows, the value type is int64_t (ms). */
-        ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL = 100101,
-        /** Duration of each redeemable schedule window, the value type is int64_t (ms). */
-        ATTR_TOKEN_SCHEDULE_WINDOW_DURATION = 100102,
+        /** startTime: start of the first redemption window of a schedule, the value type is
+         * int64_t (local wall-clock ms: Unix epoch ms plus the local UTC offset). */
+        ATTR_REDEMPTION_SCHEDULE_START_TIME = 100099,
+        /** recurrence.endTime: exclusive cutoff for redemption of a recurring schedule, the
+         * value type is int64_t (local wall-clock ms: Unix epoch ms plus the local UTC offset). */
+        ATTR_REDEMPTION_SCHEDULE_RECURRENCE_END_TIME = 100100,
+        /** recurrence.interval: interval between start points of adjacent redemption windows,
+         * the value type is int64_t (ms). */
+        ATTR_REDEMPTION_SCHEDULE_RECURRENCE_INTERVAL = 100101,
+        /** windowDuration: duration of each redemption window, the value type is int64_t (ms). */
+        ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION = 100102,
         /* Private pin clone all info, the value type is std::vector<uint8_t> */
         ATTR_CLONE_PRIVATE_PIN_INFO = 100103,
-        /** Schedule list of a scheduled auth token, the value type is std::vector<Attributes>. */
-        ATTR_TOKEN_SCHEDULES = 100105,
+        /** Redemption schedule list of a scheduled auth token, the value type is
+         * std::vector<Attributes>. */
+        ATTR_REDEMPTION_SCHEDULES = 100105,
 
         /* Peer device UDID for private pin clone, the value type is std::vector<uint8_t>. */
         HAL_ATTR_PEER_UDID = 900001,

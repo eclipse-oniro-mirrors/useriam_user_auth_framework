@@ -17,6 +17,7 @@
 #define USER_AUTH_INSTANCE_V10_H
 
 #include <mutex>
+#include <string>
 
 #include "ability.h"
 #include "nocopyable.h"
@@ -41,7 +42,8 @@ public:
     explicit UserAuthInstanceV10();
     ~UserAuthInstanceV10() = default;
 
-    UserAuthResultCode Init(userAuth::AuthParam const &authParam, userAuth::WidgetParam const &widgetParam);
+    UserAuthResultCode Init(userAuth::AuthParam const &authParam, userAuth::WidgetParam const &widgetParam,
+        std::string &errorDesc);
     UserAuthResultCode OnResult(userAuth::IAuthCallback const &callback);
     UserAuthResultCode OffResult(taihe::optional_view<userAuth::IAuthCallback> callback);
     UserAuthResultCode Start();

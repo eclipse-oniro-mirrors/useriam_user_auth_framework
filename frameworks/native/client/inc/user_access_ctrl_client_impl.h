@@ -36,7 +36,7 @@ public:
     void VerifyAuthToken(const std::vector<uint8_t> &tokenIn, uint64_t allowableDuration,
         const std::shared_ptr<VerifyTokenCallback> &callback) override;
     void RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
-        const std::vector<uint8_t> &scheduleToken,
+        const std::vector<uint8_t> &scheduledAuthToken,
         const std::shared_ptr<VerifyTokenCallback> &callback) override;
 private:
     friend class UserAccessCtrlClient;

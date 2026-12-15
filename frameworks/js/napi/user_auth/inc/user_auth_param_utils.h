@@ -61,10 +61,10 @@ private:
     UserAuthResultCode ProcessAuthIntent(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode ProcessRemoteAuthOptions(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode ProcessAdditionalInfo(napi_env env, napi_value value, AuthParamInner &authParam);
-    UserAuthResultCode ProcessScheduledAuthTokenOptions(napi_env env, napi_value value,
+    UserAuthResultCode ProcessTokenRedemptionSchedules(napi_env env, napi_value value,
         AuthParamInner &authParam);
     UserAuthResultCode ReadSchedulesFromArray(napi_env env, napi_value scheduleValue,
-        std::vector<TokenSchedule> &schedules);
+        std::vector<RedemptionSchedule> &schedules);
     UserAuthResultCode InitMandatoryAuthParam(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode InitOptionalAuthParam(napi_env env, napi_value value, AuthParamInner &authParam);
     UserAuthResultCode ProcessRemoteNetworkId(napi_env env, napi_value remoteValue,
@@ -75,10 +75,10 @@ private:
         const std::string &propertyName, int64_t &out);
     UserAuthResultCode ReadOptionalInt64Field(napi_env env, napi_value value,
         const std::string &propertyName, bool &hasValue, int64_t &out);
-    UserAuthResultCode ReadRedemptionWindow(napi_env env, napi_value scheduleValue,
-        std::optional<RedemptionWindow> &windowConfig);
-    UserAuthResultCode ReadTokenScheduleItem(napi_env env, napi_value scheduleItem, uint32_t index,
-        TokenSchedule &schedule);
+    UserAuthResultCode ReadRedemptionRecurrence(napi_env env, napi_value scheduleValue,
+        std::optional<RedemptionRecurrence> &recurrence);
+    UserAuthResultCode ReadRedemptionScheduleItem(napi_env env, napi_value scheduleItem, uint32_t index,
+        RedemptionSchedule &schedule);
     static UserAuthResultCode ProcessWindowMode(napi_env env, napi_value value,
         SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt);
     static UserAuthResultCode ProcessContext(napi_env env, napi_value value,

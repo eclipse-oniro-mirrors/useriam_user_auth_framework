@@ -164,7 +164,7 @@ struct EngAuthParamExt {
     std::string collectorUdid;
     std::vector<uint64_t> credentialIdList;
     std::string additionalInfo;
-    std::vector<TokenSchedule> tokenSchedules;
+    std::vector<RedemptionSchedule> tokenRedemptionSchedules;
 };
 
 struct EngReuseUnlockParam {
@@ -239,7 +239,7 @@ struct EngUserAuthTokenPlain {
     uint64_t credentialId {};
     std::string collectorUdid;
     std::string verifierUdid;
-    std::vector<TokenSchedule> tokenSchedules;
+    std::vector<RedemptionSchedule> tokenRedemptionSchedules;
 };
 
 struct EngUserAuthTokenExtraInfo {
@@ -249,7 +249,7 @@ struct EngUserAuthTokenExtraInfo {
 
 struct EngRedeemTokenInput {
     std::vector<uint8_t> challenge;
-    std::vector<uint8_t> scheduleToken;
+    std::vector<uint8_t> scheduledAuthToken;
     std::string callerName;
     int32_t callerType {};
 };

@@ -72,7 +72,7 @@ public:
         std::string remoteCallerName {""};
         uint32_t callerPermissions {0};
         std::optional<uint32_t> remoteTokenId {};
-        std::vector<TokenSchedule> tokenSchedules;
+        std::vector<RedemptionSchedule> tokenRedemptionSchedules;
         AuthIntent authIntent {AuthIntent::DEFAULT};
     };
 

@@ -16,7 +16,7 @@
 #include <chrono>
 #include <climits>
 #include <cstdint>
-#include <ctime>
+#include <utility>
 #include <gtest/gtest.h>
 
 #include "attributes.h"
@@ -54,20 +54,18 @@ constexpr int32_t TEST_UNKNOWN_RESULT_CODE = 9999;
 constexpr int32_t TEST_ATL_BELOW_FLOOR = 5000;
 constexpr int32_t TEST_ATL_ABOVE_CEILING = 15000;
 constexpr int32_t TEST_ATL_FAR_OUT = 50000;
-constexpr int64_t MIN_REPEAT_INTERVAL_MS = 60LL * 60 * 1000; // 1h
-constexpr int64_t MAX_WINDOW_DURATION_MS = 10LL * 60 * 1000; // 10min
-constexpr int64_t ONE_MINUTE_MS = 60LL * 1000;               // 1min
+constexpr int64_t MIN_RECURRENCE_INTERVAL_MS = 60LL * 60 * 1000;
+constexpr int64_t MAX_WINDOW_DURATION_MS = 10LL * 60 * 1000;
+constexpr int64_t ONE_MINUTE_MS = 60LL * 1000;
 constexpr int64_t ONE_SECOND_MS = 1000;
+// covers any device timezone offset relative to epoch now
+constexpr int64_t LOCAL_CLOCK_MARGIN_MS = 24LL * 60 * 60 * 1000;
 constexpr int64_t TEST_BASE_MS = 1000;
-constexpr int64_t TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT = 15;
 
-int64_t GetLocalWallClockTimeMs()
+int64_t GetEpochTimeMs()
 {
-    const auto now = std::chrono::system_clock::now().time_since_epoch();
-    const std::time_t seconds = std::chrono::duration_cast<std::chrono::seconds>(now).count();
-    std::tm localTime {};
-    EXPECT_NE(localtime_r(&seconds, &localTime), nullptr);
-    return std::chrono::duration_cast<std::chrono::milliseconds>(now).count() + localTime.tm_gmtoff * 1000LL;
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
 }
 } // namespace
 
@@ -324,300 +322,208 @@ HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckReuseUnlockResult_004, TestSize.
     EXPECT_TRUE(UserAuthHelper::CheckReuseUnlockResult(validResult));
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_001, TestSize.Level0)
+static RedemptionSchedule MakeSingleSchedule(int64_t start, int64_t duration)
 {
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({}), SUCCESS);
-
-    TokenSchedule singleWindow;
-    singleWindow.hasValidStartTime = true;
-    singleWindow.validStartTime = TEST_BASE_MS;
-    singleWindow.hasValidEndTime = true;
-    singleWindow.validEndTime = TEST_BASE_MS + 2LL * 60 * 60 * 1000; // 2h span
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ singleWindow }), SUCCESS);
-
-    TokenSchedule windowed = singleWindow;
-    RedemptionWindow window;
-    window.repeatInterval = 2LL * 60 * 60 * 1000; // R == span
-    window.windowDuration = 2LL * 60 * 1000;
-    windowed.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ windowed }), SUCCESS);
-
-    window.windowDuration = 300;
-    windowed.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ windowed }), SUCCESS);
-
-    // unset start = from issuance (checked against now); windowless schedule
-    // requires validEndTime (span must exist) and caps the span at 24h; omitting
-    // the end is only allowed with windowConfig
-    const int64_t nowWallTime = GetLocalWallClockTimeMs();
-    TokenSchedule openEnded;
-    openEnded.hasValidEndTime = true;
-    openEnded.validEndTime = nowWallTime + ONE_MINUTE_MS;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openEnded }), SUCCESS);
-    openEnded.validEndTime = nowWallTime;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openEnded }), INVALID_PARAMETERS);
-    openEnded.validEndTime = nowWallTime + 24LL * 60 * 60 * 1000; // 24h upper bound (inclusive)
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openEnded }), SUCCESS);
-    openEnded.validEndTime = nowWallTime + 24LL * 60 * 60 * 1000 + ONE_SECOND_MS; // margin against clock reads
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openEnded }), INVALID_PARAMETERS);
-    openEnded.hasValidEndTime = false;
-    openEnded.hasValidStartTime = true;
-    openEnded.validStartTime = TEST_BASE_MS;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openEnded }), INVALID_PARAMETERS);
+    RedemptionSchedule schedule = {};
+    schedule.hasStartTime = true;
+    schedule.startTime = start;
+    schedule.windowDuration = duration;
+    return schedule;
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_002, TestSize.Level0)
+static RedemptionSchedule MakeRecurringSchedule(int64_t start, int64_t duration, int64_t interval)
 {
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_BASE_MS * 2;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_BASE_MS * 2;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    schedule.validEndTime = TEST_BASE_MS;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    RedemptionSchedule schedule = MakeSingleSchedule(start, duration);
+    schedule.recurrence = RedemptionRecurrence {interval, false, 0};
+    return schedule;
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_003, TestSize.Level0)
+static void ExpectSchedulesRejected(const std::vector<RedemptionSchedule> &schedules, const std::string &fragment)
 {
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = 0;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = 365LL * 24 * 60 * 60 * 1000;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    // with windowConfig the 24h span cap does not apply (repeatInterval == span
-    // is allowed)
-    RedemptionWindow window;
-    window.repeatInterval = 365LL * 24 * 60 * 60 * 1000;
-    window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-    schedule.hasValidEndTime = false;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
+    std::string errorDesc = "untouched";
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(schedules, errorDesc), INVALID_PARAMETERS);
+    EXPECT_EQ(errorDesc.rfind("Parameter error. ", 0), 0u);
+    EXPECT_NE(errorDesc.find(fragment), std::string::npos);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(schedules), INVALID_PARAMETERS);
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_004, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_001, TestSize.Level0)
 {
-    constexpr int64_t dayInterval = 24LL * 60 * 60 * 1000; // 24h
-    constexpr int64_t twoHours = 2LL * 60 * 60 * 1000;
-    constexpr int64_t twentyFiveHours = dayInterval + MIN_REPEAT_INTERVAL_MS; // 25h
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_BASE_MS;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_BASE_MS * 2;
-    RedemptionWindow window;
-    window.repeatInterval = 0;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({}), SUCCESS);
 
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS - 1;
-    window.windowDuration = 0;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ MakeSingleSchedule(TEST_BASE_MS, ONE_MINUTE_MS) }), SUCCESS);
 
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = 0;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeRecurringSchedule(TEST_BASE_MS, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS) }), SUCCESS);
 
-    window.windowDuration = MIN_REPEAT_INTERVAL_MS + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    // span = 2h keeps the span rule quiet (span >= R = 1h) while the ratio leg is
-    // exercised
-    schedule.validEndTime = TEST_BASE_MS + twoHours;
-
-    // R = 1h: the cap is the ratio leg, 15% of R = 540000 (9min), and equality is
-    // allowed
-    window.windowDuration = 539999;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = 540000;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = 540001;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    // R = 24h with span = 25h: 15% of R exceeds 10min, so only repeatInterval and
-    // 10min bound the window
-    schedule.validEndTime = TEST_BASE_MS + twentyFiveHours;
-    window.repeatInterval = dayInterval;
-    window.windowDuration = 1000 * TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT / 100;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = 1000 * TOKEN_SCHEDULE_WINDOW_RATIO_PERCENT / 100 + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    // span does not bound the window: 6min + 1 still passes
-    window.windowDuration = 6LL * 60 * 1000;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = 6LL * 60 * 1000 + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
+    RedemptionSchedule noStart = MakeRecurringSchedule(0, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    noStart.hasStartTime = false;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ noStart }), SUCCESS);
+    const int64_t nowEpochTime = GetEpochTimeMs();
+    RedemptionSchedule fromNow = MakeRecurringSchedule(0, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    fromNow.hasStartTime = false;
+    fromNow.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, nowEpochTime + 2 * MIN_RECURRENCE_INTERVAL_MS + LOCAL_CLOCK_MARGIN_MS };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ fromNow }), SUCCESS);
+    fromNow.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, true, nowEpochTime - LOCAL_CLOCK_MARGIN_MS};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ fromNow }), INVALID_PARAMETERS);
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_010, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_002, TestSize.Level0)
 {
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = -1000;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    schedule.validStartTime = 1000;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = -500;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    schedule.validEndTime = 1000 + ONE_MINUTE_MS;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedulesWindow001, TestSize.Level0)
-{
-    constexpr int64_t twoHours = 2LL * 60 * 60 * 1000;
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_BASE_MS;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_BASE_MS * 2;
-    RedemptionWindow window;
-
-    // R = 2h: 15% of R exceeds 10min, so only the absolute leg bounds the window,
-    // and it accepts 10min exactly
-    schedule.validEndTime = TEST_BASE_MS + twoHours;
-    window.repeatInterval = twoHours;
-    window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-
-    // 15% of 4000001 first exceeds 600000: the absolute leg bounds the window.
-    // The span stays 2h, above R, so the span rule (R must not exceed the span)
-    // stays quiet.
-    window.repeatInterval = 4000001;
-    window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    // 15% of 4000000 equals 600000: both legs accept 600000 and reject 600001
-    window.repeatInterval = 4000000;
-    window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_005, TestSize.Level0)
-{
-    constexpr int64_t twentyFiveHours = 25LL * 60 * 60 * 1000; // 25h
-    constexpr int64_t twentySixHours = 26LL * 60 * 60 * 1000;  // 26h
-    // repeatInterval must not exceed the schedule span
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = 0;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = twentyFiveHours;
-    RedemptionWindow window;
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = ONE_MINUTE_MS;
-    schedule.windowConfig = window;
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, TEST_BASE_MS + MIN_RECURRENCE_INTERVAL_MS - 1 };
     std::string errorDesc;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    EXPECT_TRUE(errorDesc.empty());
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
+    EXPECT_NE(errorDesc.find("\"recurrence.interval\" must not exceed the difference"
+        " between \"recurrence.endTime\" and \"startTime\"."), std::string::npos);
 
-    window.repeatInterval = twentyFiveHours;
-    window.windowDuration = 2LL * 60 * 1000;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    EXPECT_TRUE(errorDesc.empty());
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, true, TEST_BASE_MS};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
 
-    // repeatInterval beyond the span is rejected
-    window.repeatInterval = twentySixHours;
-    window.windowDuration = ONE_MINUTE_MS; // 1min keeps the duty-cycle cap quiet
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
-    EXPECT_NE(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    EXPECT_NE(errorDesc.find("\"repeatInterval\" must not exceed the difference "
-                             "between \"validEndTime\" and "
-                             "\"validStartTime\"."),
-        std::string::npos);
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, TEST_BASE_MS + MIN_RECURRENCE_INTERVAL_MS };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, TEST_BASE_MS + MIN_RECURRENCE_INTERVAL_MS + 1 };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_006, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_003, TestSize.Level0)
 {
-    // without windowConfig the schedule is a single window capped at 24 hours
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_BASE_MS;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_BASE_MS + MAX_WINDOW_DURATION_MS;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
+    ExpectSchedulesRejected({ MakeSingleSchedule(TEST_BASE_MS, -1) },
+        "\"windowDuration\" must be between 1 and 600000.");
+    ExpectSchedulesRejected({ MakeSingleSchedule(TEST_BASE_MS, 0) },
+        "\"windowDuration\" must be between 1 and 600000.");
+    ExpectSchedulesRejected({ MakeSingleSchedule(TEST_BASE_MS, 600001) },
+        "\"windowDuration\" must be between 1 and 600000.");
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ MakeSingleSchedule(TEST_BASE_MS, 1) }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ MakeSingleSchedule(TEST_BASE_MS, 600000) }), SUCCESS);
 
-    schedule.validEndTime = 1000 + 24LL * 60 * 60 * 1000; // 24h upper bound (inclusive)
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
-
-    schedule.validEndTime = TEST_BASE_MS + 24LL * 60 * 60 * 1000 + 1;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    ExpectSchedulesRejected({ MakeSingleSchedule(-1, ONE_MINUTE_MS) },
+        "\"startTime\" must not be less than 0.");
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_007, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_004, TestSize.Level0)
 {
-    // both ends are caller-provided int64; negative values are rejected outright
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = INT64_MIN;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = INT64_MAX;
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, 539999, MIN_RECURRENCE_INTERVAL_MS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.windowDuration = 540000;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.windowDuration = 540001;
+    ExpectSchedulesRejected({ schedule },
+        "\"windowDuration\" must not be greater than 15% of \"recurrence.interval\".");
 
-    // windowless: rejected by the non-negative rule
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    schedule.recurrence = RedemptionRecurrence {4000000, false, 0};
+    schedule.windowDuration = 600000;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.windowDuration = 600001;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
 
-    schedule.validStartTime = -1;
-    schedule.validEndTime = INT64_MAX;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS + 1, false, 0};
+    schedule.windowDuration = 540000;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.windowDuration = 540001;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+}
 
-    schedule.validStartTime = 0;
-    schedule.validEndTime = INT64_MAX;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), INVALID_PARAMETERS);
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_005, TestSize.Level0)
+{
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, 1, MIN_RECURRENCE_INTERVAL_MS - 1);
+    std::string errorDesc;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
+    EXPECT_NE(errorDesc.find("\"recurrence.interval\" must not be less than 3600000."), std::string::npos);
 
-    // windowed: the largest span (INT64_MAX) still accepts R = 1h (R <= span)
-    RedemptionWindow window;
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = ONE_MINUTE_MS;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }), SUCCESS);
+    const std::pair<int64_t, int64_t> widthTable[] = {
+        {MIN_RECURRENCE_INTERVAL_MS + 1, 540000},
+        {MIN_RECURRENCE_INTERVAL_MS + 4, 540000},
+        {MIN_RECURRENCE_INTERVAL_MS + 7, 540001},
+        {3999999, 599999},
+        {4000000, 600000},
+    };
+    for (const auto &entry : widthTable) {
+        RedemptionSchedule item = MakeRecurringSchedule(TEST_BASE_MS, entry.second, entry.first);
+        EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ item }), SUCCESS) << entry.first;
+        item.windowDuration = entry.second + 1;
+        EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ item }), INVALID_PARAMETERS) << entry.first;
+    }
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeRecurringSchedule(TEST_BASE_MS, MAX_WINDOW_DURATION_MS, INT64_MAX) }), SUCCESS);
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_006, TestSize.Level0)
+{
+    // interval at and below the floor (W = 1 keeps the ratio leg quiet)
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, 1, MIN_RECURRENCE_INTERVAL_MS - 1);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, false, 0};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ MakeSingleSchedule(TEST_BASE_MS, 1) }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ MakeSingleSchedule(TEST_BASE_MS, 600000) }), SUCCESS);
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_007, TestSize.Level0)
+{
+    RedemptionSchedule schedule = MakeSingleSchedule(INT64_MIN, ONE_MINUTE_MS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+
+    schedule.startTime = 0;
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, true, INT64_MAX};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+
+    schedule.startTime = INT64_MAX;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_008, TestSize.Level0)
+{
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, true, -1};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+
+    schedule.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, false, 0};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_009, TestSize.Level0)
+{
+    // startTime is prechecked against the current local wall clock when omitted; the
+    // check is re-run against the real issuance time by the engine
+    const int64_t nowEpochTime = GetEpochTimeMs();
+    RedemptionSchedule schedule = MakeRecurringSchedule(0, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    schedule.hasStartTime = false;
+    // the success arm keeps a full extra interval of margin so a clock tick between
+    // the test read and the check read cannot push E - S below R
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, nowEpochTime + 2 * MIN_RECURRENCE_INTERVAL_MS + LOCAL_CLOCK_MARGIN_MS };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), SUCCESS);
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, nowEpochTime - LOCAL_CLOCK_MARGIN_MS };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+    schedule.recurrence = RedemptionRecurrence {
+        MIN_RECURRENCE_INTERVAL_MS, true, nowEpochTime - LOCAL_CLOCK_MARGIN_MS - ONE_SECOND_MS };
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedules_010, TestSize.Level0)
+{
+    RedemptionSchedule ghostStart = MakeSingleSchedule(-1, ONE_MINUTE_MS);
+    ghostStart.hasStartTime = false;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ ghostStart }), SUCCESS);
+
+    RedemptionSchedule ghostEnd = MakeRecurringSchedule(TEST_BASE_MS, ONE_MINUTE_MS, MIN_RECURRENCE_INTERVAL_MS);
+    ghostEnd.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, false, -1};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ ghostEnd }), SUCCESS);
+
+    RedemptionSchedule schedule = MakeSingleSchedule(0, 0);
+    schedule.hasStartTime = false;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
+
+    schedule = MakeSingleSchedule(TEST_BASE_MS, ONE_MINUTE_MS);
+    schedule.recurrence = RedemptionRecurrence {-1, false, 0};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ schedule }), INVALID_PARAMETERS);
 }
 
 HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckAuthTokenParam_001, TestSize.Level0)
@@ -642,58 +548,44 @@ HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckChallengeParam_001, TestSize.Lev
     EXPECT_FALSE(UserAuthHelper::CheckChallengeParam(challenge));
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleAttr_001, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperRedemptionScheduleAttr_001, TestSize.Level0)
 {
     Attributes extraInfo;
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_BASE_MS;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_BASE_MS * 2;
-    RedemptionWindow window;
-    window.repeatInterval = 500;
-    window.windowDuration = 300;
-    schedule.windowConfig = window;
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({ schedule }, extraInfo));
+    RedemptionSchedule schedule = MakeRecurringSchedule(TEST_BASE_MS, 300, 500);
+    schedule.recurrence = RedemptionRecurrence {500, true, TEST_BASE_MS * 2};
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({ schedule }, extraInfo));
 
-    std::vector<TokenSchedule> decoded;
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(extraInfo, decoded));
+    std::vector<RedemptionSchedule> decoded;
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(extraInfo, decoded));
     ASSERT_EQ(decoded.size(), 1u);
-    EXPECT_TRUE(decoded[0].hasValidStartTime);
-    EXPECT_EQ(decoded[0].validStartTime, 1000);
-    EXPECT_TRUE(decoded[0].hasValidEndTime);
-    EXPECT_EQ(decoded[0].validEndTime, 2000);
-    ASSERT_TRUE(decoded[0].windowConfig.has_value());
-    EXPECT_EQ(decoded[0].windowConfig->repeatInterval, 500);
-    EXPECT_EQ(decoded[0].windowConfig->windowDuration, 300);
+    EXPECT_TRUE(decoded[0].hasStartTime);
+    EXPECT_EQ(decoded[0].startTime, 1000);
+    EXPECT_EQ(decoded[0].windowDuration, 300);
+    ASSERT_TRUE(decoded[0].recurrence.has_value());
+    EXPECT_EQ(decoded[0].recurrence->interval, 500);
+    EXPECT_TRUE(decoded[0].recurrence->hasEndTime);
+    EXPECT_EQ(decoded[0].recurrence->endTime, 2000);
 
-    TokenSchedule singleWindow;
-    singleWindow.hasValidStartTime = true;
-    singleWindow.validStartTime = TEST_BASE_MS;
-    singleWindow.hasValidEndTime = true;
-    singleWindow.validEndTime = 2000;
-    Attributes singleInfo;
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({ singleWindow }, singleInfo));
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(singleInfo, decoded));
-    EXPECT_FALSE(decoded[0].windowConfig.has_value());
+    RedemptionSchedule openEnded = MakeRecurringSchedule(TEST_BASE_MS, 300, 500);
+    Attributes openEndedInfo;
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({ openEnded }, openEndedInfo));
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(openEndedInfo, decoded));
+    ASSERT_TRUE(decoded[0].recurrence.has_value());
+    EXPECT_FALSE(decoded[0].recurrence->hasEndTime);
 
-    // optional start/end: only windowConfig is declared, start means issuance and
-    // end means no limit
-    TokenSchedule windowOnly;
-    windowOnly.windowConfig = window;
-    Attributes windowOnlyInfo;
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({ windowOnly }, windowOnlyInfo));
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(windowOnlyInfo, decoded));
-    EXPECT_FALSE(decoded[0].hasValidStartTime);
-    EXPECT_FALSE(decoded[0].hasValidEndTime);
-    ASSERT_TRUE(decoded[0].windowConfig.has_value());
+    RedemptionSchedule noStart = MakeRecurringSchedule(0, 300, 500);
+    noStart.hasStartTime = false;
+    Attributes noStartInfo;
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({ noStart }, noStartInfo));
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(noStartInfo, decoded));
+    EXPECT_FALSE(decoded[0].hasStartTime);
 
     Attributes emptyInfo;
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({}, emptyInfo));
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(emptyInfo, decoded));
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({}, emptyInfo));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(emptyInfo, decoded));
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleAttr_004, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperRedemptionScheduleAttr_004, TestSize.Level0)
 {
     const auto makeScheduleList = [](Attributes &attr) {
         std::vector<Attributes> list;
@@ -701,379 +593,216 @@ HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleAttr_004, TestSize.Level
         return list;
     };
     std::vector<uint8_t> rawValue = { 1, 2, 3 };
-    std::vector<TokenSchedule> decoded;
-    Attributes badEndItem;
-    ASSERT_TRUE(badEndItem.SetUint8ArrayValue(Attributes::ATTR_TOKEN_SCHEDULE_VALID_END, rawValue));
-    Attributes badEndInfo;
-    ASSERT_TRUE(badEndInfo.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, makeScheduleList(badEndItem)));
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(badEndInfo, decoded));
+    std::vector<RedemptionSchedule> decoded;
+    const auto makeSingleItemList = [makeScheduleList](Attributes &item) {
+        Attributes info;
+        EXPECT_TRUE(info.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, makeScheduleList(item)));
+        return info;
+    };
+    // a wrongly typed value fails the whole list decode; every other field stays
+    // valid so the decode reaches the mis-typed key instead of an earlier guard
+    Attributes badStart;
+    ASSERT_TRUE(badStart.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION, 60000));
+    ASSERT_TRUE(badStart.SetUint8ArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULE_START_TIME, rawValue));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(makeSingleItemList(badStart), decoded));
 
-    Attributes badStartItem;
-    ASSERT_TRUE(badStartItem.SetUint8ArrayValue(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, rawValue));
-    Attributes badStartInfo;
-    ASSERT_TRUE(badStartInfo.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, makeScheduleList(badStartItem)));
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(badStartInfo, decoded));
+    Attributes badDuration;
+    ASSERT_TRUE(badDuration.SetUint8ArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION, rawValue));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(makeSingleItemList(badDuration), decoded));
 
-    // a legal empty schedule object is still decodable
-    Attributes emptyItem;
-    Attributes emptyItemInfo;
-    ASSERT_TRUE(emptyItemInfo.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, makeScheduleList(emptyItem)));
-    ASSERT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(emptyItemInfo, decoded));
-    ASSERT_EQ(decoded.size(), 1u);
-    EXPECT_FALSE(decoded[0].hasValidStartTime);
-    EXPECT_FALSE(decoded[0].hasValidEndTime);
-    EXPECT_FALSE(decoded[0].windowConfig.has_value());
+    Attributes badInterval;
+    ASSERT_TRUE(badInterval.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION, 60000));
+    ASSERT_TRUE(badInterval.SetUint8ArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULE_RECURRENCE_INTERVAL, rawValue));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(makeSingleItemList(badInterval), decoded));
+
+    Attributes badEnd;
+    ASSERT_TRUE(badEnd.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION, 60000));
+    ASSERT_TRUE(badEnd.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_RECURRENCE_INTERVAL,
+        MIN_RECURRENCE_INTERVAL_MS));
+    ASSERT_TRUE(badEnd.SetUint8ArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULE_RECURRENCE_END_TIME, rawValue));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(makeSingleItemList(badEnd), decoded));
+
+    Attributes noDurationItem;
+    ASSERT_TRUE(noDurationItem.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_START_TIME, TEST_BASE_MS));
+    Attributes noDurationInfo;
+    ASSERT_TRUE(noDurationInfo.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES,
+        makeScheduleList(noDurationItem)));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(noDurationInfo, decoded));
 }
 
-static TokenSchedule MakeScheduleWithTimes(int64_t start, int64_t end)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedulesList001, TestSize.Level0)
 {
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = start;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = end;
-    return schedule;
-}
-
-static TokenSchedule MakeOpenEndedSchedule(int64_t start)
-{
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = start;
-    return schedule;
-}
-
-static void ExpectTokenSchedulesRejected(const std::vector<TokenSchedule> &schedules, const std::string &fragment)
-{
-    std::string errorDesc = "untouched";
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(schedules, errorDesc), INVALID_PARAMETERS);
-    EXPECT_EQ(errorDesc.rfind("Parameter error. ", 0), 0u);
-    EXPECT_NE(errorDesc.find(fragment), std::string::npos);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(schedules), INVALID_PARAMETERS);
-}
-
-static void ExpectWindowlessRequiresValidEnd(const RedemptionWindow &openWin)
-{
-    const std::string endRequiredDesc = "must be specified when \"windowConfig\" is omitted.";
-    TokenSchedule openWindowed = MakeOpenEndedSchedule(1000);
-    openWindowed.windowConfig = openWin;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(1000, 2000), openWindowed }), SUCCESS);
-    TokenSchedule openWindowedMid = MakeOpenEndedSchedule(2000);
-    openWindowedMid.windowConfig = openWin;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ openWindowed, openWindowedMid, MakeScheduleWithTimes(2000, 3000) }),
-        SUCCESS);
-    ExpectTokenSchedulesRejected({ MakeOpenEndedSchedule(1000) }, endRequiredDesc);
-    ExpectTokenSchedulesRejected({ MakeScheduleWithTimes(1000, 2000), MakeOpenEndedSchedule(2000) }, endRequiredDesc);
-    ExpectTokenSchedulesRejected({ MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000) }, endRequiredDesc);
-    ExpectTokenSchedulesRejected({ MakeOpenEndedSchedule(-3000), MakeScheduleWithTimes(-2000, -1000) },
-        "\"validStartTime\" must not be less than 0.");
-    TokenSchedule ghostEnd = MakeOpenEndedSchedule(1000);
-    ghostEnd.validEndTime = INT64_MAX; // ignored when hasValidEndTime is false
-    ExpectTokenSchedulesRejected({ ghostEnd, MakeScheduleWithTimes(2000, 3000) }, endRequiredDesc);
-    ExpectTokenSchedulesRejected({ TokenSchedule {} }, endRequiredDesc);
-    ExpectTokenSchedulesRejected(
-        { MakeScheduleWithTimes(0, 500), MakeOpenEndedSchedule(1000), MakeScheduleWithTimes(2000, 3000) },
-        endRequiredDesc);
-    ExpectTokenSchedulesRejected(
-        { MakeOpenEndedSchedule(1000), MakeOpenEndedSchedule(2000), MakeOpenEndedSchedule(3000) }, endRequiredDesc);
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedulesList001, TestSize.Level0)
-{
-    const std::string countDesc = "The number of elements in \"scheduledAuthTokenOptions\" must be between "
+    const std::string countDesc = "The number of elements in \"tokenRedemptionSchedules\" must be between "
                                   "1 and " +
-        std::to_string(MAX_TOKEN_SCHEDULE_COUNT) + ".";
+        std::to_string(MAX_REDEMPTION_SCHEDULE_COUNT) + ".";
 
     // an empty list means the schedule is not set; the count rule rejects only
     // oversized lists
     std::string errorDesc;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({}, errorDesc), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({}, errorDesc), SUCCESS);
     EXPECT_TRUE(errorDesc.empty());
     // the SDK declaration bounds the list at 5
-    EXPECT_EQ(MAX_TOKEN_SCHEDULE_COUNT, 5u);
-    std::vector<TokenSchedule> tooMany(MAX_TOKEN_SCHEDULE_COUNT + 1, MakeScheduleWithTimes(1, 2));
-    ExpectTokenSchedulesRejected(tooMany, countDesc);
-    std::vector<TokenSchedule> maxSchedules;
-    for (size_t i = 0; i < MAX_TOKEN_SCHEDULE_COUNT; i++) {
-        maxSchedules.push_back(
-            MakeScheduleWithTimes(static_cast<int64_t>(i) * 1000, static_cast<int64_t>(i) * 1000 + 500));
+    EXPECT_EQ(MAX_REDEMPTION_SCHEDULE_COUNT, 5u);
+    std::vector<RedemptionSchedule> tooMany(MAX_REDEMPTION_SCHEDULE_COUNT + 1, MakeSingleSchedule(1, 500));
+    ExpectSchedulesRejected(tooMany, countDesc);
+    std::vector<RedemptionSchedule> maxSchedules;
+    for (size_t i = 0; i < MAX_REDEMPTION_SCHEDULE_COUNT; i++) {
+        maxSchedules.push_back(MakeSingleSchedule(static_cast<int64_t>(i) * 1000, 500));
     }
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(maxSchedules), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(maxSchedules), SUCCESS);
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedulesList002, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionSchedulesList002, TestSize.Level0)
 {
     constexpr int64_t minuteMs = ONE_MINUTE_MS;
     constexpr int64_t hourMs = 60 * minuteMs;
 
-    // element order and overlap are not restricted
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(2000, 3000) }),
-        SUCCESS);
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(3000, 4000), MakeScheduleWithTimes(1000, 2000) }),
-        SUCCESS);
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(1000, 9000), MakeScheduleWithTimes(2000, 3000) }),
-        SUCCESS);
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(1000, 3000) }),
-        SUCCESS);
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(1000, 2000), MakeScheduleWithTimes(5000, 6000) }),
-        SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeSingleSchedule(1000, 500), MakeSingleSchedule(1000, 500) }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeSingleSchedule(3000, 500), MakeSingleSchedule(1000, 500) }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeSingleSchedule(1000, 4000), MakeSingleSchedule(1000, 500) }), SUCCESS);
 
-    // omitting validEndTime requires windowConfig; windowless entries must carry
-    // validEndTime (2026-12-07 rule: the span must exist when windowConfig is
-    // omitted)
-    RedemptionWindow openWin;
-    openWin.repeatInterval = hourMs;
-    openWin.windowDuration = minuteMs; // 1min <= min(600000, 15% of 1h)
-    TokenSchedule openWindowed = MakeOpenEndedSchedule(1000);
-    openWindowed.windowConfig = openWin;
-    ExpectWindowlessRequiresValidEnd(openWin);
+    RedemptionSchedule openEnded = MakeRecurringSchedule(1000, minuteMs, hourMs);
+    RedemptionSchedule withEnd = openEnded;
+    withEnd.recurrence = RedemptionRecurrence {hourMs, true, 1000 + hourMs};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ openEnded, withEnd }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ withEnd, openEnded }), SUCCESS);
+    RedemptionSchedule shortSpan = openEnded;
+    shortSpan.recurrence = RedemptionRecurrence {hourMs, true, 9000};
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ shortSpan }), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ openEnded, shortSpan }), INVALID_PARAMETERS);
 
-    // a non-first element may omit validStartTime: it starts at issuance (now);
-    // without validEndTime such an element must carry windowConfig
-    const int64_t nowWallTime = GetLocalWallClockTimeMs();
-    TokenSchedule fromNowWin;
-    fromNowWin.windowConfig = openWin;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-                  { MakeScheduleWithTimes(nowWallTime - 2 * hourMs, nowWallTime - hourMs), fromNowWin }),
-        SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules(
-                  { MakeScheduleWithTimes(nowWallTime + minuteMs, nowWallTime + 2 * minuteMs), fromNowWin }),
-        SUCCESS);
-    TokenSchedule fromNow;
-    fromNow.hasValidEndTime = true;
-    fromNow.validEndTime = nowWallTime + hourMs;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ fromNow, fromNowWin }), SUCCESS);
-    EXPECT_EQ(
-        UserAuthHelper::CheckTokenSchedules({ MakeScheduleWithTimes(nowWallTime - 2 * hourMs, nowWallTime - hourMs),
-            fromNow, MakeScheduleWithTimes(nowWallTime + 2 * hourMs, nowWallTime + 3 * hourMs) }),
-        SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ fromNowWin }), SUCCESS);
+    RedemptionSchedule fromNow = MakeRecurringSchedule(0, minuteMs, hourMs);
+    fromNow.hasStartTime = false;
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules(
+        { MakeSingleSchedule(1000, 500), fromNow }), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionSchedules({ fromNow }), SUCCESS);
 
-    // element rules are reported lowest index first
-    ExpectTokenSchedulesRejected({ MakeScheduleWithTimes(2000, 1000), MakeScheduleWithTimes(1000, 2000) },
-        "must be greater than \"validStartTime\".");
-    ExpectTokenSchedulesRejected({ MakeScheduleWithTimes(2000, 1000), openWindowed },
-        "must be greater than \"validStartTime\".");
+    ExpectSchedulesRejected({ MakeSingleSchedule(2000, 0), MakeSingleSchedule(1000, 500) },
+        "\"windowDuration\" must be between 1 and 600000.");
+    ExpectSchedulesRejected({ MakeSingleSchedule(-1, 500), MakeSingleSchedule(1000, 0) },
+        "\"startTime\" must not be less than 0.");
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenScheduleCount001, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionScheduleCount001, TestSize.Level0)
 {
     std::string errorDesc;
-    EXPECT_EQ(UserAuthHelper::CheckTokenScheduleCount(1, errorDesc), SUCCESS);
-    EXPECT_EQ(UserAuthHelper::CheckTokenScheduleCount(MAX_TOKEN_SCHEDULE_COUNT, errorDesc), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionScheduleCount(1, errorDesc), SUCCESS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionScheduleCount(MAX_REDEMPTION_SCHEDULE_COUNT, errorDesc), SUCCESS);
 
-    EXPECT_EQ(UserAuthHelper::CheckTokenScheduleCount(0, errorDesc), INVALID_PARAMETERS);
-    EXPECT_NE(errorDesc.find("between 1 and " + std::to_string(MAX_TOKEN_SCHEDULE_COUNT)), std::string::npos);
-
-    EXPECT_EQ(UserAuthHelper::CheckTokenScheduleCount(MAX_TOKEN_SCHEDULE_COUNT + 1, errorDesc), INVALID_PARAMETERS);
-    EXPECT_NE(errorDesc.find("\"scheduledAuthTokenOptions\""), std::string::npos);
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_008, TestSize.Level0)
-{
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = 0;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = MIN_REPEAT_INTERVAL_MS; // span == R keeps the span rule quiet
-    RedemptionWindow window;
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = 539999; // just under 15% of R
-    schedule.windowConfig = window;
-    std::string errorDesc;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
-    EXPECT_NE(errorDesc.find("\"repeatInterval\" must not be less than 3600000."), std::string::npos);
-
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = 540000; // 9min: exactly 15% of R, the ratio leg accepts equality
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    EXPECT_TRUE(errorDesc.empty());
-
-    window.windowDuration = 540001;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
-    EXPECT_NE(errorDesc.find("must not be greater than the smaller of 600000 and "
-                             "15% of \"repeatInterval\"."),
-        std::string::npos);
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenSchedules_009, TestSize.Level0)
-{
-    constexpr int64_t twoIntervals = 2 * MIN_REPEAT_INTERVAL_MS; // 2h
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = 0;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = twoIntervals;
-    RedemptionWindow window;
-    window.repeatInterval = twoIntervals;
-    window.windowDuration = MAX_WINDOW_DURATION_MS; // 10min: the absolute leg accepts equality
-    schedule.windowConfig = window;
-    std::string errorDesc;
-    // R = 2h: 15% of R is 18min, above the 10min cap, so only the absolute leg
-    // bounds the window. The span equals R, which keeps the span rule (R must not
-    // exceed the span) quiet.
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-
-    window.windowDuration = MAX_WINDOW_DURATION_MS + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
-    EXPECT_NE(errorDesc.find("must not be greater than the smaller of 600000 and "
-                             "15% of \"repeatInterval\"."),
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionScheduleCount(0, errorDesc), INVALID_PARAMETERS);
+    EXPECT_NE(errorDesc.find("between 1 and " + std::to_string(MAX_REDEMPTION_SCHEDULE_COUNT)),
         std::string::npos);
 
-    // 15% of 4000001 first exceeds 600000: the absolute leg bounds the window
-    schedule.hasValidEndTime = false;
-    window.repeatInterval = 4000001;
-    window.windowDuration = MAX_WINDOW_DURATION_MS - 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    window.repeatInterval = 4000000; // 15% of R equals 600000: both legs meet at the cap
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), SUCCESS);
-    window.windowDuration = MAX_WINDOW_DURATION_MS + 1;
-    schedule.windowConfig = window;
-    EXPECT_EQ(UserAuthHelper::CheckTokenSchedules({ schedule }, errorDesc), INVALID_PARAMETERS);
+    EXPECT_EQ(UserAuthHelper::CheckRedemptionScheduleCount(MAX_REDEMPTION_SCHEDULE_COUNT + 1, errorDesc),
+        INVALID_PARAMETERS);
+    EXPECT_NE(errorDesc.find("\"tokenRedemptionSchedules\""), std::string::npos);
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleAttr_002, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperRedemptionScheduleAttr_002, TestSize.Level0)
 {
-    TokenSchedule first;
-    first.hasValidStartTime = true;
-    first.validStartTime = 1000;
-    first.hasValidEndTime = true;
-    first.validEndTime = 2000;
-    TokenSchedule second;
-    second.hasValidStartTime = true;
-    second.validStartTime = 3000;
-    TokenSchedule third;
-    RedemptionWindow window;
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    third.windowConfig = window;
+    RedemptionSchedule first = MakeSingleSchedule(1000, 60000);
+    RedemptionSchedule second = MakeSingleSchedule(3000, 60000);
+    second.hasStartTime = false;
+    RedemptionSchedule third = MakeRecurringSchedule(0, MAX_WINDOW_DURATION_MS, MIN_RECURRENCE_INTERVAL_MS);
+    third.hasStartTime = false;
 
     Attributes attrs;
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({}, attrs));
-    std::vector<TokenSchedule> decoded = { first };
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({}, attrs));
+    std::vector<RedemptionSchedule> decoded = { first };
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
     EXPECT_TRUE(decoded.empty());
 
-    EXPECT_TRUE(UserAuthHelper::SetTokenSchedulesAttr({ first, second, third }, attrs));
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
+    EXPECT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr({ first, second, third }, attrs));
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
     ASSERT_EQ(decoded.size(), 3u);
-    EXPECT_TRUE(decoded[0].hasValidStartTime);
-    EXPECT_EQ(decoded[0].validStartTime, 1000);
-    EXPECT_TRUE(decoded[0].hasValidEndTime);
-    EXPECT_EQ(decoded[0].validEndTime, 2000);
-    EXPECT_FALSE(decoded[0].windowConfig.has_value());
-    EXPECT_TRUE(decoded[1].hasValidStartTime);
-    EXPECT_EQ(decoded[1].validStartTime, 3000);
-    EXPECT_FALSE(decoded[1].hasValidEndTime);
-    EXPECT_FALSE(decoded[2].hasValidStartTime);
-    EXPECT_FALSE(decoded[2].hasValidEndTime);
-    ASSERT_TRUE(decoded[2].windowConfig.has_value());
-    EXPECT_EQ(decoded[2].windowConfig->repeatInterval, MIN_REPEAT_INTERVAL_MS);
-    EXPECT_EQ(decoded[2].windowConfig->windowDuration, MAX_WINDOW_DURATION_MS);
+    EXPECT_TRUE(decoded[0].hasStartTime);
+    EXPECT_EQ(decoded[0].startTime, 1000);
+    EXPECT_EQ(decoded[0].windowDuration, 60000);
+    EXPECT_FALSE(decoded[0].recurrence.has_value());
+    EXPECT_FALSE(decoded[1].hasStartTime);
+    EXPECT_EQ(decoded[1].windowDuration, 60000);
+    EXPECT_FALSE(decoded[2].hasStartTime);
+    ASSERT_TRUE(decoded[2].recurrence.has_value());
+    EXPECT_EQ(decoded[2].recurrence->interval, MIN_RECURRENCE_INTERVAL_MS);
+    EXPECT_FALSE(decoded[2].recurrence->hasEndTime);
+    EXPECT_EQ(decoded[2].windowDuration, MAX_WINDOW_DURATION_MS);
 
-    // a malformed element fails the whole list instead of delivering a truncated
-    // one
     Attributes firstItem;
-    ASSERT_TRUE(UserAuthHelper::TokenScheduleToAttr(first, firstItem));
+    ASSERT_TRUE(UserAuthHelper::RedemptionScheduleToAttr(first, firstItem));
     Attributes malformedItem;
-    ASSERT_TRUE(malformedItem.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL, MIN_REPEAT_INTERVAL_MS));
+    ASSERT_TRUE(malformedItem.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_START_TIME, 3000));
     std::vector<Attributes> mixedList;
     mixedList.push_back(Attributes(firstItem.Serialize()));
     mixedList.push_back(Attributes(malformedItem.Serialize()));
-    EXPECT_TRUE(attrs.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, mixedList));
+    EXPECT_TRUE(attrs.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, mixedList));
     decoded = { first };
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
     EXPECT_TRUE(decoded.empty());
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleToString001, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperRedemptionScheduleAttr_003, TestSize.Level0)
 {
-    TokenSchedule first;
-    first.hasValidStartTime = true;
-    first.validStartTime = 1000;
-    first.hasValidEndTime = true;
-    first.validEndTime = 2000;
-    TokenSchedule second;
-    second.hasValidStartTime = true;
-    second.validStartTime = 3000;
-    TokenSchedule third;
-    RedemptionWindow window;
-    window.repeatInterval = MIN_REPEAT_INTERVAL_MS;
-    window.windowDuration = MAX_WINDOW_DURATION_MS;
-    third.windowConfig = window;
-
-    std::string text = UserAuthHelper::TokenSchedulesToString({ first, second, third });
-    EXPECT_EQ(text.rfind("count:3 [validStartTime:1000 validEndTime:2000 window:none]", 0), 0u);
-    EXPECT_NE(text.find("[validStartTime:3000 validEndTime:unset window:none]"), std::string::npos);
-    EXPECT_NE(text.find("[validStartTime:unset validEndTime:unset window:{"), std::string::npos);
-    EXPECT_EQ(UserAuthHelper::TokenSchedulesToString(std::vector<TokenSchedule> {}), "not set");
-}
-
-HWTEST_F(UserAuthHelperTest, UserAuthHelperTokenScheduleAttr_003, TestSize.Level0)
-{
-    TokenSchedule first;
-    first.hasValidStartTime = true;
-    first.validStartTime = 1000;
+    RedemptionSchedule first = MakeSingleSchedule(1000, 60000);
     Attributes firstItem;
-    ASSERT_TRUE(UserAuthHelper::TokenScheduleToAttr(first, firstItem));
+    ASSERT_TRUE(UserAuthHelper::RedemptionScheduleToAttr(first, firstItem));
 
-    // window attrs must be paired: either one alone fails the whole list
-    for (const Attributes::AttributeKey loneKey :
-        { Attributes::ATTR_TOKEN_SCHEDULE_WINDOW_DURATION, Attributes::ATTR_TOKEN_SCHEDULE_REPEAT_INTERVAL }) {
-        Attributes loneItem;
-        ASSERT_TRUE(loneItem.SetInt64Value(loneKey, MIN_REPEAT_INTERVAL_MS));
-        std::vector<Attributes> list;
-        list.push_back(Attributes(firstItem.Serialize()));
-        list.push_back(Attributes(loneItem.Serialize()));
-        Attributes attrs;
-        ASSERT_TRUE(attrs.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, list));
-        std::vector<TokenSchedule> decoded = { first };
-        EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
-        EXPECT_TRUE(decoded.empty());
-    }
-
-    // the decoded list obeys the same count limit as the request
-    std::vector<TokenSchedule> schedules(MAX_TOKEN_SCHEDULE_COUNT, first);
+    // an endTime without an interval is unpaired and fails the whole list
+    // (windowDuration stays valid so the decode reaches the unpaired check)
+    Attributes loneEndItem;
+    ASSERT_TRUE(loneEndItem.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_WINDOW_DURATION, 60000));
+    ASSERT_TRUE(loneEndItem.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_RECURRENCE_END_TIME, 2000));
+    std::vector<Attributes> list;
+    list.push_back(Attributes(firstItem.Serialize()));
+    list.push_back(Attributes(loneEndItem.Serialize()));
     Attributes attrs;
-    ASSERT_TRUE(UserAuthHelper::SetTokenSchedulesAttr(schedules, attrs));
-    std::vector<TokenSchedule> decoded;
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
-    ASSERT_EQ(decoded.size(), MAX_TOKEN_SCHEDULE_COUNT);
+    ASSERT_TRUE(attrs.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, list));
+    std::vector<RedemptionSchedule> decoded = { first };
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
+    EXPECT_TRUE(decoded.empty());
+
+    std::vector<RedemptionSchedule> schedules(MAX_REDEMPTION_SCHEDULE_COUNT, first);
+    ASSERT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr(schedules, attrs));
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
+    ASSERT_EQ(decoded.size(), MAX_REDEMPTION_SCHEDULE_COUNT);
 
     schedules.push_back(first);
-    ASSERT_TRUE(UserAuthHelper::SetTokenSchedulesAttr(schedules, attrs));
+    ASSERT_TRUE(UserAuthHelper::SetRedemptionSchedulesAttr(schedules, attrs));
     decoded = { first };
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(attrs, decoded));
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(attrs, decoded));
     EXPECT_TRUE(decoded.empty());
 }
 
-HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckTokenScheduleAuthType_001, TestSize.Level0)
+HWTEST_F(UserAuthHelperTest, UserAuthHelperRedemptionScheduleToString001, TestSize.Level0)
 {
-    EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(PIN));
-    EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(FACE));
-    EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(FINGERPRINT));
-    EXPECT_TRUE(UserAuthHelper::CheckTokenScheduleAuthType(COMPANION_DEVICE));
+    RedemptionSchedule first = MakeSingleSchedule(1000, 60000);
+    RedemptionSchedule second = MakeSingleSchedule(3000, 60000);
+    second.hasStartTime = false;
+    RedemptionSchedule third = MakeRecurringSchedule(0, MAX_WINDOW_DURATION_MS, MIN_RECURRENCE_INTERVAL_MS);
+    third.hasStartTime = false;
+    third.recurrence = RedemptionRecurrence {MIN_RECURRENCE_INTERVAL_MS, true, 2000};
+
+    std::string text = UserAuthHelper::RedemptionSchedulesToString({ first, second, third });
+    EXPECT_EQ(text.rfind("count:3 [startTime:1000 windowDuration:60000 recurrence:none]", 0), 0u);
+    EXPECT_NE(text.find("[startTime:unset windowDuration:60000 recurrence:none]"), std::string::npos);
+    EXPECT_NE(text.find(
+        "[startTime:unset windowDuration:600000 recurrence:{interval:3600000, endTime:2000}]"),
+        std::string::npos);
+    EXPECT_EQ(UserAuthHelper::RedemptionSchedulesToString(std::vector<RedemptionSchedule> {}), "not set");
+}
+
+HWTEST_F(UserAuthHelperTest, UserAuthHelperCheckRedemptionScheduleAuthType_001, TestSize.Level0)
+{
+    EXPECT_TRUE(UserAuthHelper::CheckRedemptionScheduleAuthType(PIN));
+    EXPECT_TRUE(UserAuthHelper::CheckRedemptionScheduleAuthType(FACE));
+    EXPECT_TRUE(UserAuthHelper::CheckRedemptionScheduleAuthType(FINGERPRINT));
+    EXPECT_TRUE(UserAuthHelper::CheckRedemptionScheduleAuthType(COMPANION_DEVICE));
 
     for (AuthType authType :
         { ALL, INVALID_AUTH_TYPE, RECOVERY_KEY, PRIVATE_PIN, TUI_PIN, CUSTOM_AUTH, ENTERPRISE_ACCOUNT }) {
-        EXPECT_FALSE(UserAuthHelper::CheckTokenScheduleAuthType(authType)) << "authType:" << authType;
+        EXPECT_FALSE(UserAuthHelper::CheckRedemptionScheduleAuthType(authType)) << "authType:" << authType;
     }
 }
 

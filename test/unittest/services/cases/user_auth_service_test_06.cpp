@@ -52,12 +52,12 @@ constexpr uint64_t TEST_SECURE_UID = 7;
 constexpr uint64_t TEST_ENROLLED_ID = 8;
 constexpr uint64_t TEST_CREDENTIAL_ID = 9;
 constexpr uint64_t TEST_REUSE_DURATION_MS = 1000;
-constexpr int64_t TEST_VALID_START_TIME = 1000;
-constexpr int64_t TEST_VALID_END_TIME = 2000;
-constexpr int64_t TEST_SCHEDULE_REPEAT_INTERVAL_MS = 60;
+constexpr int64_t TEST_START_TIME = 1000;
+constexpr int64_t TEST_RECURRENCE_END_TIME = 2000;
+constexpr int64_t TEST_RECURRENCE_INTERVAL_MS = 60;
 constexpr int64_t TEST_SCHEDULE_WINDOW_DURATION_MS = 30;
 } // namespace
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.Level0)
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRedemptionSchedule001, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
@@ -69,12 +69,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = false,
     };
-    // malformed schedule: end time not after start time
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 2000,
-        .hasValidEndTime = true,
-        .validEndTime = 1000,
+    // malformed schedule: window duration over the 10min cap
+    authParam.tokenRedemptionSchedules = { IpcRedemptionSchedule {
+        .hasStartTime = true,
+        .startTime = 2000,
+        .windowDuration = 600001,
     } };
 
     sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
@@ -109,7 +108,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenSchedule001, TestSize.
     IpcCommon::DeleteAllPermission();
 }
 
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, TestSize.Level0)
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRedemptionScheduleAuthType001, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
@@ -121,11 +120,10 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, T
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = false,
     };
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
+    authParam.tokenRedemptionSchedules = { IpcRedemptionSchedule {
+        .hasStartTime = true,
+        .startTime = 1000,
+        .windowDuration = 60000,
     } };
 
     sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
@@ -145,7 +143,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleAuthType001, T
     IpcCommon::DeleteAllPermission();
 }
 
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount001, TestSize.Level0)
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRedemptionScheduleCount001, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
@@ -157,13 +155,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount001, Test
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = false,
     };
-    IpcTokenSchedule schedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
+    IpcRedemptionSchedule schedule {
+        .hasStartTime = true,
+        .startTime = 1000,
+        .windowDuration = 60000,
     };
-    authParam.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, schedule);
+    authParam.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT + 1, schedule);
 
     sptr<MockUserAuthCallback> testCallback(new (std::nothrow) MockUserAuthCallback());
     EXPECT_NE(testCallback, nullptr);
@@ -182,7 +179,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount001, Test
     IpcCommon::DeleteAllPermission();
 }
 
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount002, TestSize.Level0)
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRedemptionScheduleCount002, TestSize.Level0)
 {
     UserAuthService service;
     IpcAuthParamInner authParam = {
@@ -194,15 +191,14 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserTokenScheduleCount002, Test
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = false,
     };
-    authParam.tokenSchedules.reserve(MAX_TOKEN_SCHEDULE_COUNT);
+    authParam.tokenRedemptionSchedules.reserve(MAX_REDEMPTION_SCHEDULE_COUNT);
     constexpr int64_t slotIntervalMs = 2000;
     constexpr int64_t slotWindowMs = 1000;
-    for (size_t i = 0; i < MAX_TOKEN_SCHEDULE_COUNT; ++i) {
-        authParam.tokenSchedules.push_back(IpcTokenSchedule {
-            .hasValidStartTime = true,
-            .validStartTime = static_cast<int64_t>(i) * slotIntervalMs,
-            .hasValidEndTime = true,
-            .validEndTime = static_cast<int64_t>(i) * slotIntervalMs + slotWindowMs,
+    for (size_t i = 0; i < MAX_REDEMPTION_SCHEDULE_COUNT; ++i) {
+        authParam.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {
+            .hasStartTime = true,
+            .startTime = static_cast<int64_t>(i) * slotIntervalMs,
+            .windowDuration = slotWindowMs,
         });
     }
 
@@ -257,13 +253,12 @@ HWTEST_F(UserAuthServiceTest, UserAuthServicePreStartFailResultSync001, TestSize
     IpcRemoteAuthParam remoteAuthParam = {
         .isHasRemoteAuthParam = false,
     };
-    IpcTokenSchedule schedule = {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
+    IpcRedemptionSchedule schedule = {
+        .hasStartTime = true,
+        .startTime = 1000,
+        .windowDuration = 60000,
     };
-    authParam.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, schedule);
+    authParam.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT + 1, schedule);
     int32_t countCallbackCode = SUCCESS;
     sptr<MockUserAuthCallback> countCallback(new (std::nothrow) MockUserAuthCallback());
     EXPECT_NE(countCallback, nullptr);
@@ -295,7 +290,7 @@ void AddTokenPermissions()
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
 }
 
-EngUserAuthTokenPlain MakeScheduledTokenPlain(size_t scheduleCount)
+EngUserAuthTokenPlain MakeScheduledTokenPlain(size_t redemptionScheduleCount)
 {
     EngUserAuthTokenPlain tokenPlain = {};
     tokenPlain.version = 1;
@@ -308,13 +303,16 @@ EngUserAuthTokenPlain MakeScheduledTokenPlain(size_t scheduleCount)
     tokenPlain.secureUid = TEST_SECURE_UID;
     tokenPlain.enrolledId = TEST_ENROLLED_ID;
     tokenPlain.credentialId = TEST_CREDENTIAL_ID;
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = TEST_VALID_START_TIME;
-    schedule.hasValidEndTime = true;
-    schedule.validEndTime = TEST_VALID_END_TIME;
-    schedule.windowConfig = RedemptionWindow {TEST_SCHEDULE_REPEAT_INTERVAL_MS, TEST_SCHEDULE_WINDOW_DURATION_MS};
-    tokenPlain.tokenSchedules.assign(scheduleCount, schedule);
+    RedemptionSchedule schedule;
+    schedule.hasStartTime = true;
+    schedule.startTime = TEST_START_TIME;
+    schedule.windowDuration = TEST_SCHEDULE_WINDOW_DURATION_MS;
+    schedule.recurrence = RedemptionRecurrence {
+        .interval = TEST_RECURRENCE_INTERVAL_MS,
+        .hasEndTime = true,
+        .endTime = TEST_RECURRENCE_END_TIME,
+    };
+    tokenPlain.tokenRedemptionSchedules.assign(redemptionScheduleCount, schedule);
     return tokenPlain;
 }
 
@@ -398,14 +396,17 @@ HWTEST_F(UserAuthServiceScenariosTest, VerifyAuthTokenScheduledAuthSetsScheduleA
     IpcCommon::DeleteAllPermission();
     ASSERT_EQ(reported, SUCCESS);
     Attributes extraOut(extraReported);
-    TokenSchedule expectSchedule = MakeScheduledTokenPlain(1).tokenSchedules.front();
-    std::vector<TokenSchedule> schedules;
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(extraOut, schedules));
+    RedemptionSchedule expectSchedule = MakeScheduledTokenPlain(1).tokenRedemptionSchedules.front();
+    std::vector<RedemptionSchedule> schedules;
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(extraOut, schedules));
     ASSERT_EQ(schedules.size(), 1U);
-    EXPECT_EQ(schedules[0].hasValidStartTime, expectSchedule.hasValidStartTime);
-    EXPECT_EQ(schedules[0].validStartTime, expectSchedule.validStartTime);
-    EXPECT_EQ(schedules[0].hasValidEndTime, expectSchedule.hasValidEndTime);
-    EXPECT_EQ(schedules[0].validEndTime, expectSchedule.validEndTime);
+    EXPECT_EQ(schedules[0].hasStartTime, expectSchedule.hasStartTime);
+    EXPECT_EQ(schedules[0].startTime, expectSchedule.startTime);
+    EXPECT_EQ(schedules[0].windowDuration, expectSchedule.windowDuration);
+    ASSERT_TRUE(schedules[0].recurrence.has_value());
+    EXPECT_EQ(schedules[0].recurrence->interval, expectSchedule.recurrence->interval);
+    EXPECT_EQ(schedules[0].recurrence->hasEndTime, expectSchedule.recurrence->hasEndTime);
+    EXPECT_EQ(schedules[0].recurrence->endTime, expectSchedule.recurrence->endTime);
 }
 
 HWTEST_F(UserAuthServiceScenariosTest, VerifyAuthTokenScheduledAuthWithoutSchedulesFails, TestSize.Level0)
@@ -445,7 +446,7 @@ HWTEST_F(UserAuthServiceScenariosTest, VerifyAuthTokenScheduledAuthTooManySchedu
     EXPECT_CALL(*mockHdi, VerifyAuthToken(_, _, _, _, _)).WillOnce([](
         int32_t userId, const std::vector<uint8_t> &tokenIn, uint64_t duration,
         EngUserAuthTokenPlain &tokenPlainOut, EngUserAuthTokenExtraInfo &extraInfoOut) {
-        tokenPlainOut = MakeScheduledTokenPlain(MAX_TOKEN_SCHEDULE_COUNT + 1);
+        tokenPlainOut = MakeScheduledTokenPlain(MAX_REDEMPTION_SCHEDULE_COUNT + 1);
         return SUCCESS;
     });
 
@@ -460,18 +461,18 @@ HWTEST_F(UserAuthServiceScenariosTest, RedeemScheduledAuthTokenEngineFailureProp
 {
     UserAuthService service;
     std::vector<uint8_t> challenge(VALID_CHALLENGE_LEN);
-    std::vector<uint8_t> scheduleToken = {1};
+    std::vector<uint8_t> scheduledAuthToken = {1};
     int32_t reported = -1;
     auto callback = MakeVerifyCallback(reported);
     ASSERT_NE(callback, nullptr);
 
     auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
     ASSERT_NE(mockHdi, nullptr);
-    EXPECT_CALL(*mockHdi, RedeemScheduleToken(_, _)).WillOnce(Return(GENERAL_ERROR));
+    EXPECT_CALL(*mockHdi, RedeemScheduledAuthToken(_, _)).WillOnce(Return(GENERAL_ERROR));
 
     AddTokenPermissions();
     sptr<IVerifyTokenCallback> cb = callback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, cb), GENERAL_ERROR);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, cb), GENERAL_ERROR);
     IpcCommon::DeleteAllPermission();
     EXPECT_EQ(reported, GENERAL_ERROR);
 }
@@ -480,14 +481,14 @@ HWTEST_F(UserAuthServiceScenariosTest, RedeemScheduledAuthTokenSuccessReturnsSig
 {
     UserAuthService service;
     std::vector<uint8_t> challenge(VALID_CHALLENGE_LEN);
-    std::vector<uint8_t> scheduleToken = {1};
+    std::vector<uint8_t> scheduledAuthToken = {1};
     int32_t reported = -1;
     auto callback = MakeVerifyCallback(reported);
     ASSERT_NE(callback, nullptr);
 
     auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
     ASSERT_NE(mockHdi, nullptr);
-    EXPECT_CALL(*mockHdi, RedeemScheduleToken(_, _)).WillOnce([&challenge](
+    EXPECT_CALL(*mockHdi, RedeemScheduledAuthToken(_, _)).WillOnce([&challenge](
         const EngRedeemTokenInput &input, std::vector<uint8_t> &authTokenOut) {
         EXPECT_EQ(input.challenge, challenge);
         authTokenOut = {7, 8};
@@ -496,7 +497,7 @@ HWTEST_F(UserAuthServiceScenariosTest, RedeemScheduledAuthTokenSuccessReturnsSig
 
     AddTokenPermissions();
     sptr<IVerifyTokenCallback> cb = callback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, cb), SUCCESS);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, cb), SUCCESS);
     IpcCommon::DeleteAllPermission();
     EXPECT_EQ(reported, SUCCESS);
 }

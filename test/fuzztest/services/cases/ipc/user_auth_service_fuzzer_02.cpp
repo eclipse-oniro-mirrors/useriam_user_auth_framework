@@ -96,25 +96,25 @@ void FuzzRedeemScheduledAuthTokenLadder(Parcel &parcel)
     // A challenge longer than MAX_CHALLENG_LEN is rejected by CheckChallengeParam.
     uint32_t extra = parcel.ReadUint32() % (MAX_CHALLENG_LEN + 2);
     challenge.resize(challenge.size() + extra, 0);
-    std::vector<uint8_t> scheduleToken = MakeToken(parcel);
+    std::vector<uint8_t> scheduledAuthToken = MakeToken(parcel);
     sptr<IVerifyTokenCallback> callback = new DummyVerifyTokenCallback();
-    (void)service.RedeemScheduledAuthToken(challenge, scheduleToken, nullptr);
+    (void)service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, nullptr);
     for (auto which : {FuzzPermissionSet::NONE, FuzzPermissionSet::USER_ACCESS_MANAGER_ONLY,
              FuzzPermissionSet::USER_ACCESS_MANAGER_AND_SYSTEM_APP}) {
         GrantPermissionSet(which);
-        (void)service.RedeemScheduledAuthToken(challenge, scheduleToken, callback);
+        (void)service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callback);
     }
     IAM_LOGI("end");
 }
 
 // Fill only the fields QueryReusableAuthResult reads before it reaches the
-// engine: the token schedules (must be empty to pass) and the auth parameters
+// engine: the redemption schedules (must be empty to pass) and the auth parameters
 // that InitAuthParam copies, whose trust level and types are then validated.
 void FillQueryParams(Parcel &parcel, IpcAuthParamInner &inner)
 {
-    uint32_t scheduleCount = parcel.ReadUint32() % 3;
-    for (uint32_t i = 0; i < scheduleCount; ++i) {
-        inner.tokenSchedules.push_back(IpcTokenSchedule {});
+    uint32_t redemptionScheduleCount = parcel.ReadUint32() % 3;
+    for (uint32_t i = 0; i < redemptionScheduleCount; ++i) {
+        inner.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     }
     inner.userId = parcel.ReadInt32();
     inner.isUserIdSpecified = parcel.ReadBool();

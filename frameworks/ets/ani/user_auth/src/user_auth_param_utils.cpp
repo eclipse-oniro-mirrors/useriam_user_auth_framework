@@ -93,23 +93,23 @@ UserAuthResultCode UserAuthParamUtils::InitAuthParam(userAuth::AuthParam const &
         errorDesc = "Parameter error. \"remoteAuthOptions\" is not supported by getUserAuthInstance.";
         return UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (!isSystemAuth && authParam.scheduledAuthTokenOptions.has_value()) {
-        IAM_LOGE("scheduledAuthTokenOptions is not supported by getUserAuthInstance");
-        errorDesc = "Parameter error. \"scheduledAuthTokenOptions\" is not supported by getUserAuthInstance.";
+    if (!isSystemAuth && authParam.tokenRedemptionSchedules.has_value()) {
+        IAM_LOGE("tokenRedemptionSchedules is not supported by getUserAuthInstance");
+        errorDesc = "Parameter error. \"tokenRedemptionSchedules\" is not supported by getUserAuthInstance.";
         return UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
     errorCode = InitOptionalAuthParam(authParam, authParamInner);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    if (authParam.scheduledAuthTokenOptions.has_value()) {
-        size_t count = authParam.scheduledAuthTokenOptions->size();
-        if (UserAuthHelper::CheckTokenScheduleCount(count, errorDesc) != SUCCESS) {
-            IAM_LOGE("scheduledAuthTokenOptions count is invalid, count:%{public}zu", count);
-            return UserAuthResultCode::OHOS_INVALID_PARAM;
+    if (authParam.tokenRedemptionSchedules.has_value()) {
+        size_t count = authParam.tokenRedemptionSchedules->size();
+        if (UserAuthHelper::CheckRedemptionScheduleCount(count, errorDesc) != SUCCESS) {
+            IAM_LOGE("tokenRedemptionSchedules count is invalid, count:%{public}zu", count);
+            return UserAuthResultCode::PARAM_VERIFIED_FAILED;
         }
     }
-    return InitScheduledAuthTokenOptions(authParam, authParamInner);
+    return InitTokenRedemptionSchedules(authParam, authParamInner);
 }
 
 UserAuthResultCode UserAuthParamUtils::InitMandatoryAuthParam(userAuth::AuthParam const &authParam,
@@ -261,34 +261,34 @@ UserAuthResultCode UserAuthParamUtils::InitAdditionalInfo(userAuth::AuthParam co
     return UserAuthResultCode::SUCCESS;
 }
 
-UserAuthResultCode UserAuthParamUtils::InitScheduledAuthTokenOptions(userAuth::AuthParam const &authParam,
+UserAuthResultCode UserAuthParamUtils::InitTokenRedemptionSchedules(userAuth::AuthParam const &authParam,
     AuthParamInner &authParamInner)
 {
-    if (!authParam.scheduledAuthTokenOptions.has_value()) {
+    if (!authParam.tokenRedemptionSchedules.has_value()) {
         return UserAuthResultCode::SUCCESS;
     }
-    auto const &scheduleList = authParam.scheduledAuthTokenOptions.value();
-    authParamInner.tokenSchedules.reserve(scheduleList.size());
+    auto const &scheduleList = authParam.tokenRedemptionSchedules.value();
+    authParamInner.tokenRedemptionSchedules.reserve(scheduleList.size());
     for (auto const &schedule : scheduleList) {
-        TokenSchedule tokenSchedule = {};
-        tokenSchedule.hasValidStartTime = schedule.validStartTime.has_value();
-        if (tokenSchedule.hasValidStartTime) {
-            tokenSchedule.validStartTime = schedule.validStartTime.value();
+        RedemptionSchedule redemptionSchedule = {};
+        redemptionSchedule.hasStartTime = schedule.startTime.has_value();
+        if (redemptionSchedule.hasStartTime) {
+            redemptionSchedule.startTime = schedule.startTime.value();
         }
-        tokenSchedule.hasValidEndTime = schedule.validEndTime.has_value();
-        if (tokenSchedule.hasValidEndTime) {
-            tokenSchedule.validEndTime = schedule.validEndTime.value();
+        redemptionSchedule.windowDuration = schedule.windowDuration;
+        if (schedule.recurrence.has_value()) {
+            RedemptionRecurrence recurrence = {};
+            recurrence.interval = schedule.recurrence->interval;
+            recurrence.hasEndTime = schedule.recurrence->endTime.has_value();
+            if (recurrence.hasEndTime) {
+                recurrence.endTime = schedule.recurrence->endTime.value();
+            }
+            redemptionSchedule.recurrence = recurrence;
         }
-        if (schedule.windowConfig.has_value()) {
-            RedemptionWindow window = {};
-            window.repeatInterval = schedule.windowConfig->repeatInterval;
-            window.windowDuration = schedule.windowConfig->windowDuration;
-            tokenSchedule.windowConfig = window;
-        }
-        authParamInner.tokenSchedules.push_back(tokenSchedule);
+        authParamInner.tokenRedemptionSchedules.push_back(redemptionSchedule);
     }
-    IAM_LOGI("InitScheduledAuthTokenOptions done, %{public}s",
-        UserAuthHelper::TokenSchedulesToString(authParamInner.tokenSchedules).c_str());
+    IAM_LOGI("InitTokenRedemptionSchedules done, %{public}s",
+        UserAuthHelper::RedemptionSchedulesToString(authParamInner.tokenRedemptionSchedules).c_str());
     return UserAuthResultCode::SUCCESS;
 }
 

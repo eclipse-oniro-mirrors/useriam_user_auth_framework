@@ -33,13 +33,13 @@ public:
     static bool CheckAuthTokenParam(const std::vector<uint8_t> &authToken);
     static bool CheckChallengeParam(const std::vector<uint8_t> &challenge);
     static bool ConvertAllowableDuration(double allowableDuration, uint64_t &out);
-    static int32_t CheckTokenScheduleCount(size_t count, std::string &errorDesc);
-    static int32_t CheckTokenSchedules(const std::vector<TokenSchedule> &schedules, std::string &errorDesc);
-    static int32_t CheckTokenSchedules(const std::vector<TokenSchedule> &schedules);
-    static bool CheckTokenScheduleAuthType(AuthType authType);
-    static std::string TokenSchedulesToString(const std::vector<TokenSchedule> &schedules);
-    static bool SetTokenSchedulesAttr(const std::vector<TokenSchedule> &schedules, Attributes &attr);
-    static bool GetTokenSchedulesAttr(const Attributes &attr, std::vector<TokenSchedule> &schedules);
+    static int32_t CheckRedemptionScheduleCount(size_t count, std::string &errorDesc);
+    static int32_t CheckRedemptionSchedules(const std::vector<RedemptionSchedule> &schedules, std::string &errorDesc);
+    static int32_t CheckRedemptionSchedules(const std::vector<RedemptionSchedule> &schedules);
+    static bool CheckRedemptionScheduleAuthType(AuthType authType);
+    static std::string RedemptionSchedulesToString(const std::vector<RedemptionSchedule> &schedules);
+    static bool SetRedemptionSchedulesAttr(const std::vector<RedemptionSchedule> &schedules, Attributes &attr);
+    static bool GetRedemptionSchedulesAttr(const Attributes &attr, std::vector<RedemptionSchedule> &schedules);
     static int32_t GetResultCodeV10(int32_t result);
     static UserAuthResultCode GetResultCodeV16(int32_t result);
     static UserAuthResultCode GetResultCodeV26(int32_t result);
@@ -50,9 +50,9 @@ public:
     static bool IsSystemApiCaller();
     static bool IsPermissionGranted(const std::string &permission);
 private:
-    static std::string TokenScheduleToString(const TokenSchedule &schedule);
-    static bool TokenScheduleToAttr(const TokenSchedule &schedule, Attributes &attr);
-    static bool AttrToTokenSchedule(const Attributes &attr, TokenSchedule &schedule);
+    static std::string RedemptionScheduleToString(const RedemptionSchedule &schedule);
+    static bool RedemptionScheduleToAttr(const RedemptionSchedule &schedule, Attributes &attr);
+    static bool AttrToRedemptionSchedule(const Attributes &attr, RedemptionSchedule &schedule);
     UserAuthHelper() = default;
     ~UserAuthHelper() = default;
 };

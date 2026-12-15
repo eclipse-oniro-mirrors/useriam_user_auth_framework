@@ -319,11 +319,11 @@ public:
 
     ErrCode RedeemScheduledAuthToken(
         const std::vector<uint8_t>& challenge,
-        const std::vector<uint8_t>& scheduleToken,
+        const std::vector<uint8_t>& scheduledAuthToken,
         const sptr<IVerifyTokenCallback>& verifyTokenCallback) override
     {
         (void)challenge;
-        (void)scheduleToken;
+        (void)scheduledAuthToken;
         (void)verifyTokenCallback;
         return NextErrCode();
     }

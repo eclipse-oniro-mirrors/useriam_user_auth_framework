@@ -69,7 +69,8 @@ std::string GetAuthParamStr(const AuthParamInner &authParam, std::optional<Remot
     std::ostringstream authParamString;
     authParamString << "userId:" << authParam.userId << " authType:" << authParam.authType
                     << " authIntent:" << authParam.authIntent << " atl:" << authParam.authTrustLevel
-                    << " tokenSchedules:" << UserAuthHelper::TokenSchedulesToString(authParam.tokenSchedules);
+                    << " tokenRedemptionSchedules:"
+                    << UserAuthHelper::RedemptionSchedulesToString(authParam.tokenRedemptionSchedules);
     if (remoteAuthParam.has_value()) {
         const uint32_t networkIdPrintLen = 4;
         const uint32_t tokenIdMinLen = 2;

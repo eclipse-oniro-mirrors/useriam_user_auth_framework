@@ -379,10 +379,10 @@ void RunContextCallbackMatrix(Parcel &parcel)
     }
     auto dummy = ContextCallback::NewDummyInstance(TRACE_AUTH_USER_BEHAVIOR);
     IF_FALSE_LOGE_AND_RETURN(dummy != nullptr);
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = true;
-    schedule.validStartTime = SCHEDULE_START_TIME_MS;
-    dummy->SetTraceTokenSchedule({schedule});
+    RedemptionSchedule schedule;
+    schedule.hasStartTime = true;
+    schedule.startTime = SCHEDULE_START_TIME_MS;
+    dummy->SetTraceRedemptionSchedules({schedule});
     dummy->OnAcquireInfo(SCHEDULER, 0, {}); // IamDummyCallback::OnAcquireInfo via the dummy instance
     ContextCallbackNotifyListener::GetInstance().AddNotifier(
         [](const ContextCallbackNotifyListener::MetaData &) {});

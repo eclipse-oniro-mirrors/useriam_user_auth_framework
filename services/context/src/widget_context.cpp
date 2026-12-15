@@ -295,7 +295,7 @@ Authentication::AuthenticationPara WidgetContext::BuildAuthenticationPara(const 
     para.sdkVersion = para_.sdkVersion;
     para.authIntent = authIntent;
     para.skipLockedBiometricAuth = para_.skipLockedBiometricAuth;
-    para.tokenSchedules = para_.tokenSchedules;
+    para.tokenRedemptionSchedules = para_.tokenRedemptionSchedules;
     para.isOsAccountVerified = para_.isOsAccountVerified;
     para.credentialIdList = para_.credentialIdList;
     para.title = para_.widgetParam.title;

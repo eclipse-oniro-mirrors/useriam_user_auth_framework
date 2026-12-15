@@ -216,10 +216,11 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthParamRejected, TestSize
     remoteParam.isHasRemoteAuthParam = true;
     expectRejected(param, remoteParam);
 
-    // token schedule with remote param is rejected: sudo does not accept remote param,
+    // tokenRedemptionSchedules with remote param is rejected: sudo does not accept remote param,
     // and schedule+remote is rejected at the AuthUser param gate
     param = MakeSudoIpcParam("sudo title");
-    param.tokenSchedules = { IpcTokenSchedule {} };
+    // an otherwise-valid schedule keeps the schedule+remote rule the only violated one
+    param.tokenRedemptionSchedules = { IpcRedemptionSchedule { .windowDuration = 60000 } };
     expectRejected(param, remoteParam);
 }
 
@@ -256,9 +257,9 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceAdditionalInfoTooLongRejectedFo
     expectRejected(param);
 }
 
-HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsTokenSchedule, TestSize.Level0)
+HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsRedemptionSchedule, TestSize.Level0)
 {
-    // sudo auth rejects token schedules at the AuthUser param gate; a system caller is required
+    // sudo auth rejects redemption schedules at the AuthUser param gate; a system caller is required
     IpcCommon::DeleteAllPermission();
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
@@ -269,8 +270,7 @@ HWTEST_F(UserAuthServiceSudoTest, UserAuthServiceSudoAuthRejectsTokenSchedule, T
     EXPECT_CALL(*testCallback, OnResult(ResultCode::INVALID_PARAMETERS, _)).Times(1);
 
     IpcAuthParamInner param = MakeSudoIpcParam("sudo title");
-    // a valid schedule: the rejection comes from the sudo intent
-    param.tokenSchedules = { IpcTokenSchedule {} };
+    param.tokenRedemptionSchedules = { IpcRedemptionSchedule { .windowDuration = 60000 } };
 
     IpcRemoteAuthParam ipcRemoteAuthParam = {};
     sptr<IIamCallback> callbackInterface = testCallback;
