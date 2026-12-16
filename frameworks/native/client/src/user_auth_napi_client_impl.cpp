@@ -34,18 +34,18 @@ namespace UserIam {
 namespace UserAuth {
 
 namespace {
-IpcTokenSchedule TokenScheduleToIpc(const TokenSchedule &schedule)
+IpcRedemptionSchedule RedemptionScheduleToIpc(const RedemptionSchedule &schedule)
 {
-    IpcTokenSchedule ipcSchedule = {
-        .hasValidStartTime = schedule.hasValidStartTime,
-        .validStartTime = schedule.validStartTime,
-        .hasValidEndTime = schedule.hasValidEndTime,
-        .validEndTime = schedule.validEndTime,
-        .hasWindowConfig = schedule.windowConfig.has_value(),
+    IpcRedemptionSchedule ipcSchedule = {
+        .hasStartTime = schedule.hasStartTime,
+        .startTime = schedule.hasStartTime ? schedule.startTime : 0,
+        .windowDuration = schedule.windowDuration,
+        .hasRecurrence = schedule.recurrence.has_value(),
     };
-    if (schedule.windowConfig.has_value()) {
-        ipcSchedule.repeatInterval = schedule.windowConfig->repeatInterval;
-        ipcSchedule.windowDuration = schedule.windowConfig->windowDuration;
+    if (schedule.recurrence.has_value()) {
+        ipcSchedule.recurrenceInterval = schedule.recurrence->interval;
+        ipcSchedule.hasRecurrenceEndTime = schedule.recurrence->hasEndTime;
+        ipcSchedule.recurrenceEndTime = schedule.recurrence->hasEndTime ? schedule.recurrence->endTime : 0;
     }
     return ipcSchedule;
 }
@@ -226,9 +226,9 @@ void UserAuthNapiClientImpl::InitIpcAuthParam(const AuthParamInner &authParam,
     }
     ipcAuthParamInner.hasAdditionalInfo = authParam.additionalInfo.has_value();
     ipcAuthParamInner.additionalInfo = authParam.additionalInfo.value_or("");
-    ipcAuthParamInner.tokenSchedules.reserve(authParam.tokenSchedules.size());
-    for (const TokenSchedule &schedule : authParam.tokenSchedules) {
-        ipcAuthParamInner.tokenSchedules.push_back(TokenScheduleToIpc(schedule));
+    ipcAuthParamInner.tokenRedemptionSchedules.reserve(authParam.tokenRedemptionSchedules.size());
+    for (const RedemptionSchedule &schedule : authParam.tokenRedemptionSchedules) {
+        ipcAuthParamInner.tokenRedemptionSchedules.push_back(RedemptionScheduleToIpc(schedule));
     }
 }
 

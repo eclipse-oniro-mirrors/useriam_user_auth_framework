@@ -123,7 +123,7 @@ struct AuthParam {
     authIntent: Optional<AuthIntent>;
     remoteAuthOptions: Optional<RemoteAuthOptions>;
     additionalInfo: Optional<String>;
-    scheduledAuthTokenOptions: Optional<Array<TokenRedemptionSchedule>>;
+    tokenRedemptionSchedules: Optional<Array<RedemptionSchedule>>;
 }
 
 struct WidgetParam {
@@ -236,15 +236,15 @@ struct RemoteAuthOptions {
     collectorTokenId: Optional<i32>;
 }
 
-struct RedemptionWindow {
-    repeatInterval: i64;
-    windowDuration: i64;
+struct RedemptionRecurrence {
+    interval: i64;
+    endTime: Optional<i64>;
 }
 
-struct TokenRedemptionSchedule {
-    validStartTime: Optional<i64>;
-    validEndTime: Optional<i64>;
-    windowConfig: Optional<RedemptionWindow>;
+struct RedemptionSchedule {
+    startTime: Optional<i64>;
+    windowDuration: i64;
+    recurrence: Optional<RedemptionRecurrence>;
 }
 
 interface SystemUserAuthInstance {

@@ -46,7 +46,7 @@ public:
         AuthScene authScene {AUTH_SCENE_DEFAULT};
         uint32_t callerPermissions {0};
         std::string additionalInfo;
-        std::vector<TokenSchedule> tokenSchedules;
+        std::vector<RedemptionSchedule> tokenRedemptionSchedules;
     };
 
     struct AuthResultInfo {

@@ -166,7 +166,7 @@ const std::map<UserAuthResultCode, std::string> g_resultV92Str = {
     {UserAuthResultCode::AUTH_TOKEN_EXPIRED, "Operation failed because of authToken has expired."},
     {UserAuthResultCode::REUSE_AUTH_RESULT_FAILED, "Failed to reuse authentication result."},
     {UserAuthResultCode::AUTH_TOKEN_NOT_IN_WINDOW,
-     "Operation failed because current time is not in the schedule window."},
+     "Operation failed because current time is not in the redemption window."},
     {UserAuthResultCode::AUTH_TOKEN_CREDENTIAL_INVALID,
      "Operation failed because the credential bound to the token is invalid."},
     {UserAuthResultCode::AUTH_TOKEN_CALLER_MISMATCH,

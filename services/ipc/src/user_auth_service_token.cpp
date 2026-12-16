@@ -24,7 +24,6 @@
 #include "iam_logger.h"
 #include "ipc_common.h"
 #include "user_auth_engine.h"
-#include "user_auth_helper.h"
 #include "user_auth_engine_types.h"
 #include "user_auth_helper.h"
 #include "xcollie_helper.h"
@@ -64,9 +63,9 @@ bool UserAuthService::GetAuthTokenAttr(const EngUserAuthTokenPlain &tokenPlain,
         IF_FALSE_LOGE_AND_RETURN_VAL(setRootSecret == true, false);
     }
     if (tokenPlain.tokenType == TOKEN_TYPE_SCHEDULED_AUTH) {
-        IF_FALSE_LOGE_AND_RETURN_VAL(!tokenPlain.tokenSchedules.empty() &&
-            tokenPlain.tokenSchedules.size() <= MAX_TOKEN_SCHEDULE_COUNT, false);
-        return UserAuthHelper::SetTokenSchedulesAttr(tokenPlain.tokenSchedules, attributes);
+        IF_FALSE_LOGE_AND_RETURN_VAL(!tokenPlain.tokenRedemptionSchedules.empty() &&
+            tokenPlain.tokenRedemptionSchedules.size() <= MAX_REDEMPTION_SCHEDULE_COUNT, false);
+        return UserAuthHelper::SetRedemptionSchedulesAttr(tokenPlain.tokenRedemptionSchedules, attributes);
     }
     return true;
 }
@@ -113,7 +112,7 @@ int32_t UserAuthService::VerifyAuthToken(const std::vector<uint8_t> &tokenIn, ui
 }
 
 int32_t UserAuthService::RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
-    const std::vector<uint8_t> &scheduleToken,
+    const std::vector<uint8_t> &scheduledAuthToken,
     const sptr<IVerifyTokenCallback> &verifyTokenCallback)
 {
     Common::XCollieHelper xcollie(__FUNCTION__, Common::API_CALL_TIMEOUT);
@@ -130,7 +129,7 @@ int32_t UserAuthService::RedeemScheduledAuthToken(const std::vector<uint8_t> &ch
         verifyTokenCallback->OnVerifyTokenResult(CHECK_PERMISSION_FAILED, extraInfo.Serialize());
         return CHECK_PERMISSION_FAILED;
     }
-    if (!UserAuthHelper::CheckAuthTokenParam(scheduleToken) || challenge.empty() ||
+    if (!UserAuthHelper::CheckAuthTokenParam(scheduledAuthToken) || challenge.empty() ||
         !UserAuthHelper::CheckChallengeParam(challenge)) {
         verifyTokenCallback->OnVerifyTokenResult(INVALID_PARAMETERS, extraInfo.Serialize());
         return INVALID_PARAMETERS;
@@ -144,17 +143,17 @@ int32_t UserAuthService::RedeemScheduledAuthToken(const std::vector<uint8_t> &ch
     }
     EngRedeemTokenInput input = {
         .challenge = challenge,
-        .scheduleToken = scheduleToken,
+        .scheduledAuthToken = scheduledAuthToken,
         .callerName = std::move(callerName),
         .callerType = callerType,
     };
     IAM_LOGI("RedeemScheduledAuthToken caller:%{public}s, callerType:%{public}d, challengeLen:%{public}zu,"
-        " scheduleTokenLen:%{public}zu", input.callerName.c_str(), input.callerType, challenge.size(),
-        scheduleToken.size());
+        " scheduledAuthTokenLen:%{public}zu", input.callerName.c_str(), input.callerType, challenge.size(),
+        scheduledAuthToken.size());
     std::vector<uint8_t> authTokenOut = {};
-    int32_t result = GetUserAuthEngine().RedeemScheduleToken(input, authTokenOut);
+    int32_t result = GetUserAuthEngine().RedeemScheduledAuthToken(input, authTokenOut);
     if (result != SUCCESS) {
-        IAM_LOGE("RedeemScheduleToken failed result:%{public}d", result);
+        IAM_LOGE("RedeemScheduledAuthToken failed result:%{public}d", result);
         verifyTokenCallback->OnVerifyTokenResult(result, extraInfo.Serialize());
         return result;
     }
@@ -179,8 +178,8 @@ int32_t UserAuthService::QueryReusableAuthResult(const IpcAuthParamInner &ipcAut
         IAM_LOGE("caller is not systemApp.");
         return CHECK_SYSTEM_APP_FAILED;
     }
-    if (!ipcAuthParamInner.tokenSchedules.empty()) {
-        IAM_LOGE("tokenSchedules is not supported by queryReusableAuthResult");
+    if (!ipcAuthParamInner.tokenRedemptionSchedules.empty()) {
+        IAM_LOGE("tokenRedemptionSchedules is not supported by queryReusableAuthResult");
         return INVALID_PARAMETERS;
     }
 

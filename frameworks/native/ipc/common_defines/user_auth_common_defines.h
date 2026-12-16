@@ -81,8 +81,8 @@ struct AuthParamInner {
     std::optional<RemoteAuthParam> remoteAuthParam;
     /** Additional info specified by the caller; nullopt = not specified */
     std::optional<std::string> additionalInfo;
-    /** Schedules for issuing a scheduled auth token; empty = regular token */
-    std::vector<TokenSchedule> tokenSchedules;
+    /** Redemption schedules for issuing a scheduled auth token; empty = regular token */
+    std::vector<RedemptionSchedule> tokenRedemptionSchedules;
 };
 
 /**

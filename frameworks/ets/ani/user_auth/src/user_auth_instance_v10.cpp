@@ -59,10 +59,10 @@ UserAuthInstanceV10::UserAuthInstanceV10()
 }
 
 UserAuthResultCode UserAuthInstanceV10::Init(
-    userAuth::AuthParam const &authParam, userAuth::WidgetParam const &widgetParam)
+    userAuth::AuthParam const &authParam, userAuth::WidgetParam const &widgetParam, std::string &errorDesc)
 {
     IAM_LOGI("Init start");
-    UserAuthResultCode errCode = UserAuthParamUtils::InitAuthParam(authParam, authParam_);
+    UserAuthResultCode errCode = UserAuthParamUtils::InitAuthParam(authParam, authParam_, errorDesc);
     if (errCode != UserAuthResultCode::SUCCESS) {
         IAM_LOGE("AuthParamInner type error, errorCode: %{public}d", errCode);
         return errCode;

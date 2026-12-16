@@ -96,7 +96,7 @@ public:
     int32_t VerifyAuthToken(const std::vector<uint8_t> &tokenIn, uint64_t allowableDuration,
         const sptr<IVerifyTokenCallback> &verifyTokenCallback) override;
     int32_t RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
-        const std::vector<uint8_t> &scheduleToken,
+        const std::vector<uint8_t> &scheduledAuthToken,
         const sptr<IVerifyTokenCallback> &verifyTokenCallback) override;
     int32_t QueryReusableAuthResult(const IpcAuthParamInner &ipcAuthParamInner,
         std::vector<uint8_t> &token) override;

@@ -36,18 +36,18 @@ namespace UserIam {
 namespace UserAuth {
 namespace {
 
-TokenSchedule MakeFuzzSchedule(Parcel &parcel, size_t index)
+RedemptionSchedule MakeFuzzSchedule(Parcel &parcel, size_t index)
 {
-    TokenSchedule schedule;
-    schedule.hasValidStartTime = (parcel.ReadUint32() & 1) != 0;
-    schedule.validStartTime = parcel.ReadInt64();
-    schedule.hasValidEndTime = (parcel.ReadUint32() & 1) != 0;
-    schedule.validEndTime = parcel.ReadInt64();
+    RedemptionSchedule schedule;
+    schedule.hasStartTime = (parcel.ReadUint32() & 1) != 0;
+    schedule.startTime = parcel.ReadInt64();
+    schedule.windowDuration = parcel.ReadInt64();
     if ((parcel.ReadUint32() % 3u) == index % 3u) {
-        RedemptionWindow window;
-        window.repeatInterval = parcel.ReadInt64();
-        window.windowDuration = parcel.ReadInt64();
-        schedule.windowConfig = window;
+        RedemptionRecurrence recurrence;
+        recurrence.interval = parcel.ReadInt64();
+        recurrence.hasEndTime = (parcel.ReadUint32() & 1) != 0;
+        recurrence.endTime = parcel.ReadInt64();
+        schedule.recurrence = recurrence;
     }
     return schedule;
 }
@@ -75,41 +75,41 @@ void FuzzHelperConvertAllowableDuration(Parcel &parcel)
     IAM_LOGI("end");
 }
 
-void FuzzHelperTokenScheduleRoundTrip(Parcel &parcel)
+void FuzzHelperRedemptionScheduleRoundTrip(Parcel &parcel)
 {
     IAM_LOGI("start");
-    std::vector<TokenSchedule> schedules;
+    std::vector<RedemptionSchedule> schedules;
     size_t count = parcel.ReadUint32() % 5u;
     schedules.reserve(count);
     for (size_t i = 0; i < count; ++i) {
         schedules.push_back(MakeFuzzSchedule(parcel, i));
     }
     std::string errorDesc;
-    (void)UserAuthHelper::CheckTokenScheduleCount(schedules.size(), errorDesc);
-    (void)UserAuthHelper::CheckTokenSchedules(schedules, errorDesc);
-    (void)UserAuthHelper::CheckTokenSchedules(schedules);
-    (void)UserAuthHelper::TokenSchedulesToString(schedules);
+    (void)UserAuthHelper::CheckRedemptionScheduleCount(schedules.size(), errorDesc);
+    (void)UserAuthHelper::CheckRedemptionSchedules(schedules, errorDesc);
+    (void)UserAuthHelper::CheckRedemptionSchedules(schedules);
+    (void)UserAuthHelper::RedemptionSchedulesToString(schedules);
     for (const auto &s : schedules) {
-        (void)UserAuthHelper::TokenScheduleToString(s);
+        (void)UserAuthHelper::RedemptionScheduleToString(s);
     }
-    (void)UserAuthHelper::CheckTokenScheduleAuthType(static_cast<AuthType>(parcel.ReadInt32()));
+    (void)UserAuthHelper::CheckRedemptionScheduleAuthType(static_cast<AuthType>(parcel.ReadInt32()));
 
     auto attr = Common::MakeShared<Attributes>();
     if (attr != nullptr) {
-        (void)UserAuthHelper::SetTokenSchedulesAttr(schedules, *attr);
-        std::vector<TokenSchedule> parsed;
-        (void)UserAuthHelper::GetTokenSchedulesAttr(*attr, parsed);
-        (void)UserAuthHelper::CheckTokenSchedules(parsed, errorDesc);
+        (void)UserAuthHelper::SetRedemptionSchedulesAttr(schedules, *attr);
+        std::vector<RedemptionSchedule> parsed;
+        (void)UserAuthHelper::GetRedemptionSchedulesAttr(*attr, parsed);
+        (void)UserAuthHelper::CheckRedemptionSchedules(parsed, errorDesc);
         for (const auto &s : parsed) {
-            TokenSchedule round;
+            RedemptionSchedule round;
             auto attr2 = Common::MakeShared<Attributes>();
-            if (attr2 != nullptr && UserAuthHelper::TokenScheduleToAttr(s, *attr2)) {
-                (void)UserAuthHelper::AttrToTokenSchedule(*attr2, round);
+            if (attr2 != nullptr && UserAuthHelper::RedemptionScheduleToAttr(s, *attr2)) {
+                (void)UserAuthHelper::AttrToRedemptionSchedule(*attr2, round);
             }
         }
-        TokenSchedule bogus;
-        (void)UserAuthHelper::TokenScheduleToAttr(bogus, *attr);
-        (void)UserAuthHelper::AttrToTokenSchedule(*attr, bogus);
+        RedemptionSchedule bogus;
+        (void)UserAuthHelper::RedemptionScheduleToAttr(bogus, *attr);
+        (void)UserAuthHelper::AttrToRedemptionSchedule(*attr, bogus);
     }
     IAM_LOGI("end");
 }
@@ -162,7 +162,7 @@ void FuzzHelperParamBoundaries(Parcel &parcel)
         COMPANION_DEVICE, ENTERPRISE_ACCOUNT, -1};
     for (int32_t authType : authTypeTable) {
         (void)UserAuthHelper::CheckUserAuthType(authType);
-        (void)UserAuthHelper::CheckTokenScheduleAuthType(static_cast<AuthType>(authType));
+        (void)UserAuthHelper::CheckRedemptionScheduleAuthType(static_cast<AuthType>(authType));
     }
     const uint32_t atlTable[] = {0, ATL1, ATL2, ATL3, ATL4, ATL4 + 1};
     for (uint32_t atl : atlTable) {
@@ -179,9 +179,9 @@ void FuzzHelperParamBoundaries(Parcel &parcel)
     (void)UserAuthHelper::CheckChallengeParam(maxChallenge);
     (void)UserAuthHelper::CheckChallengeParam(overChallenge);
     std::string errorDesc;
-    (void)UserAuthHelper::CheckTokenScheduleCount(0, errorDesc);
-    (void)UserAuthHelper::CheckTokenScheduleCount(MAX_TOKEN_SCHEDULE_COUNT, errorDesc);
-    (void)UserAuthHelper::CheckTokenScheduleCount(MAX_TOKEN_SCHEDULE_COUNT + 1, errorDesc);
+    (void)UserAuthHelper::CheckRedemptionScheduleCount(0, errorDesc);
+    (void)UserAuthHelper::CheckRedemptionScheduleCount(MAX_REDEMPTION_SCHEDULE_COUNT, errorDesc);
+    (void)UserAuthHelper::CheckRedemptionScheduleCount(MAX_REDEMPTION_SCHEDULE_COUNT + 1, errorDesc);
     (void)UserAuthHelper::GetUtf8CharCount("");
     (void)UserAuthHelper::GetUtf8CharCount("ascii");
     (void)UserAuthHelper::GetUtf8CharCount("\xE6\xB1\x89\xE5\xAD\x97"); // two three-byte characters
@@ -189,68 +189,95 @@ void FuzzHelperParamBoundaries(Parcel &parcel)
     (void)UserAuthHelper::GetUtf8CharCount("\xE6\xB1"); // truncated three-byte sequence
     IAM_LOGI("end");
 }
-// The open-ended schedule ordering arms (a schedule without an end time can
-// only be the last element), split out to keep the boundary sweep short.
+constexpr int64_t WINDOW_MS = 60000;
+
 void RunOpenEndedScheduleArms(int64_t now, int64_t hourMs)
 {
-    TokenSchedule openEnded;
-    openEnded.hasValidStartTime = true;
-    openEnded.validStartTime = now;
-    TokenSchedule closed = openEnded;
-    closed.hasValidEndTime = true;
-    closed.validEndTime = now + hourMs;
+    RedemptionSchedule openEnded;
+    openEnded.hasStartTime = true;
+    openEnded.startTime = now;
+    openEnded.windowDuration = WINDOW_MS;
+    openEnded.recurrence = RedemptionRecurrence {hourMs, false, 0};
+    RedemptionSchedule closed = openEnded;
+    closed.recurrence = RedemptionRecurrence {hourMs, true, now + 2 * hourMs};
     std::string errorDesc;
-    (void)UserAuthHelper::CheckTokenSchedules({openEnded, closed}, errorDesc);
-    (void)UserAuthHelper::CheckTokenSchedules({closed, openEnded}, errorDesc);
-    (void)UserAuthHelper::TokenSchedulesToString({openEnded, closed});
+    (void)UserAuthHelper::CheckRedemptionSchedules({openEnded, closed}, errorDesc);
+    (void)UserAuthHelper::CheckRedemptionSchedules({closed, openEnded}, errorDesc);
+    (void)UserAuthHelper::RedemptionSchedulesToString({openEnded, closed});
 }
 
-// Deterministic sweep of the schedule validators: CheckRedemptionWindow and
-// CheckTokenSchedules across their boundary tables.
+// End-window legality (R <= E - S), omitted-start and negative-input rejection
+// arms, split out to keep the boundary sweep short.
+void RunScheduleEndAndNegativeArms(int64_t now, int64_t hourMs)
+{
+    auto check = [](RedemptionSchedule schedule) {
+        std::string errorDesc;
+        (void)UserAuthHelper::CheckRedemptionSchedules({schedule}, errorDesc);
+    };
+    for (int64_t eOffset : {hourMs - 1, hourMs, hourMs + 1}) {
+        RedemptionSchedule schedule = {};
+        schedule.hasStartTime = true;
+        schedule.startTime = now;
+        schedule.windowDuration = WINDOW_MS;
+        schedule.recurrence = RedemptionRecurrence {hourMs, true, now + eOffset};
+        check(schedule);
+    }
+    // omitted start: E is compared against the check-time instant; INT64_MAX E keeps
+    // it legal whatever the clock reads
+    RedemptionSchedule fromNow = {};
+    fromNow.windowDuration = WINDOW_MS;
+    fromNow.recurrence = RedemptionRecurrence {hourMs, true, INT64_MAX};
+    check(fromNow);
+    RedemptionSchedule negStart = {};
+    negStart.hasStartTime = true;
+    negStart.startTime = -1;
+    negStart.windowDuration = WINDOW_MS;
+    check(negStart);
+    RedemptionSchedule negEnd = {};
+    negEnd.hasStartTime = true;
+    negEnd.startTime = now;
+    negEnd.windowDuration = WINDOW_MS;
+    negEnd.recurrence = RedemptionRecurrence {hourMs, true, -1};
+    check(negEnd);
+}
+
 void FuzzHelperScheduleBoundaries(Parcel &parcel)
 {
     IAM_LOGI("start");
     static_cast<void>(parcel);
     constexpr int64_t hourMs = 3600000;
-    constexpr int64_t dayMs = 24LL * hourMs;
-    constexpr int64_t repeatInterval = 6 * hourMs; // 15% cap exceeds the 10min cap, so the cap is 600000
-    constexpr int64_t windowUpper = 600000;
-    constexpr int64_t spanHours = 2;
-    const RedemptionWindow windows[] = {
-        {hourMs - 1, 1},        // repeatInterval below the floor
-        {hourMs, 0},            // windowDuration zero
-        {hourMs, hourMs},      // windowDuration >= repeatInterval
-        {hourMs, hourMs - 1},  // windowDuration above the 15% upper bound
-        {repeatInterval, windowUpper},     // windowDuration exactly at the upper bound
-        {repeatInterval, windowUpper + 1}, // one past the upper bound
-        {dayMs, dayMs / 2},    // a span wider than the window can repeat
-    };
+    constexpr int64_t maxWindowDuration = 600000;
     const int64_t now = 1000000;
-    for (const RedemptionWindow &window : windows) {
-        TokenSchedule schedule;
-        schedule.hasValidStartTime = true;
-        schedule.validStartTime = now;
-        schedule.hasValidEndTime = true;
-        schedule.validEndTime = now + spanHours * hourMs;
-        schedule.windowConfig = window;
+    auto check = [](RedemptionSchedule schedule) {
         std::string errorDesc;
-        (void)UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc);
-        // repeatInterval smaller than the start..end span -> the span guard
-        TokenSchedule narrow = schedule;
-        narrow.windowConfig = RedemptionWindow {spanHours * hourMs - 1, 1};
-        (void)UserAuthHelper::CheckTokenSchedules({narrow}, errorDesc);
-    }
-    const TokenSchedule noWindow[] = {
-        {true, now, true, now - 1, {}},                 // end before start
-        {true, now, true, INT64_MAX, {}},               // end - start overflows
-        {true, now, true, now + dayMs + 1, {}},        // span past the 24h cap
-        {true, now, true, now + dayMs, {}},            // span exactly at the cap
-        {false, 0, true, now + 1, {}},                  // span from the current time
+        (void)UserAuthHelper::CheckRedemptionSchedules({schedule}, errorDesc);
     };
-    for (const TokenSchedule &schedule : noWindow) {
-        std::string errorDesc;
-        (void)UserAuthHelper::CheckTokenSchedules({schedule}, errorDesc);
+    for (int64_t w : {-1, 0, 1, 599999, 600000, 600001}) {
+        RedemptionSchedule schedule = {};
+        schedule.hasStartTime = true;
+        schedule.startTime = now;
+        schedule.windowDuration = w;
+        check(schedule);
     }
+    for (int64_t r : {hourMs - 1, hourMs}) {
+        for (int64_t w : {int64_t{539999}, int64_t{540000}, int64_t{540001}, maxWindowDuration}) {
+            RedemptionSchedule schedule = {};
+            schedule.hasStartTime = true;
+            schedule.startTime = now;
+            schedule.windowDuration = w;
+            schedule.recurrence = RedemptionRecurrence {r, false, 0};
+            check(schedule);
+        }
+    }
+    for (int64_t w : {maxWindowDuration, maxWindowDuration + 1}) {
+        RedemptionSchedule schedule = {};
+        schedule.hasStartTime = true;
+        schedule.startTime = now;
+        schedule.windowDuration = w;
+        schedule.recurrence = RedemptionRecurrence {4000000, false, 0};
+        check(schedule);
+    }
+    RunScheduleEndAndNegativeArms(now, hourMs);
     RunOpenEndedScheduleArms(now, hourMs);
     IAM_LOGI("end");
 }
@@ -334,9 +361,6 @@ void FuzzHelperUtf8Boundaries(Parcel &parcel)
     IAM_LOGI("end");
 }
 
-// CheckUserAuthType and CheckTokenScheduleAuthType over every enum member,
-// including the schedule-legal PIN/FACE/FINGERPRINT/COMPANION_DEVICE set and
-// the schedule-illegal RECOVERY_KEY/PRIVATE_PIN/CUSTOM_AUTH members.
 void FuzzHelperAuthTypeBoundaries(Parcel &parcel)
 {
     IAM_LOGI("start");
@@ -345,7 +369,7 @@ void FuzzHelperAuthTypeBoundaries(Parcel &parcel)
         COMPANION_DEVICE, CUSTOM_AUTH, ENTERPRISE_ACCOUNT, INVALID_AUTH_TYPE};
     for (int32_t authType : types) {
         (void)UserAuthHelper::CheckUserAuthType(authType);
-        (void)UserAuthHelper::CheckTokenScheduleAuthType(static_cast<AuthType>(authType));
+        (void)UserAuthHelper::CheckRedemptionScheduleAuthType(static_cast<AuthType>(authType));
     }
     IAM_LOGI("end");
 }
@@ -353,7 +377,7 @@ void FuzzHelperAuthTypeBoundaries(Parcel &parcel)
 
 IAM_FUZZ_REGISTER(FuzzHelperParamCheck);
 IAM_FUZZ_REGISTER(FuzzHelperConvertAllowableDuration);
-IAM_FUZZ_REGISTER(FuzzHelperTokenScheduleRoundTrip);
+IAM_FUZZ_REGISTER(FuzzHelperRedemptionScheduleRoundTrip);
 IAM_FUZZ_REGISTER(FuzzHelperResultCodeMaps);
 IAM_FUZZ_REGISTER(FuzzHelperCheckReuseUnlockResult);
 IAM_FUZZ_REGISTER(FuzzHelperCallerChecks);

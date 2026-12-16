@@ -68,7 +68,7 @@ USERIAM_USER_AUTH:
   TOTAL_TIME: {type: UINT32, desc: total wall-clock duration ms}
   LOCAL_TIME: {type: UINT32, desc: local processing duration ms}
   AUTH_SUCC_TIP_TIME: {type: UINT32, desc: auth succ tip duration ms}
-  EXTRA_INFO: {type: STRING, desc: key:value pairs of timing trace and token schedule times}
+  EXTRA_INFO: {type: STRING, desc: key:value pairs of timing trace and redemption schedule times}
   REQUEST_CONTEXTID: {type: UINT64, desc: request context id}
   AUTH_CONTEXTID: {type: UINT64, desc: auth context id}
 

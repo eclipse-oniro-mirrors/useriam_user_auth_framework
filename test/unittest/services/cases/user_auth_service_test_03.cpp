@@ -789,32 +789,33 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceGetAuthTokenAttrSchedule001, TestSi
 {
     UserAuthService service;
     EngUserAuthTokenPlain tokenPlain = {};
-    tokenPlain.tokenSchedules = { TokenSchedule {} };
-    tokenPlain.tokenSchedules[0].hasValidStartTime = true;
-    tokenPlain.tokenSchedules[0].validStartTime = 1000;
+    tokenPlain.tokenRedemptionSchedules = { RedemptionSchedule {} };
+    tokenPlain.tokenRedemptionSchedules[0].hasStartTime = true;
+    tokenPlain.tokenRedemptionSchedules[0].startTime = 1000;
+    tokenPlain.tokenRedemptionSchedules[0].windowDuration = 60000;
 
     Attributes regularTokenAttr;
     EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, regularTokenAttr));
-    std::vector<TokenSchedule> schedules;
-    EXPECT_FALSE(UserAuthHelper::GetTokenSchedulesAttr(regularTokenAttr, schedules));
+    std::vector<RedemptionSchedule> schedules;
+    EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(regularTokenAttr, schedules));
 
     tokenPlain.tokenType = TOKEN_TYPE_SCHEDULED_AUTH;
     Attributes scheduledTokenAttr;
     EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, scheduledTokenAttr));
-    EXPECT_TRUE(UserAuthHelper::GetTokenSchedulesAttr(scheduledTokenAttr, schedules));
+    EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(scheduledTokenAttr, schedules));
     ASSERT_EQ(schedules.size(), 1u);
-    EXPECT_TRUE(schedules[0].hasValidStartTime);
-    EXPECT_EQ(schedules[0].validStartTime, 1000);
+    EXPECT_TRUE(schedules[0].hasStartTime);
+    EXPECT_EQ(schedules[0].startTime, 1000);
 
-    tokenPlain.tokenSchedules.clear();
+    tokenPlain.tokenRedemptionSchedules.clear();
     Attributes noScheduleTokenAttr;
     EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, noScheduleTokenAttr));
 
     // the reply obeys the same count limit as the request
-    tokenPlain.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT, TokenSchedule {});
+    tokenPlain.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT, RedemptionSchedule {});
     Attributes maxTokenAttr;
     EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, maxTokenAttr));
-    tokenPlain.tokenSchedules.push_back(TokenSchedule {});
+    tokenPlain.tokenRedemptionSchedules.push_back(RedemptionSchedule {});
     Attributes oversizedTokenAttr;
     EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, oversizedTokenAttr));
 }
@@ -833,7 +834,7 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult006, TestSize.Level0)
     ipcAuthParamInner.reuseUnlockResult.isReuse = true;
     ipcAuthParamInner.reuseUnlockResult.reuseMode = AUTH_TYPE_RELEVANT;
     ipcAuthParamInner.reuseUnlockResult.reuseDuration = 5 * 60 * 1000;
-    ipcAuthParamInner.tokenSchedules.push_back(IpcTokenSchedule {});
+    ipcAuthParamInner.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
 
     auto mockHdi = MockUserAuthEngine::Holder::GetInstance().Get();
     EXPECT_NE(mockHdi, nullptr);
@@ -850,19 +851,19 @@ HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult006, TestSize.Level0)
 HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken001, TestSize.Level0)
 {
     UserAuthService service;
-    std::vector<uint8_t> scheduleToken = {};
-    scheduleToken.resize(1);
+    std::vector<uint8_t> scheduledAuthToken = {};
+    scheduledAuthToken.resize(1);
     std::vector<uint8_t> challenge = {1};
     sptr<IVerifyTokenCallback> callbackInterface(nullptr);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
 }
 
 HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken002, TestSize.Level0)
 {
     UserAuthService service;
-    constexpr size_t maxScheduleTokenSize = 1024;
+    constexpr size_t maxScheduledAuthTokenSize = 1024;
     constexpr size_t maxChallengeSize = MAX_CHALLENG_LEN;
-    std::vector<uint8_t> scheduleToken = {};
+    std::vector<uint8_t> scheduledAuthToken = {};
     std::vector<uint8_t> challenge = {1};
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
@@ -871,38 +872,38 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken002, TestSi
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
 
-    scheduleToken.resize(maxScheduleTokenSize + 1);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
+    scheduledAuthToken.resize(maxScheduledAuthTokenSize + 1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
 
-    scheduleToken.resize(1);
+    scheduledAuthToken.resize(1);
     challenge.resize(maxChallengeSize + 1);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
 
 HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken003, TestSize.Level0)
 {
     UserAuthService service;
-    std::vector<uint8_t> scheduleToken = {};
-    scheduleToken.resize(1);
+    std::vector<uint8_t> scheduledAuthToken = {};
+    scheduledAuthToken.resize(1);
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
     EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     std::vector<uint8_t> challenge = {1};
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
         CHECK_SYSTEM_APP_FAILED);
 
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
         CHECK_PERMISSION_FAILED);
     IpcCommon::DeleteAllPermission();
 
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
         CHECK_SYSTEM_APP_FAILED);
     IpcCommon::DeleteAllPermission();
 }
@@ -910,8 +911,8 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken003, TestSi
 HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken004, TestSize.Level0)
 {
     UserAuthService service;
-    std::vector<uint8_t> scheduleToken = {};
-    scheduleToken.resize(1);
+    std::vector<uint8_t> scheduledAuthToken = {};
+    scheduledAuthToken.resize(1);
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
@@ -920,11 +921,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken004, TestSi
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> challenge = {1};
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface),
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
         CAPABILITY_NOT_SUPPORTED);
 
     challenge.clear();
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduleToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
     IpcCommon::DeleteAllPermission();
 }
 

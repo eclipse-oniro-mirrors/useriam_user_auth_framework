@@ -1182,10 +1182,11 @@ void FuzzCovUserAuthNapiAuthOps(Parcel &parcel)
     param.remoteAuthParam = RemoteAuthParam();
     param.remoteAuthParam->verifierNetworkId = "fuzz-verifier";
     param.remoteAuthParam->collectorTokenId = 1U;
-    TokenSchedule schedule = {};
-    schedule.hasValidStartTime = true;
-    schedule.windowConfig = RedemptionWindow();
-    param.tokenSchedules.push_back(schedule);
+    constexpr int64_t windowMs = 60000;
+    RedemptionSchedule schedule = {};
+    schedule.hasStartTime = true;
+    schedule.windowDuration = windowMs;
+    param.tokenRedemptionSchedules.push_back(schedule);
     auto callback = std::make_shared<DummyCovAuthenticationCallback>();
 
     (void)client.BeginAuthentication(TEST_API_VERSION, param, callback);

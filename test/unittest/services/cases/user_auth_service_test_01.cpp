@@ -1296,11 +1296,10 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUser009, TestSize.Level0)
         .challenge = {1, 2, 3, 4},
         .authType = PIN,
         .authTrustLevel = ATL2,
-        .tokenSchedules = { IpcTokenSchedule {
-            .hasValidStartTime = true,
-            .validStartTime = 1000,
-            .hasValidEndTime = true,
-            .validEndTime = 2000,
+        .tokenRedemptionSchedules = { IpcRedemptionSchedule {
+            .hasStartTime = true,
+            .startTime = 1000,
+            .windowDuration = 60000,
         } },
     };
     IpcRemoteAuthParam remoteAuthParam = {

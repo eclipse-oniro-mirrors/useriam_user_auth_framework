@@ -221,32 +221,33 @@ bool FillAniAuthToken(const std::vector<uint8_t> &extraInfo, userAccessCtrl::Aut
     return true;
 }
 
-void FillAniTokenSchedule(const TokenSchedule &tokenSchedule, userAuth::TokenRedemptionSchedule &schedule)
+void FillAniRedemptionSchedule(const RedemptionSchedule &scheduleItem,
+    userAuth::RedemptionSchedule &schedule)
 {
-    if (tokenSchedule.hasValidStartTime) {
-        schedule.validStartTime = optional<int64_t>::make(tokenSchedule.validStartTime);
+    if (scheduleItem.hasStartTime) {
+        schedule.startTime = optional<int64_t>::make(scheduleItem.startTime);
     }
-    if (tokenSchedule.hasValidEndTime) {
-        schedule.validEndTime = optional<int64_t>::make(tokenSchedule.validEndTime);
-    }
-    if (tokenSchedule.windowConfig.has_value()) {
-        userAuth::RedemptionWindow window = {};
-        window.repeatInterval = tokenSchedule.windowConfig->repeatInterval;
-        window.windowDuration = tokenSchedule.windowConfig->windowDuration;
-        schedule.windowConfig = optional<userAuth::RedemptionWindow>::make(window);
+    schedule.windowDuration = scheduleItem.windowDuration;
+    if (scheduleItem.recurrence.has_value()) {
+        userAuth::RedemptionRecurrence recurrence = {};
+        recurrence.interval = scheduleItem.recurrence->interval;
+        if (scheduleItem.recurrence->hasEndTime) {
+            recurrence.endTime = optional<int64_t>::make(scheduleItem.recurrence->endTime);
+        }
+        schedule.recurrence = optional<userAuth::RedemptionRecurrence>::make(recurrence);
     }
 }
 
-bool FillAniTokenSchedules(const std::vector<uint8_t> &extraInfo,
-    std::vector<userAuth::TokenRedemptionSchedule> &schedules)
+bool FillAniRedemptionSchedules(const std::vector<uint8_t> &extraInfo,
+    std::vector<userAuth::RedemptionSchedule> &schedules)
 {
     Attributes attr(extraInfo);
-    std::vector<TokenSchedule> tokenSchedules;
-    IF_FALSE_LOGE_AND_RETURN_VAL(UserAuthHelper::GetTokenSchedulesAttr(attr, tokenSchedules), false);
-    schedules.reserve(tokenSchedules.size());
-    for (const TokenSchedule &tokenSchedule : tokenSchedules) {
-        userAuth::TokenRedemptionSchedule schedule = {};
-        FillAniTokenSchedule(tokenSchedule, schedule);
+    std::vector<RedemptionSchedule> tokenRedemptionSchedules;
+    IF_FALSE_LOGE_AND_RETURN_VAL(UserAuthHelper::GetRedemptionSchedulesAttr(attr, tokenRedemptionSchedules), false);
+    schedules.reserve(tokenRedemptionSchedules.size());
+    for (const RedemptionSchedule &scheduleItem : tokenRedemptionSchedules) {
+        userAuth::RedemptionSchedule schedule = {};
+        FillAniRedemptionSchedule(scheduleItem, schedule);
         schedules.push_back(schedule);
     }
     return true;
@@ -286,10 +287,10 @@ ResultCode VerifyAuthTokenSyncInner(array_view<uint8_t> authToken, double allowa
     int32_t tokenType = 0;
     if (verifyAttr.GetInt32Value(Attributes::ATTR_TOKEN_TYPE, tokenType) &&
         tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
-        std::vector<userAuth::TokenRedemptionSchedule> schedules;
-        IF_FALSE_LOGE_AND_RETURN_VAL(FillAniTokenSchedules(verifyAuthTokenResult.extraInfo, schedules),
+        std::vector<userAuth::RedemptionSchedule> schedules;
+        IF_FALSE_LOGE_AND_RETURN_VAL(FillAniRedemptionSchedules(verifyAuthTokenResult.extraInfo, schedules),
             ResultCode::GENERAL_ERROR);
-        authTokenOut.schedules = taihe::optional<taihe::array<userAuth::TokenRedemptionSchedule>>(
+        authTokenOut.schedules = taihe::optional<taihe::array<userAuth::RedemptionSchedule>>(
             std::in_place_t{}, taihe::copy_data_t{}, schedules.data(), schedules.size());
     }
 
@@ -342,16 +343,16 @@ userAccessCtrl::AuthToken VerifyAuthTokenSync(array_view<uint8_t> authToken, dou
     return authTokenOut;
 }
 
-ResultCode RedeemScheduledAuthTokenInner(array_view<uint8_t> scheduleToken, array_view<uint8_t> challenge,
+ResultCode RedeemScheduledAuthTokenInner(array_view<uint8_t> scheduledAuthToken, array_view<uint8_t> challenge,
     std::vector<uint8_t> &authToken)
 {
     int32_t maxWaitTime = 10000;
-    IAM_LOGI("start, scheduleToken len:%{public}zu, challenge len:%{public}zu", scheduleToken.size(),
+    IAM_LOGI("start, scheduledAuthToken len:%{public}zu, challenge len:%{public}zu", scheduledAuthToken.size(),
         challenge.size());
     std::shared_ptr<VerifyAuthTokenCallback> callback = MakeShared<VerifyAuthTokenCallback>();
     IF_FALSE_LOGE_AND_RETURN_VAL(callback != nullptr, ResultCode::GENERAL_ERROR);
 
-    std::vector<uint8_t> localToken(scheduleToken.begin(), scheduleToken.end());
+    std::vector<uint8_t> localToken(scheduledAuthToken.begin(), scheduledAuthToken.end());
     if (!CheckAuthTokenLen(localToken)) {
         return ResultCode::INVALID_PARAMETERS;
     }
@@ -392,10 +393,10 @@ userAccessCtrl::AuthToken verifyAuthTokenSync(array_view<uint8_t> authToken, dou
     return UserAuth::VerifyAuthTokenSync(authToken, allowableDuration);
 }
 
-array<uint8_t> redeemScheduledAuthToken(array_view<uint8_t> challenge, array_view<uint8_t> scheduleToken)
+array<uint8_t> redeemScheduledAuthToken(array_view<uint8_t> challenge, array_view<uint8_t> scheduledAuthToken)
 {
     std::vector<uint8_t> authToken;
-    UserAuth::ResultCode ret = UserAuth::RedeemScheduledAuthTokenInner(scheduleToken, challenge, authToken);
+    UserAuth::ResultCode ret = UserAuth::RedeemScheduledAuthTokenInner(scheduledAuthToken, challenge, authToken);
     if (ret != UserAuth::ResultCode::SUCCESS) {
         UserAuth::ThrowBusinessError(ret, true);
         return array<uint8_t>(nullptr, 0);
@@ -404,5 +405,5 @@ array<uint8_t> redeemScheduledAuthToken(array_view<uint8_t> challenge, array_vie
 }
 } // namespace
 TH_EXPORT_CPP_API_verifyAuthTokenSync(verifyAuthTokenSync);
-TH_EXPORT_CPP_API_verifyAuthToken(verifyAuthTokenSync);
+TH_EXPORT_CPP_API_verifyAuthTokenImpl(verifyAuthTokenSync);
 TH_EXPORT_CPP_API_redeemScheduledAuthToken(redeemScheduledAuthToken);

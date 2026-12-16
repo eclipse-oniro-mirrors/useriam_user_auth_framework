@@ -59,7 +59,7 @@ public:
     MockUserAuthEngine()
     {
         ON_CALL(*this, GetLatestEnrollmentTime).WillByDefault(::testing::Return(CAPABILITY_NOT_SUPPORTED));
-        ON_CALL(*this, RedeemScheduleToken).WillByDefault(::testing::Return(CAPABILITY_NOT_SUPPORTED));
+        ON_CALL(*this, RedeemScheduledAuthToken).WillByDefault(::testing::Return(CAPABILITY_NOT_SUPPORTED));
         ON_CALL(*this, SetUserConfigParam).WillByDefault(::testing::Return(CAPABILITY_NOT_SUPPORTED));
         ON_CALL(*this, GetUserConfigParam).WillByDefault(::testing::Return(CAPABILITY_NOT_SUPPORTED));
         ON_CALL(*this, SetGlobalConfigParam).WillByDefault([](const EngGlobalConfigParam &param) {
@@ -128,7 +128,7 @@ public:
     MOCK_METHOD5(VerifyAuthToken, int32_t(int32_t userId, const std::vector<uint8_t> &tokenIn,
         uint64_t allowableDuration, EngUserAuthTokenPlain &tokenPlainOut,
         EngUserAuthTokenExtraInfo &extraInfoOut));
-    MOCK_METHOD2(RedeemScheduleToken, int32_t(const EngRedeemTokenInput &input,
+    MOCK_METHOD2(RedeemScheduledAuthToken, int32_t(const EngRedeemTokenInput &input,
         std::vector<uint8_t> &authTokenOut));
     MOCK_METHOD1(RegisterMessageCallback, int32_t(const sptr<IMessageCallback> &messageCallback));
     MOCK_METHOD4(GetValidSolution, int32_t(int32_t userId, const std::vector<int32_t> &authTypes,

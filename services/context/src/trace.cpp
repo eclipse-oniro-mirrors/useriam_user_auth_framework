@@ -114,14 +114,13 @@ void CopyOptionalValue(const std::optional<T> &src, T &dst)
     }
 }
 
-// Fixed four-tuple "[start,end,repeatInterval,windowDuration]", "-" marks an absent slot.
-std::string ScheduleSlots(const TokenSchedule &schedule)
+std::string ScheduleSlots(const RedemptionSchedule &schedule)
 {
-    std::string slots = "[" + (schedule.hasValidStartTime ? std::to_string(schedule.validStartTime) : "-") + "," +
-        (schedule.hasValidEndTime ? std::to_string(schedule.validEndTime) : "-");
-    if (schedule.windowConfig.has_value()) {
-        slots += "," + std::to_string(schedule.windowConfig->repeatInterval) + "," +
-            std::to_string(schedule.windowConfig->windowDuration);
+    std::string slots = "[" + (schedule.hasStartTime ? std::to_string(schedule.startTime) : "-") + "," +
+        std::to_string(schedule.windowDuration);
+    if (schedule.recurrence.has_value()) {
+        slots += "," + std::to_string(schedule.recurrence->interval) + "," +
+            (schedule.recurrence->hasEndTime ? std::to_string(schedule.recurrence->endTime) : "-");
     } else {
         slots += ",-,-";
     }
@@ -137,9 +136,9 @@ void Trace::BuildExtraInfo(const ContextCallbackNotifyListener::MetaData &metaDa
     if (!timingTrace.empty()) {
         oss << ";timeTrace:" << timingTrace;
     }
-    if (!metaData.tokenSchedules.empty()) {
-        oss << ";tokenSchedules:";
-        for (const TokenSchedule &schedule : metaData.tokenSchedules) {
+    if (!metaData.tokenRedemptionSchedules.empty()) {
+        oss << ";tokenRedemptionSchedules:";
+        for (const RedemptionSchedule &schedule : metaData.tokenRedemptionSchedules) {
             oss << " " << ScheduleSlots(schedule);
         }
     }

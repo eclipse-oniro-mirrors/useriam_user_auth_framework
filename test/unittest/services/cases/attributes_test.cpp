@@ -1009,7 +1009,7 @@ HWTEST_F(AttributesTest, SetAndGetAllScalarTypesRoundTrip, TestSize.Level0)
     EXPECT_TRUE(attr.SetUint16Value(Attributes::ATTR_CREDENTIAL_COUNT, 16));
     EXPECT_TRUE(attr.SetUint8Value(Attributes::ATTR_PIN_SUB_TYPE, 8));
     EXPECT_TRUE(attr.SetInt32Value(Attributes::ATTR_USER_ID, -100));
-    EXPECT_TRUE(attr.SetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, -64));
+    EXPECT_TRUE(attr.SetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_START_TIME, -64));
     EXPECT_TRUE(attr.SetStringValue(Attributes::ATTR_CALLER_NAME, "pkg"));
 
     bool b = false;
@@ -1031,7 +1031,7 @@ HWTEST_F(AttributesTest, SetAndGetAllScalarTypesRoundTrip, TestSize.Level0)
     EXPECT_TRUE(attr.GetInt32Value(Attributes::ATTR_USER_ID, i32));
     EXPECT_EQ(i32, -100);
     int64_t i64 = 0;
-    EXPECT_TRUE(attr.GetInt64Value(Attributes::ATTR_TOKEN_SCHEDULE_VALID_START, i64));
+    EXPECT_TRUE(attr.GetInt64Value(Attributes::ATTR_REDEMPTION_SCHEDULE_START_TIME, i64));
     EXPECT_EQ(i64, -64);
     std::string s;
     EXPECT_TRUE(attr.GetStringValue(Attributes::ATTR_CALLER_NAME, s));
@@ -1110,10 +1110,10 @@ HWTEST_F(AttributesTest, SetAndGetAttributesArrayValueRoundTrip, TestSize.Level0
     array.push_back(Attributes(item1.Serialize()));
 
     Attributes outer;
-    EXPECT_TRUE(outer.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, array));
+    EXPECT_TRUE(outer.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, array));
 
     std::vector<Attributes> decoded;
-    EXPECT_TRUE(outer.GetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, decoded));
+    EXPECT_TRUE(outer.GetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, decoded));
     ASSERT_EQ(decoded.size(), 2U);
     uint64_t v0 = 0;
     EXPECT_TRUE(decoded[0].GetUint64Value(Attributes::ATTR_CREDENTIAL_ID, v0));
@@ -1131,16 +1131,16 @@ HWTEST_F(AttributesTest, SetAttributesArrayValueWithEmptyImplItemFails, TestSize
     array.push_back(std::move(item));
 
     Attributes outer;
-    EXPECT_FALSE(outer.SetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, array));
+    EXPECT_FALSE(outer.SetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, array));
 }
 
 HWTEST_F(AttributesTest, GetAttributesArrayValueWithTruncatedBodyFails, TestSize.Level0)
 {
     // length prefix announces 8 bytes but the body holds only 1
     Attributes outer;
-    ASSERT_TRUE(outer.SetUint8ArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, {8, 0, 0, 0, 42}));
+    ASSERT_TRUE(outer.SetUint8ArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, {8, 0, 0, 0, 42}));
     std::vector<Attributes> decoded;
-    EXPECT_FALSE(outer.GetAttributesArrayValue(Attributes::ATTR_TOKEN_SCHEDULES, decoded));
+    EXPECT_FALSE(outer.GetAttributesArrayValue(Attributes::ATTR_REDEMPTION_SCHEDULES, decoded));
     EXPECT_TRUE(decoded.empty());
 }
 

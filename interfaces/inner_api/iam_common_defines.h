@@ -273,7 +273,7 @@ enum ResultCode : int32_t {
     DEVICE_CAPABILITY_NOT_SUPPORT = 1009,
     /** The result is fail, because env is not trusted. */
     NOT_TRUSTED_ENV = 1010,
-    /** The result is fail, because current time is not in a schedule window. */
+    /** The result is fail, because current time is not in a redemption window. */
     AUTH_TOKEN_NOT_IN_WINDOW = 1011,
     /** The result is fail, because the credential bound to the token is invalid. */
     AUTH_TOKEN_CREDENTIAL_INVALID = 1012,
@@ -304,7 +304,7 @@ enum AuthIntent : int32_t {
 /**
  * @brief Maximum number of schedules one scheduled auth token may declare.
  */
-constexpr size_t MAX_TOKEN_SCHEDULE_COUNT = 5;
+constexpr size_t MAX_REDEMPTION_SCHEDULE_COUNT = 5;
 
 /**
  * @brief allowableDuration sentinel for verifyAuthToken: no time limit.
@@ -313,32 +313,40 @@ constexpr size_t MAX_TOKEN_SCHEDULE_COUNT = 5;
 constexpr uint64_t INFINITE_DURATION = UINT64_MAX;
 
 /**
- * @brief Repeated windows in which a scheduled auth token can be redeemed.
+ * @brief Rule for recurring redemption windows. Each new window opens one interval after
+ * the start of the preceding window.
  */
-struct RedemptionWindow {
-    /** Duration in milliseconds; must not be less than 3600000 (1 hour). */
-    int64_t repeatInterval {0};
-    /** Duration of each window: in (0, repeatInterval) and not greater than min(600000, 15% of repeatInterval). */
-    int64_t windowDuration {0};
+struct RedemptionRecurrence {
+    /** Interval R between the start times of consecutive windows; must not be less than
+     * 3600000 (1 hour) and, when an end time is declared, must not exceed E - S. */
+    int64_t interval {0};
+    /** false = windows repeat indefinitely. */
+    bool hasEndTime {false};
+    /** Exclusive cutoff E for redemption, local wall-clock ms; valid only when hasEndTime.
+     * Must satisfy R <= E - S. */
+    int64_t endTime {0};
 };
 
 /**
  * @brief One schedule declared by a scheduled auth token.
- * Start and end use local wall-clock milliseconds (Unix time in milliseconds plus the local UTC offset).
- * Schedules may overlap and appear in any order. Any entry may omit its end time; an omitted end
- * time means no deadline for that entry.
+ * All times are local wall-clock milliseconds (Unix epoch milliseconds plus the local UTC
+ * offset), matching the value the engine freezes when the token is issued.
+ * Schedules may overlap and appear in any order. The n-th window (n = 0, 1, ...) of a
+ * recurring schedule opens at A = S + n * R and closes at min(A + W, E) when an end time
+ * is declared; only windows with A < E are redeemable. A non-recurring schedule opens
+ * exactly one window [S, S + W).
  */
-struct TokenSchedule {
-    /** false = schedule starts at issuance. */
-    bool hasValidStartTime {false};
-    /** Start time S, local wall-clock ms; valid only when hasValidStartTime. */
-    int64_t validStartTime {0};
-    /** false = no time limit. */
-    bool hasValidEndTime {false};
-    /** End time (exclusive) E, local wall-clock ms; valid only when hasValidEndTime. */
-    int64_t validEndTime {0};
-    /** Nullopt = [S, E) is a single window; E - S must not exceed 86400000 (24 hours). */
-    std::optional<RedemptionWindow> windowConfig;
+struct RedemptionSchedule {
+    /** false = the first window starts when the token is issued. */
+    bool hasStartTime {false};
+    /** Start S of the first window, local wall-clock ms; valid only when hasStartTime and
+     * must not be negative. */
+    int64_t startTime {0};
+    /** Duration W of each window, in [1, 600000] ms; must not exceed floor(15% of R)
+     * when a recurrence is declared. */
+    int64_t windowDuration {0};
+    /** Nullopt = the window opens only once. */
+    std::optional<RedemptionRecurrence> recurrence;
 };
 
 /**

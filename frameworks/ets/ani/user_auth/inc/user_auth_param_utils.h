@@ -67,7 +67,7 @@ private:
         AuthParamInner &authParamInner);
     static UserAuthResultCode InitAdditionalInfo(userAuth::AuthParam const &authParam,
         AuthParamInner &authParamInner);
-    static UserAuthResultCode InitScheduledAuthTokenOptions(userAuth::AuthParam const &authParam,
+    static UserAuthResultCode InitTokenRedemptionSchedules(userAuth::AuthParam const &authParam,
         AuthParamInner &authParamInner);
     static UserAuthResultCode InitTitle(userAuth::WidgetParam const &widgetParam,
         SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt);

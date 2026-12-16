@@ -147,7 +147,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidget_004, TestSize.Level0)
     IpcCommon::DeleteAllPermission();
 }
 
-HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidgetTokenSchedule001, TestSize.Level0)
+HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidgetRedemptionSchedule001, TestSize.Level0)
 {
     UserAuthService service;
     int32_t apiVersion = 10;
@@ -155,11 +155,10 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidgetTokenSchedule001, TestSiz
     std::vector<int32_t> authTypes = {FACE};
     IpcAuthParamInner authParam;
     InitIpcAuthParamInner(authParam, challenge, authTypes, ATL2);
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
+    authParam.tokenRedemptionSchedules = { IpcRedemptionSchedule {
+        .hasStartTime = true,
+        .startTime = 1000,
+        .windowDuration = 60000,
     } };
     IpcWidgetParamInner widgetParam;
     InitIpcWidgetParamInner(widgetParam, "使用密码验证", "", WindowModeType::FULLSCREEN);
@@ -181,7 +180,7 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthWidgetTokenSchedule001, TestSiz
     EXPECT_EQ(ret, CHECK_SYSTEM_APP_FAILED);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
 
-    // system caller: widget auth does not consume token schedule, reject instead of silently ignoring it
+    // system caller: widget auth does not consume redemption schedule, reject instead of silently ignoring it
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     EXPECT_CALL(*testCallback, OnResult(_, _))
         .WillOnce([](int32_t result, const std::vector<uint8_t> &extraInfo) {
@@ -261,9 +260,9 @@ namespace {
 // one terminal result per case: four system-gate rejections, then two authTypes
 // rejections, then a schedule rejection
 constexpr int kSystemOnlyParamResultCount = 7;
-// arbitrary timestamps; the end not being after the start keeps the schedule malformed
+// window duration over the 10min cap keeps the schedule malformed
 constexpr int64_t kScheduleTestStartTime = 2000;
-constexpr int64_t kScheduleTestEndTime = 1000;
+constexpr int64_t kScheduleTestWindowDurationMs = 600001;
 
 void ExpectAuthUserSystemOnlyParamResults(const sptr<MockUserAuthCallback> &testCallback)
 {
@@ -316,11 +315,10 @@ void SetAllSystemOnlyAuthParams(IpcAuthParamInner &authParam)
     authParam.additionalInfo = "display text";
     authParam.isUserIdSpecified = true;
     authParam.authIntent = static_cast<int32_t>(AuthIntent::QUESTION_AUTH);
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = kScheduleTestStartTime,
-        .hasValidEndTime = true,
-        .validEndTime = kScheduleTestEndTime,
+    authParam.tokenRedemptionSchedules = { IpcRedemptionSchedule {
+        .hasStartTime = true,
+        .startTime = kScheduleTestStartTime,
+        .windowDuration = kScheduleTestWindowDurationMs,
     } };
 }
 } // namespace
@@ -428,11 +426,10 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceAuthUserRemoteAuthParam001, TestSiz
     // system caller: remoteAuthOptions passes the gate and runs into the
     // schedule+remote combination check (a valid schedule keeps it self-contained)
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
-    authParam.tokenSchedules = { IpcTokenSchedule {
-        .hasValidStartTime = true,
-        .validStartTime = 1000,
-        .hasValidEndTime = true,
-        .validEndTime = 2000,
+    authParam.tokenRedemptionSchedules = { IpcRedemptionSchedule {
+        .hasStartTime = true,
+        .startTime = 1000,
+        .windowDuration = 60000,
     } };
     ret = service.AuthUser(authParam, remoteAuthParam, callbackInterface, contextId);
     EXPECT_EQ(ret, INVALID_PARAMETERS);

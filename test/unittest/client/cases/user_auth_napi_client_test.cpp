@@ -412,35 +412,36 @@ HWTEST_F(UserAuthNapiClientTest, InitIpcRemoteAuthParamFlagMatrix, TestSize.Leve
     EXPECT_FALSE(ipc.isHasCollectorTokenId);
 }
 
-HWTEST_F(UserAuthNapiClientTest, InitIpcAuthParamCarriesTokenSchedules, TestSize.Level0)
+HWTEST_F(UserAuthNapiClientTest, InitIpcAuthParamCarriesRedemptionSchedules, TestSize.Level0)
 {
     AuthParamInner param = MinimalAuthParam();
-    TokenSchedule withWindow = {};
-    withWindow.hasValidStartTime = true;
-    withWindow.validStartTime = 100;
-    withWindow.hasValidEndTime = true;
-    withWindow.validEndTime = 200;
-    RedemptionWindow window = {};
-    window.repeatInterval = 300;
-    window.windowDuration = 40;
-    withWindow.windowConfig = window;
-    TokenSchedule plain = {};
-    plain.hasValidStartTime = true;
-    plain.validStartTime = 5;
-    param.tokenSchedules = {withWindow, plain};
+    RedemptionSchedule recurring = {};
+    recurring.hasStartTime = true;
+    recurring.startTime = 100;
+    recurring.windowDuration = 40;
+    recurring.recurrence = RedemptionRecurrence {300, true, 900};
+    RedemptionSchedule plain = {};
+    plain.hasStartTime = false;
+    plain.startTime = -1;
+    plain.windowDuration = 40;
+    param.tokenRedemptionSchedules = {recurring, plain};
     param.remoteTokenId = 7;
     param.additionalInfo = "extra";
 
     IpcAuthParamInner ipc = {};
     UserAuthNapiClientImpl::GetInstance().InitIpcAuthParam(param, ipc);
-    ASSERT_EQ(ipc.tokenSchedules.size(), 2u);
-    EXPECT_TRUE(ipc.tokenSchedules[0].hasValidStartTime);
-    EXPECT_EQ(ipc.tokenSchedules[0].validStartTime, 100);
-    EXPECT_TRUE(ipc.tokenSchedules[0].hasWindowConfig);
-    EXPECT_EQ(ipc.tokenSchedules[0].repeatInterval, 300);
-    EXPECT_EQ(ipc.tokenSchedules[0].windowDuration, 40);
-    EXPECT_FALSE(ipc.tokenSchedules[1].hasWindowConfig);
-    EXPECT_EQ(ipc.tokenSchedules[1].repeatInterval, 0);
+    ASSERT_EQ(ipc.tokenRedemptionSchedules.size(), 2u);
+    EXPECT_TRUE(ipc.tokenRedemptionSchedules[0].hasStartTime);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[0].startTime, 100);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[0].windowDuration, 40);
+    EXPECT_TRUE(ipc.tokenRedemptionSchedules[0].hasRecurrence);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[0].recurrenceInterval, 300);
+    EXPECT_TRUE(ipc.tokenRedemptionSchedules[0].hasRecurrenceEndTime);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[0].recurrenceEndTime, 900);
+    EXPECT_FALSE(ipc.tokenRedemptionSchedules[1].hasStartTime);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[1].startTime, 0);
+    EXPECT_FALSE(ipc.tokenRedemptionSchedules[1].hasRecurrence);
+    EXPECT_EQ(ipc.tokenRedemptionSchedules[1].windowDuration, 40);
     EXPECT_TRUE(ipc.isHasRemoteTokenId);
     EXPECT_EQ(ipc.remoteTokenId, 7u);
     EXPECT_TRUE(ipc.hasAdditionalInfo);

@@ -65,11 +65,11 @@ void UserAccessCtrlClientImpl::VerifyAuthToken(const std::vector<uint8_t> &token
 }
 
 void UserAccessCtrlClientImpl::RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
-    const std::vector<uint8_t> &scheduleToken,
+    const std::vector<uint8_t> &scheduledAuthToken,
     const std::shared_ptr<VerifyTokenCallback> &callback)
 {
-    IAM_LOGI("start, challenge size:%{public}zu, scheduleToken size:%{public}zu", challenge.size(),
-        scheduleToken.size());
+    IAM_LOGI("start, challenge size:%{public}zu, scheduledAuthToken size:%{public}zu", challenge.size(),
+        scheduledAuthToken.size());
     if (!callback) {
         IAM_LOGE("user access ctrl client callback is nullptr");
         return;
@@ -89,7 +89,7 @@ void UserAccessCtrlClientImpl::RedeemScheduledAuthToken(const std::vector<uint8_
         callback->OnResult(GENERAL_ERROR, extraInfo);
         return;
     }
-    int32_t ret = proxy->RedeemScheduledAuthToken(challenge, scheduleToken, wrapper);
+    int32_t ret = proxy->RedeemScheduledAuthToken(challenge, scheduledAuthToken, wrapper);
     if (ret != SUCCESS) {
         IAM_LOGE("RedeemScheduledAuthToken ipc fail, ret:%{public}d", ret);
         wrapper->OnVerifyTokenResult(ret, {});

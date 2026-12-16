@@ -55,11 +55,11 @@ namespace {
     const std::string REMOTE_PARAM_COLLECTOR_NETWORK_ID = "collectorNetworkId";
     const std::string REMOTE_PARAM_COLLECTOR_TOKEN_ID = "collectorTokenId";
     const std::string AUTH_PARAM_ADDITIONAL_INFO = "additionalInfo";
-    const std::string AUTH_PARAM_SCHEDULED_AUTH_TOKEN_OPTIONS = "scheduledAuthTokenOptions";
-    const std::string SCHEDULE_PARAM_VALID_START_TIME = "validStartTime";
-    const std::string SCHEDULE_PARAM_VALID_END_TIME = "validEndTime";
-    const std::string SCHEDULE_PARAM_WINDOW_CONFIG = "windowConfig";
-    const std::string SCHEDULE_PARAM_REPEAT_INTERVAL = "repeatInterval";
+    const std::string AUTH_PARAM_TOKEN_REDEMPTION_SCHEDULES = "tokenRedemptionSchedules";
+    const std::string SCHEDULE_PARAM_START_TIME = "startTime";
+    const std::string SCHEDULE_PARAM_END_TIME = "endTime";
+    const std::string SCHEDULE_PARAM_RECURRENCE = "recurrence";
+    const std::string SCHEDULE_PARAM_INTERVAL = "interval";
     const std::string SCHEDULE_PARAM_WINDOW_DURATION = "windowDuration";
     const std::string WIDGET_PARAM_TITLE = "title";
     const std::string WIDGET_PARAM_NAVIBTNTEXT = "navigationButtonText";
@@ -430,7 +430,7 @@ UserAuthResultCode UserAuthParamUtils::InitOptionalAuthParam(napi_env env, napi_
         IAM_LOGE("ProcessAdditionalInfo fail:%{public}d", errorCode);
         return errorCode;
     }
-    return ProcessScheduledAuthTokenOptions(env, value, authParam);
+    return ProcessTokenRedemptionSchedules(env, value, authParam);
 }
 
 UserAuthResultCode UserAuthParamUtils::ProcessReuseUnlockResult(napi_env env, napi_value value,
@@ -773,7 +773,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteAuthOptions(napi_env env, na
     }
     if (contract_ == AuthApiContract::USER_AUTH_INSTANCE) {
         IAM_LOGE("remoteAuthOptions is not supported by getUserAuthInstance");
-        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported.";
+        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported by getUserAuthInstance.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
     if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {
@@ -861,117 +861,126 @@ UserAuthResultCode UserAuthParamUtils::ReadOptionalInt64Field(napi_env env, napi
     if (IsUndefined(env, fieldValue)) {
         return UserAuthResultCode::SUCCESS;
     }
+    if (IsNull(env, fieldValue)) {
+        IAM_LOGE("%{public}s is null", propertyName.c_str());
+        std::string msgStr = "Parameter error. The value of \"" + propertyName + "\" must be number.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
     UserAuthResultCode errorCode = ReadInt64Field(env, fieldValue, propertyName, out, ParamVerifyFailedCode());
     hasValue = errorCode == UserAuthResultCode::SUCCESS;
     return errorCode;
 }
 
-UserAuthResultCode UserAuthParamUtils::ReadRedemptionWindow(napi_env env, napi_value scheduleValue,
-    std::optional<RedemptionWindow> &windowConfig)
+UserAuthResultCode UserAuthParamUtils::ReadRedemptionRecurrence(napi_env env, napi_value scheduleValue,
+    std::optional<RedemptionRecurrence> &recurrence)
 {
-    if (!UserAuthNapiHelper::HasNamedProperty(env, scheduleValue, SCHEDULE_PARAM_WINDOW_CONFIG)) {
+    if (!UserAuthNapiHelper::HasNamedProperty(env, scheduleValue, SCHEDULE_PARAM_RECURRENCE)) {
         return UserAuthResultCode::SUCCESS;
     }
-    napi_value windowConfigValue = UserAuthNapiHelper::GetNamedProperty(env, scheduleValue,
-        SCHEDULE_PARAM_WINDOW_CONFIG);
-    if (IsUndefined(env, windowConfigValue)) {
+    napi_value recurrenceValue = UserAuthNapiHelper::GetNamedProperty(env, scheduleValue,
+        SCHEDULE_PARAM_RECURRENCE);
+    if (IsUndefined(env, recurrenceValue)) {
         return UserAuthResultCode::SUCCESS;
     }
-    napi_status ret = UserAuthNapiHelper::CheckNapiType(env, windowConfigValue, napi_object);
-    if (ret != napi_ok) {
-        IAM_LOGE("CheckNapiType fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"windowConfig\" must be RedemptionWindow.";
+    if (IsNull(env, recurrenceValue)) {
+        IAM_LOGE("recurrence is null");
+        std::string msgStr = "Parameter error. The type of \"recurrence\" must be RedemptionRecurrence.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    RedemptionWindow window = {};
-    UserAuthResultCode errorCode = ReadMandatoryInt64Field(env, windowConfigValue,
-        SCHEDULE_PARAM_REPEAT_INTERVAL, window.repeatInterval);
+    bool recurrenceIsArray = false;
+    napi_is_array(env, recurrenceValue, &recurrenceIsArray);
+    if (recurrenceIsArray || UserAuthNapiHelper::CheckNapiType(env, recurrenceValue, napi_object) != napi_ok) {
+        IAM_LOGE("recurrence is not an object");
+        std::string msgStr = "Parameter error. The type of \"recurrence\" must be RedemptionRecurrence.";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
+    }
+    RedemptionRecurrence parsedRecurrence = {};
+    UserAuthResultCode errorCode = ReadMandatoryInt64Field(env, recurrenceValue,
+        SCHEDULE_PARAM_INTERVAL, parsedRecurrence.interval);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    errorCode = ReadMandatoryInt64Field(env, windowConfigValue, SCHEDULE_PARAM_WINDOW_DURATION,
-        window.windowDuration);
+    errorCode = ReadOptionalInt64Field(env, recurrenceValue, SCHEDULE_PARAM_END_TIME,
+        parsedRecurrence.hasEndTime, parsedRecurrence.endTime);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    windowConfig = window;
+    recurrence = parsedRecurrence;
     return UserAuthResultCode::SUCCESS;
 }
 
-UserAuthResultCode UserAuthParamUtils::ReadTokenScheduleItem(napi_env env, napi_value scheduleItem,
-    uint32_t index, TokenSchedule &schedule)
+UserAuthResultCode UserAuthParamUtils::ReadRedemptionScheduleItem(napi_env env, napi_value scheduleItem,
+    uint32_t index, RedemptionSchedule &schedule)
 {
     bool itemIsArray = false;
     napi_is_array(env, scheduleItem, &itemIsArray);
     if (itemIsArray || UserAuthNapiHelper::CheckNapiType(env, scheduleItem, napi_object) != napi_ok) {
-        IAM_LOGE("scheduledAuthTokenOptions[%{public}u] is not an object", index);
-        std::string msgStr = "Parameter error. The type of \"scheduledAuthTokenOptions[" + std::to_string(index) +
-            "]\" must be TokenRedemptionSchedule.";
+        IAM_LOGE("tokenRedemptionSchedules[%{public}u] is not an object", index);
+        std::string msgStr = "Parameter error. The type of \"tokenRedemptionSchedules[" + std::to_string(index) +
+            "]\" must be RedemptionSchedule.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
-    UserAuthResultCode errorCode = ReadRedemptionWindow(env, scheduleItem, schedule.windowConfig);
+    UserAuthResultCode errorCode = ReadOptionalInt64Field(env, scheduleItem, SCHEDULE_PARAM_START_TIME,
+        schedule.hasStartTime, schedule.startTime);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    errorCode = ReadOptionalInt64Field(env, scheduleItem, SCHEDULE_PARAM_VALID_START_TIME,
-        schedule.hasValidStartTime, schedule.validStartTime);
+    errorCode = ReadMandatoryInt64Field(env, scheduleItem, SCHEDULE_PARAM_WINDOW_DURATION,
+        schedule.windowDuration);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
-    errorCode = ReadOptionalInt64Field(env, scheduleItem, SCHEDULE_PARAM_VALID_END_TIME,
-        schedule.hasValidEndTime, schedule.validEndTime);
-    if (errorCode != UserAuthResultCode::SUCCESS) {
-        return errorCode;
-    }
-    return UserAuthResultCode::SUCCESS;
+    return ReadRedemptionRecurrence(env, scheduleItem, schedule.recurrence);
 }
 
-UserAuthResultCode UserAuthParamUtils::ProcessScheduledAuthTokenOptions(napi_env env, napi_value value,
+UserAuthResultCode UserAuthParamUtils::ProcessTokenRedemptionSchedules(napi_env env, napi_value value,
     AuthParamInner &authParam)
 {
-    if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_SCHEDULED_AUTH_TOKEN_OPTIONS)) {
+    if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_TOKEN_REDEMPTION_SCHEDULES)) {
         return UserAuthResultCode::SUCCESS;
     }
     napi_value scheduleValue = UserAuthNapiHelper::GetNamedProperty(env, value,
-        AUTH_PARAM_SCHEDULED_AUTH_TOKEN_OPTIONS);
+        AUTH_PARAM_TOKEN_REDEMPTION_SCHEDULES);
     if (IsUndefined(env, scheduleValue)) {
-        IAM_LOGI("scheduledAuthTokenOptions is undefined");
+        IAM_LOGI("tokenRedemptionSchedules is undefined");
         return UserAuthResultCode::SUCCESS;
     }
     if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {
-        IAM_LOGE("scheduledAuthTokenOptions is not supported by queryReusableAuthResult");
-        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is not supported by"
+        IAM_LOGE("tokenRedemptionSchedules is not supported by queryReusableAuthResult");
+        std::string msgStr = "Parameter error. \"tokenRedemptionSchedules\" is not supported by"
             " queryReusableAuthResult.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     if (contract_ == AuthApiContract::USER_AUTH_INSTANCE) {
-        IAM_LOGE("scheduledAuthTokenOptions is not supported by getUserAuthInstance");
-        std::string msgStr = "Parameter error. \"scheduledAuthTokenOptions\" is not supported.";
+        IAM_LOGE("tokenRedemptionSchedules is not supported by getUserAuthInstance");
+        std::string msgStr = "Parameter error. \"tokenRedemptionSchedules\" is not supported by"
+            " getUserAuthInstance.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
-    std::vector<TokenSchedule> schedules;
+    std::vector<RedemptionSchedule> schedules;
     UserAuthResultCode errorCode = ReadSchedulesFromArray(env, scheduleValue, schedules);
     if (errorCode != UserAuthResultCode::SUCCESS) {
         return errorCode;
     }
     std::string errorDesc;
-    if (UserAuthHelper::CheckTokenSchedules(schedules, errorDesc) != SUCCESS) {
+    if (UserAuthHelper::CheckRedemptionSchedules(schedules, errorDesc) != SUCCESS) {
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), errorDesc);
     }
-    authParam.tokenSchedules = schedules;
-    IAM_LOGI("Init scheduledAuthTokenOptions: %{public}s", UserAuthHelper::TokenSchedulesToString(schedules).c_str());
+    authParam.tokenRedemptionSchedules = schedules;
+    IAM_LOGI("Init tokenRedemptionSchedules: %{public}s",
+        UserAuthHelper::RedemptionSchedulesToString(schedules).c_str());
     return UserAuthResultCode::SUCCESS;
 }
 
 UserAuthResultCode UserAuthParamUtils::ReadSchedulesFromArray(napi_env env, napi_value scheduleValue,
-    std::vector<TokenSchedule> &schedules)
+    std::vector<RedemptionSchedule> &schedules)
 {
     bool isArray = false;
     napi_status ret = napi_is_array(env, scheduleValue, &isArray);
     if (ret != napi_ok || !isArray) {
-        IAM_LOGE("scheduledAuthTokenOptions is not an array");
+        IAM_LOGE("tokenRedemptionSchedules is not an array");
         std::string msgStr =
-            "Parameter error. The type of \"scheduledAuthTokenOptions\" must be an array of TokenRedemptionSchedule.";
+            "Parameter error. The type of \"tokenRedemptionSchedules\" must be an array of RedemptionSchedule.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     uint32_t length = 0;
@@ -979,11 +988,11 @@ UserAuthResultCode UserAuthParamUtils::ReadSchedulesFromArray(napi_env env, napi
     if (ret != napi_ok) {
         IAM_LOGE("napi_get_array_length fail:%{public}d", ret);
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::GENERAL_ERROR,
-            "Failed to read \"scheduledAuthTokenOptions\".");
+            "Failed to read \"tokenRedemptionSchedules\".");
     }
     std::string errorDesc;
-    if (UserAuthHelper::CheckTokenScheduleCount(length, errorDesc) != SUCCESS) {
-        IAM_LOGE("scheduledAuthTokenOptions count is invalid, count:%{public}u", length);
+    if (UserAuthHelper::CheckRedemptionScheduleCount(length, errorDesc) != SUCCESS) {
+        IAM_LOGE("tokenRedemptionSchedules count is invalid, count:%{public}u", length);
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), errorDesc);
     }
     schedules.reserve(length);
@@ -993,10 +1002,10 @@ UserAuthResultCode UserAuthParamUtils::ReadSchedulesFromArray(napi_env env, napi
         if (ret != napi_ok || scheduleItem == nullptr) {
             IAM_LOGE("napi_get_element fail:%{public}d, index:%{public}u", ret, i);
             return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::GENERAL_ERROR,
-                "Failed to read \"scheduledAuthTokenOptions\".");
+                "Failed to read \"tokenRedemptionSchedules\".");
         }
-        TokenSchedule schedule = {};
-        UserAuthResultCode errorCode = ReadTokenScheduleItem(env, scheduleItem, i, schedule);
+        RedemptionSchedule schedule = {};
+        UserAuthResultCode errorCode = ReadRedemptionScheduleItem(env, scheduleItem, i, schedule);
         if (errorCode != UserAuthResultCode::SUCCESS) {
             return errorCode;
         }

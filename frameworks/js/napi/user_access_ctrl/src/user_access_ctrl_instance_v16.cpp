@@ -72,7 +72,7 @@ bool ParseVerifyAuthTokenParams(napi_env env, const napi_value *argv, std::vecto
     return true;
 }
 bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
-    std::vector<uint8_t> &challenge, std::vector<uint8_t> &scheduleToken)
+    std::vector<uint8_t> &challenge, std::vector<uint8_t> &scheduledAuthToken)
 {
     napi_status challengeStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM0],
         UserAuth::MAX_CHALLENG_LEN, challenge);
@@ -91,7 +91,7 @@ bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
         return false;
     }
     napi_status tokenStatus = UserAuth::UserAuthNapiHelper::GetUint8ArrayValue(env, argv[PARAM1],
-        UserAuth::MAX_AUTH_TOKEN_LEN, scheduleToken);
+        UserAuth::MAX_AUTH_TOKEN_LEN, scheduledAuthToken);
     if (tokenStatus != napi_ok) {
         IAM_LOGE("GetUint8ArrayValue fail:%{public}d", tokenStatus);
         auto resultCode = tokenStatus == napi_generic_failure ?
@@ -102,8 +102,8 @@ bool ParseRedeemScheduledAuthTokenParams(napi_env env, const napi_value *argv,
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env, resultCode, msgStr));
         return false;
     }
-    if (scheduleToken.empty()) {
-        IAM_LOGE("scheduleToken is empty");
+    if (scheduledAuthToken.empty()) {
+        IAM_LOGE("scheduledAuthToken is empty");
         std::string msgStr = "Parameter error. \"scheduledAuthToken\" must be non-empty.";
         napi_throw(env, UserAuth::UserAuthNapiHelper::GenerateErrorMsg(env,
                      UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr));
@@ -159,8 +159,8 @@ napi_value UserAccessCtrlInstanceV16::RedeemScheduledAuthToken(napi_env env, nap
         return nullptr;
     }
     std::vector<uint8_t> challenge;
-    std::vector<uint8_t> scheduleToken;
-    if (!ParseRedeemScheduledAuthTokenParams(env, argv, challenge, scheduleToken)) {
+    std::vector<uint8_t> scheduledAuthToken;
+    if (!ParseRedeemScheduledAuthTokenParams(env, argv, challenge, scheduledAuthToken)) {
         return nullptr;
     }
     napi_value retPromise = nullptr;
@@ -175,7 +175,7 @@ napi_value UserAccessCtrlInstanceV16::RedeemScheduledAuthToken(napi_env env, nap
         UserAuth::UserAuthResultCode::GENERAL_ERROR));
         return nullptr;
     }
-    UserAuth::UserAccessCtrlClient::GetInstance().RedeemScheduledAuthToken(challenge, scheduleToken, callback_);
+    UserAuth::UserAccessCtrlClient::GetInstance().RedeemScheduledAuthToken(challenge, scheduledAuthToken, callback_);
     return retPromise;
 }
 } // namespace UserAccessCtrl

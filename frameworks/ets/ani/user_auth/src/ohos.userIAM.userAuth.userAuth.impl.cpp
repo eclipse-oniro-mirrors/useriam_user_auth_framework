@@ -63,10 +63,11 @@ public:
             UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::GENERAL_ERROR);
             return;
         }
-        UserAuth::UserAuthResultCode initResult = userAuthInstanceV10_->Init(authParam, widgetParam);
+        std::string initErrorMsg;
+        UserAuth::UserAuthResultCode initResult = userAuthInstanceV10_->Init(authParam, widgetParam, initErrorMsg);
         if (initResult != UserAuth::UserAuthResultCode::SUCCESS) {
             IAM_LOGE("userAuthInstanceV10_ init fail");
-            UserAuth::UserAuthAniHelper::ThrowBusinessError(initResult);
+            UserAuth::UserAuthAniHelper::ThrowBusinessError(initResult, initErrorMsg);
             userAuthInstanceV10_ = nullptr;
             return;
         }
@@ -349,15 +350,17 @@ array<uint8_t> QueryReusableAuthResult(AuthParam const &authParam)
 {
     IAM_LOGI("QueryReusableAuthResult begin");
 
-    if (authParam.scheduledAuthTokenOptions.has_value()) {
-        IAM_LOGE("scheduledAuthTokenOptions is not supported by QueryReusableAuthResult");
-        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED);
+    if (authParam.tokenRedemptionSchedules.has_value()) {
+        IAM_LOGE("tokenRedemptionSchedules is not supported by QueryReusableAuthResult");
+        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED,
+            "Parameter error. \"tokenRedemptionSchedules\" is not supported by queryReusableAuthResult.");
         return {};
     }
 
     if (authParam.remoteAuthOptions.has_value()) {
         IAM_LOGE("remoteAuthOptions is not supported by QueryReusableAuthResult");
-        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED);
+        UserAuth::UserAuthAniHelper::ThrowBusinessError(UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED,
+            "Parameter error. \"remoteAuthOptions\" is not supported by queryReusableAuthResult.");
         return {};
     }
 
@@ -686,25 +689,26 @@ static UserAuth::UserAuthResultCode ValidateSystemAuthParamInner(const UserAuth:
         initErrorMsg = "Parameter error. \"authType\" must contain exactly one authentication type.";
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (authParamInner.remoteAuthParam.has_value() && !authParamInner.tokenSchedules.empty()) {
-        IAM_LOGE("remoteAuthOptions cannot be specified together with scheduledAuthTokenOptions");
-        initErrorMsg = "Parameter error. \"remoteAuthOptions\" and \"scheduledAuthTokenOptions\" cannot be"
+    if (authParamInner.remoteAuthParam.has_value() && !authParamInner.tokenRedemptionSchedules.empty()) {
+        IAM_LOGE("remoteAuthOptions cannot be specified together with tokenRedemptionSchedules");
+        initErrorMsg = "Parameter error. \"remoteAuthOptions\" and \"tokenRedemptionSchedules\" cannot be"
             " specified together.";
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (authParamInner.authIntent == UserAuth::AuthIntent::SUDO_PIN_AUTH && !authParamInner.tokenSchedules.empty()) {
-        IAM_LOGE("scheduledAuthTokenOptions cannot be specified together with SUDO_PIN_AUTH authIntent");
-        initErrorMsg = "Parameter error. \"scheduledAuthTokenOptions\" cannot be specified together with"
+    if (authParamInner.authIntent == UserAuth::AuthIntent::SUDO_PIN_AUTH &&
+        !authParamInner.tokenRedemptionSchedules.empty()) {
+        IAM_LOGE("tokenRedemptionSchedules cannot be specified together with SUDO_PIN_AUTH authIntent");
+        initErrorMsg = "Parameter error. \"tokenRedemptionSchedules\" cannot be specified together with"
             " the SUDO_PIN_AUTH \"authIntent\".";
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (UserAuth::UserAuthHelper::CheckTokenSchedules(authParamInner.tokenSchedules, initErrorMsg) !=
+    if (UserAuth::UserAuthHelper::CheckRedemptionSchedules(authParamInner.tokenRedemptionSchedules, initErrorMsg) !=
         UserAuth::SUCCESS) {
         return UserAuth::UserAuthResultCode::PARAM_VERIFIED_FAILED;
     }
-    if (!authParamInner.tokenSchedules.empty() &&
-        !UserAuth::UserAuthHelper::CheckTokenScheduleAuthType(authParamInner.authTypes[0])) {
-        initErrorMsg = "Parameter error. \"scheduledAuthTokenOptions\" is only supported when \"authType\" is PIN,"
+    if (!authParamInner.tokenRedemptionSchedules.empty() &&
+        !UserAuth::UserAuthHelper::CheckRedemptionScheduleAuthType(authParamInner.authTypes[0])) {
+        initErrorMsg = "Parameter error. \"tokenRedemptionSchedules\" is only supported when \"authType\" is PIN,"
             " FACE, FINGERPRINT or COMPANION_DEVICE.";
         return UserAuth::UserAuthResultCode::TYPE_NOT_SUPPORT;
     }

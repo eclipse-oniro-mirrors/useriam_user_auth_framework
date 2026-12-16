@@ -100,7 +100,7 @@ constexpr size_t MAINLINE_TYPE_COUNT = 5;
 constexpr size_t MAINLINE_ATL_COUNT = 4;
 constexpr size_t MAINLINE_API_VERSION_COUNT = 3;
 constexpr uint32_t MAINLINE_NET_CHAR_BOUND = 8;
-constexpr int64_t TEST_TOKEN_WINDOW_US = 7200000;
+constexpr int64_t TEST_TOKEN_INTERVAL_MS = 7200000;
 constexpr int64_t TEST_TOKEN_WINDOW_DUR = 60000;
 constexpr int32_t TEST_UNKNOWN_USER_ID = 100;
 constexpr int32_t TEST_UNLISTED_USER_ID = 200;
@@ -266,13 +266,13 @@ void RunMainlineAuthUser(Parcel &parcel, UserAuthService &service, std::vector<u
         param.credentialIdList.push_back(parcel.ReadUint64());
     }
     if (parcel.ReadBool()) {
-        IpcTokenSchedule schedule = {};
-        schedule.hasValidStartTime = parcel.ReadBool();
-        schedule.hasValidEndTime = parcel.ReadBool();
-        schedule.hasWindowConfig = parcel.ReadBool(); // both arms of IpcToTokenSchedule
-        schedule.repeatInterval = static_cast<int64_t>(parcel.ReadUint64() % 10000U);
+        IpcRedemptionSchedule schedule = {};
+        schedule.hasStartTime = parcel.ReadBool();
+        schedule.hasRecurrence = parcel.ReadBool();
+        schedule.hasRecurrenceEndTime = parcel.ReadBool();
+        schedule.recurrenceInterval = static_cast<int64_t>(parcel.ReadUint64() % 10000U);
         schedule.windowDuration = static_cast<int64_t>(parcel.ReadUint64() % 10000U);
-        param.tokenSchedules.push_back(schedule);
+        param.tokenRedemptionSchedules.push_back(schedule);
     }
     IpcRemoteAuthParam remoteParam = {};
     uint64_t contextId = 0;
@@ -567,7 +567,7 @@ void FillSudoAuthParam(Parcel &parcel, IpcAuthParamInner &param)
         param.reuseUnlockResult.isReuse = true;
     }
     if (parcel.ReadBool()) { // schedules are rejected before the sudo ladder
-        param.tokenSchedules.push_back(IpcTokenSchedule {});
+        param.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     }
 }
 
@@ -713,9 +713,7 @@ void RunExtrasPropertyLadder(Parcel &parcel, UserAuthService &service)
     DrainPendingTasks();
 }
 
-// AuthUser with a non-empty token schedule over all eight
-// (hasWindowConfig, hasValidStartTime, hasValidEndTime) combinations: the
-// conversion in IpcToTokenSchedule and the schedule validators take every arm.
+// AuthUser with a non-empty redemption schedule over all eight
 void RunExtrasScheduledAuth(Parcel &parcel, UserAuthService &service, std::vector<uint64_t> &contextIds)
 {
     IpcAuthParamInner param = {};
@@ -725,15 +723,15 @@ void RunExtrasScheduledAuth(Parcel &parcel, UserAuthService &service, std::vecto
     param.authTrustLevel = static_cast<int32_t>(ATL1);
     FillMainlineChallenge(parcel, param.challenge);
     for (uint32_t shape = 0; shape < 8U; ++shape) {
-        IpcTokenSchedule schedule = {};
-        schedule.hasWindowConfig = (shape & 1U) != 0U;
-        schedule.hasValidStartTime = (shape & 2U) != 0U;
-        schedule.hasValidEndTime = (shape & 4U) != 0U;
-        schedule.validStartTime = parcel.ReadInt64();
-        schedule.validEndTime = parcel.ReadInt64();
-        schedule.repeatInterval = TEST_TOKEN_WINDOW_US;
+        IpcRedemptionSchedule schedule = {};
+        schedule.hasRecurrence = (shape & 1U) != 0U;
+        schedule.hasStartTime = (shape & 2U) != 0U;
+        schedule.hasRecurrenceEndTime = (shape & 4U) != 0U;
+        schedule.startTime = parcel.ReadInt64();
+        schedule.recurrenceEndTime = parcel.ReadInt64();
+        schedule.recurrenceInterval = TEST_TOKEN_INTERVAL_MS;
         schedule.windowDuration = TEST_TOKEN_WINDOW_DUR;
-        param.tokenSchedules.assign(1, schedule);
+        param.tokenRedemptionSchedules.assign(1, schedule);
         uint64_t contextId = 0;
         (void)service.AuthUser(param, IpcRemoteAuthParam {}, MakeMainlineIamCallback(), contextId);
         if (contextId != 0) {
@@ -1092,10 +1090,10 @@ void RunGuardLadderSystemOnly(Parcel &parcel, UserAuthService &service)
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     (void)service.CheckSystemOnlyAuthParam(normal, false); // system caller passes
     normal.hasAdditionalInfo = false;
-    normal.tokenSchedules.push_back(IpcTokenSchedule {});
+    normal.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     IpcCommon::DeleteAllPermission();
     (void)service.CheckSystemOnlyAuthParam(normal, false); // schedule w/o system caller
-    normal.tokenSchedules.clear();
+    normal.tokenRedemptionSchedules.clear();
     normal.authIntent = AuthIntent::QUESTION_AUTH;
     (void)service.CheckSystemOnlyAuthParam(normal, false); // auth intent w/o system caller
     normal.authIntent = AuthIntent::DEFAULT;
@@ -1118,40 +1116,12 @@ std::shared_ptr<ContextCallback> MakeLadderContextCallback()
         TRACE_AUTH_USER_BEHAVIOR);
 }
 
-void RunGuardLadderAuthUserParam(Parcel &parcel, UserAuthService &service)
+// FillAuthenticationPara guards: caller name, permission, trust level, user id.
+void RunFillAuthParaLadder(UserAuthService &service, AuthParamInner &authParam,
+    const std::shared_ptr<ContextCallback> &callback, Attributes &extraInfo)
 {
-    IpcAuthParamInner normal = {};
-    normal.authType = PIN;
-    normal.authTrustLevel = static_cast<int32_t>(ATL1);
-    std::shared_ptr<ContextCallback> callback = MakeLadderContextCallback();
-    IF_FALSE_LOGE_AND_RETURN(callback != nullptr);
-    Attributes extraInfo;
-    AuthParamInner authParam = {};
-    std::optional<RemoteAuthParam> noRemote;
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // clean pass
-    authParam.additionalInfo = std::string(ADDITIONAL_INFO_MAX + 1, 'a');
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // additionalInfo too long
-    authParam.additionalInfo = std::nullopt;
-    TokenSchedule badShape = {};
-    badShape.windowConfig = RedemptionWindow {TEST_TOKEN_WINDOW_US, TEST_TOKEN_WINDOW_DUR};
-    authParam.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, badShape);
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // schedule count over max
-    authParam.tokenSchedules.assign(1, badShape);
-    RemoteAuthParam remoteValue = {};
-    std::optional<RemoteAuthParam> hasRemote = remoteValue;
-    (void)service.CheckAuthUserParam(normal, authParam, hasRemote, callback, extraInfo); // schedule + remote
-    authParam.authIntent = AuthIntent::SUDO_PIN_AUTH;
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // schedule + sudo
-    authParam.authIntent = AuthIntent::DEFAULT;
-    authParam.authType = FACE;
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // schedule on FACE
-    authParam.authType = PIN;
-    authParam.tokenSchedules.clear();
-    authParam.authTypes = {PIN};
-    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // authTypes not empty
-
-    IpcCommon::SetSkipCallerFlag(true);
     Authentication::AuthenticationPara fillPara = {};
+    IpcCommon::SetSkipCallerFlag(true);
     (void)service.FillAuthenticationPara(authParam, fillPara, callback, extraInfo); // GetCallerName fail
     IpcCommon::SetSkipCallerFlag(false);
     IpcCommon::DeleteAllPermission();
@@ -1166,6 +1136,44 @@ void RunGuardLadderAuthUserParam(Parcel &parcel, UserAuthService &service)
     (void)service.FillAuthenticationPara(authParam, fillPara, callback, extraInfo); // GetCallingUserId fail
     IpcCommon::SetSkipUserFlag(false);
     authParam.userId = MAIN_USER_ID;
+}
+
+void RunGuardLadderAuthUserParam(Parcel &parcel, UserAuthService &service)
+{
+    IpcAuthParamInner normal = {};
+    normal.authType = PIN;
+    normal.authTrustLevel = static_cast<int32_t>(ATL1);
+    std::shared_ptr<ContextCallback> callback = MakeLadderContextCallback();
+    IF_FALSE_LOGE_AND_RETURN(callback != nullptr);
+    Attributes extraInfo;
+    AuthParamInner authParam = {};
+    std::optional<RemoteAuthParam> noRemote;
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // clean pass
+    authParam.additionalInfo = std::string(ADDITIONAL_INFO_MAX + 1, 'a');
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // additionalInfo too long
+    authParam.additionalInfo = std::nullopt;
+    RedemptionSchedule badShape = {};
+    badShape.hasStartTime = true;
+    badShape.startTime = TEST_TOKEN_INTERVAL_MS;
+    badShape.windowDuration = TEST_TOKEN_WINDOW_DUR;
+    badShape.recurrence = RedemptionRecurrence {TEST_TOKEN_INTERVAL_MS, false, 0};
+    authParam.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT + 1, badShape);
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // schedule count over max
+    authParam.tokenRedemptionSchedules.assign(1, badShape);
+    RemoteAuthParam remoteValue = {};
+    std::optional<RemoteAuthParam> hasRemote = remoteValue;
+    (void)service.CheckAuthUserParam(normal, authParam, hasRemote, callback, extraInfo); // schedule + remote
+    authParam.authIntent = AuthIntent::SUDO_PIN_AUTH;
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // schedule + sudo
+    authParam.authIntent = AuthIntent::DEFAULT;
+    authParam.authType = PRIVATE_PIN;
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // unsupported schedule authType
+    authParam.authType = PIN;
+    authParam.tokenRedemptionSchedules.clear();
+    authParam.authTypes = {PIN};
+    (void)service.CheckAuthUserParam(normal, authParam, noRemote, callback, extraInfo); // authTypes not empty
+
+    RunFillAuthParaLadder(service, authParam, callback, extraInfo);
     IAM_LOGI("end");
 }
 
@@ -1349,9 +1357,9 @@ void RunAuthIdentifyCancelLadder(Parcel &parcel, UserAuthService &service)
     FillMainlineChallenge(parcel, authParam.challenge);
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     (void)service.Auth(FUZZ_API_VERSION_9, authParam, nullptr, contextId); // null callback
-    authParam.tokenSchedules.push_back(IpcTokenSchedule {});
+    authParam.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     (void)service.Auth(FUZZ_API_VERSION_9, authParam, MakeMainlineIamCallback(), contextId); // schedules rejected
-    authParam.tokenSchedules.clear();
+    authParam.tokenRedemptionSchedules.clear();
     IpcCommon::SetSkipCallerFlag(true);
     (void)service.Auth(FUZZ_API_VERSION_9, authParam, MakeMainlineIamCallback(), contextId); // GetCallerName fail
     IpcCommon::SetSkipCallerFlag(false);
@@ -1381,12 +1389,12 @@ void RunAuthUserLadder(Parcel &parcel, UserAuthService &service)
     IpcCommon::DeleteAllPermission();
     IpcCommon::AddPermission(ACCESS_USER_AUTH_INTERNAL_PERMISSION);
     IpcCommon::AddPermission(ACCESS_BIOMETRIC_PERMISSION);
-    for (uint32_t i = 0; i <= MAX_TOKEN_SCHEDULE_COUNT; ++i) {
-        param.tokenSchedules.push_back(IpcTokenSchedule {});
+    for (uint32_t i = 0; i <= MAX_REDEMPTION_SCHEDULE_COUNT; ++i) {
+        param.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     }
     uint64_t contextId = 0;
     (void)service.AuthUser(param, IpcRemoteAuthParam {}, MakeMainlineIamCallback(), contextId); // count guard
-    param.tokenSchedules.clear();
+    param.tokenRedemptionSchedules.clear();
     param.hasAdditionalInfo = true;
     param.additionalInfo = "extra";
     (void)service.AuthUser(param, IpcRemoteAuthParam {}, MakeMainlineIamCallback(), contextId); // clean AuthUser
@@ -1430,11 +1438,14 @@ void RunTokenAttrHelper(Parcel &parcel, UserAuthService &service)
     extraInfo.rootSecret.clear();
     plain.tokenType = TOKEN_TYPE_SCHEDULED_AUTH;
     (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // scheduled without schedules
-    TokenSchedule schedule = {};
-    schedule.windowConfig = RedemptionWindow {TEST_TOKEN_WINDOW_US, TEST_TOKEN_WINDOW_DUR};
-    plain.tokenSchedules.push_back(schedule);
+    RedemptionSchedule schedule = {};
+    schedule.hasStartTime = true;
+    schedule.startTime = TEST_TOKEN_INTERVAL_MS;
+    schedule.windowDuration = TEST_TOKEN_WINDOW_DUR;
+    schedule.recurrence = RedemptionRecurrence {TEST_TOKEN_INTERVAL_MS, false, 0};
+    plain.tokenRedemptionSchedules.push_back(schedule);
     (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // scheduled with one schedule
-    plain.tokenSchedules.assign(MAX_TOKEN_SCHEDULE_COUNT + 1, schedule);
+    plain.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT + 1, schedule);
     (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // over the schedule count
 
     sptr<IGetExecutorPropertyCallback> getCallback =
@@ -1756,9 +1767,9 @@ void RunTokenQueryLadder(Parcel &parcel, UserAuthService &service)
     query.authTypes = {PIN, static_cast<int32_t>(99)};
     (void)service.QueryReusableAuthResult(query, token); // bad auth type in list
     query.authTypes = {PIN};
-    query.tokenSchedules.push_back(IpcTokenSchedule {});
+    query.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     (void)service.QueryReusableAuthResult(query, token); // schedules rejected
-    query.tokenSchedules.clear();
+    query.tokenRedemptionSchedules.clear();
     query.isUserIdSpecified = false;
     IpcCommon::SetSkipUserFlag(true);
     (void)service.QueryReusableAuthResult(query, token); // calling user id lookup fails
@@ -1852,7 +1863,7 @@ void RunEntryGuardLadder(Parcel &parcel, UserAuthService &service)
         nullptr, contextId); // system-only field without a system caller
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     widgetParam.authIntent = AuthIntent::DEFAULT;
-    widgetParam.tokenSchedules.push_back(IpcTokenSchedule {});
+    widgetParam.tokenRedemptionSchedules.push_back(IpcRedemptionSchedule {});
     (void)service.AuthWidget(FUZZ_API_VERSION_12, widgetParam, IpcWidgetParamInner {}, MakeMainlineIamCallback(),
         nullptr, contextId); // schedules rejected on widget auth
     DrainPendingTasks();

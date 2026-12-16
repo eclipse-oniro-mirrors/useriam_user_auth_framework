@@ -43,10 +43,11 @@ public:
     void OnResult(int32_t result, const UserAuth::Attributes &extraInfo) override;
 
     napi_status DoResultPromise(int32_t result, AuthToken authToken,
-        const std::vector<UserAuth::TokenSchedule> &schedules);
+        const std::vector<UserAuth::RedemptionSchedule> &schedules);
     napi_status DoRawTokenPromise(int32_t result, const std::vector<uint8_t> &token);
     napi_status ProcessAuthTokenResult(napi_env env, napi_value value, AuthToken authToken);
-    napi_status ProcessTokenSchedule(napi_env env, napi_value value, const UserAuth::TokenSchedule &schedule);
+    napi_status ProcessRedemptionSchedule(napi_env env, napi_value value,
+        const UserAuth::RedemptionSchedule &schedule);
     PromiseResultType GetPromiseResultType() const
     {
         return type_;
@@ -59,7 +60,7 @@ public:
 private:
     napi_status RejectWithGeneralError();
     napi_status SetSchedulesProperty(napi_env env, napi_value eventInfo,
-        const std::vector<UserAuth::TokenSchedule> &schedules);
+        const std::vector<UserAuth::RedemptionSchedule> &schedules);
     napi_env env_ = nullptr;
     napi_deferred promise_ = nullptr;
     PromiseResultType type_ = PromiseResultType::AUTH_TOKEN;

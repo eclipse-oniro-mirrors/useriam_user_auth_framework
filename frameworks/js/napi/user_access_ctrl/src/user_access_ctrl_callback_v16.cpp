@@ -36,7 +36,7 @@ struct ResultCallbackV16Holder {
     int32_t result {0};
     AuthToken authToken {};
     std::vector<uint8_t> rawToken {};
-    std::vector<UserAuth::TokenSchedule> schedules {};
+    std::vector<UserAuth::RedemptionSchedule> schedules {};
     napi_env env {nullptr};
 };
 
@@ -51,16 +51,16 @@ napi_status DoPromiseResult(const std::shared_ptr<ResultCallbackV16Holder> &resu
 }
 
 napi_status BuildScheduleObject(napi_env env, UserAccessCtrlCallbackV16 &callback,
-    const UserAuth::TokenSchedule &schedule, napi_value &scheduleObj)
+    const UserAuth::RedemptionSchedule &schedule, napi_value &scheduleObj)
 {
     napi_status ret = napi_create_object(env, &scheduleObj);
     if (ret != napi_ok) {
         IAM_LOGE("napi_create_object failed %{public}d", ret);
         return ret;
     }
-    ret = callback.ProcessTokenSchedule(env, scheduleObj, schedule);
+    ret = callback.ProcessRedemptionSchedule(env, scheduleObj, schedule);
     if (ret != napi_ok) {
-        IAM_LOGE("ProcessTokenSchedule failed %{public}d", ret);
+        IAM_LOGE("ProcessRedemptionSchedule failed %{public}d", ret);
     }
     return ret;
 }
@@ -120,32 +120,32 @@ napi_status UserAccessCtrlCallbackV16::ProcessAuthTokenResult(napi_env env, napi
     return ret;
 }
 
-napi_status UserAccessCtrlCallbackV16::ProcessTokenSchedule(napi_env env, napi_value value,
-    const UserAuth::TokenSchedule &schedule)
+napi_status UserAccessCtrlCallbackV16::ProcessRedemptionSchedule(napi_env env, napi_value value,
+    const UserAuth::RedemptionSchedule &schedule)
 {
     IAM_LOGI("start");
     napi_status ret = napi_ok;
-    if (schedule.hasValidStartTime) {
-        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, value, "validStartTime",
-            schedule.validStartTime);
+    if (schedule.hasStartTime) {
+        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, value, "startTime",
+            schedule.startTime);
         IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
     }
-    if (schedule.hasValidEndTime) {
-        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, value, "validEndTime",
-            schedule.validEndTime);
+    ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, value, "windowDuration",
+        schedule.windowDuration);
+    IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
+    if (schedule.recurrence.has_value()) {
+        napi_value recurrenceObj = nullptr;
+        ret = napi_create_object(env, &recurrenceObj);
         IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
-    }
-    if (schedule.windowConfig.has_value()) {
-        napi_value windowConfigObj = nullptr;
-        ret = napi_create_object(env, &windowConfigObj);
+        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, recurrenceObj, "interval",
+            schedule.recurrence->interval);
         IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
-        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, windowConfigObj, "repeatInterval",
-            schedule.windowConfig->repeatInterval);
-        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
-        ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, windowConfigObj, "windowDuration",
-            schedule.windowConfig->windowDuration);
-        IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
-        ret = napi_set_named_property(env, value, "windowConfig", windowConfigObj);
+        if (schedule.recurrence->hasEndTime) {
+            ret = UserAuth::UserAuthNapiHelper::SetInt64Property(env, recurrenceObj, "endTime",
+                schedule.recurrence->endTime);
+            IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
+        }
+        ret = napi_set_named_property(env, value, "recurrence", recurrenceObj);
         IF_FALSE_LOGE_AND_RETURN_VAL(ret == napi_ok, ret);
     }
     return ret;
@@ -183,7 +183,7 @@ napi_status UserAccessCtrlCallbackV16::DoRawTokenPromise(int32_t result, const s
 }
 
 napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken authToken,
-    const std::vector<UserAuth::TokenSchedule> &schedules)
+    const std::vector<UserAuth::RedemptionSchedule> &schedules)
 {
     if (promise_ == nullptr) {
         return napi_ok;
@@ -210,13 +210,16 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
         IAM_LOGE("ProcessAuthTokenResult failed %{public}d", ret);
         return RejectWithGeneralError();
     }
-    if (schedules.empty() && authToken.tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
-        IAM_LOGE("schedule attribute is absent for scheduled auth token");
-        return RejectWithGeneralError();
-    }
-    ret = SetSchedulesProperty(env_, eventInfo, schedules);
-    if (ret != napi_ok) {
-        return RejectWithGeneralError();
+    if (authToken.tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
+        if (schedules.empty()) {
+            IAM_LOGE("tokenRedemptionSchedules attribute is absent for scheduled auth token");
+            return RejectWithGeneralError();
+        }
+        ret = SetSchedulesProperty(env_, eventInfo, schedules);
+        if (ret != napi_ok) {
+            IAM_LOGE("SetSchedulesProperty failed %{public}d", ret);
+            return RejectWithGeneralError();
+        }
     }
     ret = napi_resolve_deferred(env_, promise_, eventInfo);
     if (ret != napi_ok) {
@@ -228,7 +231,7 @@ napi_status UserAccessCtrlCallbackV16::DoResultPromise(int32_t result, AuthToken
 }
 
 napi_status UserAccessCtrlCallbackV16::SetSchedulesProperty(napi_env env, napi_value eventInfo,
-    const std::vector<UserAuth::TokenSchedule> &schedules)
+    const std::vector<UserAuth::RedemptionSchedule> &schedules)
 {
     if (schedules.empty()) {
         return napi_ok;
@@ -282,7 +285,9 @@ void GetCallbackResult(const UserAuth::Attributes &extraInfo, std::shared_ptr<Re
     if (!extraInfo.GetUint8ArrayValue(UserAuth::Attributes::ATTR_SIGNATURE, resultHolder->rawToken)) {
         IAM_LOGD("ATTR_SIGNATURE is null");
     }
-    UserAuth::UserAuthHelper::GetTokenSchedulesAttr(extraInfo, resultHolder->schedules);
+    if (resultHolder->authToken.tokenType == AuthTokenType::TOKEN_TYPE_SCHEDULED_AUTH) {
+        UserAuth::UserAuthHelper::GetRedemptionSchedulesAttr(extraInfo, resultHolder->schedules);
+    }
 }
 
 void UserAccessCtrlCallbackV16::OnResult(int32_t result, const UserAuth::Attributes &extraInfo)

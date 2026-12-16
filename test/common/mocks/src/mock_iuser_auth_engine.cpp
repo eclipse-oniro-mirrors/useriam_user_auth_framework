@@ -853,18 +853,26 @@ int32_t MockIUserAuthEngine::VerifyAuthToken(int32_t userId, const std::vector<u
     tokenPlainOut.enrolledId = env.ConsumeUint64(1);
     tokenPlainOut.credentialId = env.ConsumeUint64(1);
     if (env.ConsumeBool(false)) {
-        TokenSchedule schedule;
-        schedule.hasValidStartTime = false;
-        schedule.hasValidEndTime = env.ConsumeBool(true);
-        schedule.validEndTime = env.ConsumeInt64();
-        tokenPlainOut.tokenSchedules.push_back(schedule);
+        RedemptionSchedule schedule;
+        schedule.hasStartTime = env.ConsumeBool(true);
+        schedule.startTime = env.ConsumeInt64();
+        schedule.windowDuration = env.ConsumeInt64();
+        if (env.ConsumeBool(true)) {
+            RedemptionRecurrence recurrence = {};
+            recurrence.interval = env.ConsumeInt64();
+            recurrence.hasEndTime = env.ConsumeBool(true);
+            recurrence.endTime = env.ConsumeInt64();
+            schedule.recurrence = recurrence;
+        }
+        tokenPlainOut.tokenRedemptionSchedules.push_back(schedule);
     }
     extraInfoOut.rootSecret = env.ConsumeBytes(ROOT_SECRET_BYTE_LEN);
     extraInfoOut.executorMsg = env.ConsumeBytes(EXECUTOR_MSG_BYTE_LEN);
     return SUCCESS;
 }
 
-int32_t MockIUserAuthEngine::RedeemScheduleToken(const EngRedeemTokenInput &input, std::vector<uint8_t> &authTokenOut)
+int32_t MockIUserAuthEngine::RedeemScheduledAuthToken(const EngRedeemTokenInput &input,
+    std::vector<uint8_t> &authTokenOut)
 {
     FuzzEnv &env = FuzzEnv::Current();
     if (!env.HasBytes()) {

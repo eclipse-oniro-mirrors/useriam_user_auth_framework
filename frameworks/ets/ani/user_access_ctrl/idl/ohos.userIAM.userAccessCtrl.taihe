@@ -15,10 +15,36 @@
 
 @!namespace("@ohos.userIAM.userAccessCtrl", "userAccessCtrl")
 
-from ohos.userIAM.userAuth.userAuth use AuthTrustLevel, UserAuthType, TokenRedemptionSchedule;
+from ohos.userIAM.userAuth.userAuth use AuthTrustLevel, UserAuthType, RedemptionSchedule;
 
 @!sts_inject("""
 static { loadLibraryWithPermissionCheck("useraccessctrl_ani.z", "@ohos.userIAM.userAccessCtrl"); }
+""")
+
+@!sts_inject_into_module("import { BusinessError } from '@ohos.base';")
+
+// The SDK declares the 401 of verifyAuthToken as [Sync]; native checks reject asynchronously
+// inside the taihe-generated promise, so params are validated here before that promise exists.
+@!sts_inject("""
+function throwParamError(message: string): void {
+    let err: BusinessError<void> = new BusinessError<void>();
+    err.code = 401;
+    err.message = message;
+    throw err;
+}
+
+export function verifyAuthToken(authToken: Uint8Array, allowableDuration: int): Promise<AuthToken> {
+    if (authToken.length === 0) {
+        throwParamError('Parameter error. "authToken" must be non-empty.');
+    }
+    if (authToken.length > 1024) {
+        throwParamError('Parameter error. The length of "authToken" cannot exceed 1024.');
+    }
+    if (allowableDuration !== -1 && (allowableDuration <= 0 || allowableDuration > 86400000)) {
+        throwParamError('Parameter error. The range of "allowableDuration" must be -1 or greater than 0 and less than or equal to 86400000.');
+    }
+    return verifyAuthTokenImpl(authToken, allowableDuration);
+}
 """)
 
 enum AuthTokenType : i32 {
@@ -38,13 +64,13 @@ struct AuthToken {
     secureUid: Optional<i64>;
     enrolledId: Optional<i64>;
     credentialId: Optional<i64>;
-    schedules: Optional<Array<TokenRedemptionSchedule>>;
+    schedules: Optional<Array<RedemptionSchedule>>;
 }
 
 function verifyAuthTokenSync(authToken: @typedarray Array<u8>, allowableDuration: i32): AuthToken;
 
 @promise
-function verifyAuthToken(authToken: @typedarray Array<u8>, allowableDuration: i32): AuthToken;
+function verifyAuthTokenImpl(authToken: @typedarray Array<u8>, allowableDuration: i32): AuthToken;
 
 @promise
 function redeemScheduledAuthToken(challenge: @typedarray Array<u8>,

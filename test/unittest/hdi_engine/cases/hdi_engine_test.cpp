@@ -286,7 +286,7 @@ HWTEST_F(HdiEngineTest, HdiEngineConfigAndToken, TestSize.Level0)
 
     EngRedeemTokenInput redeemInput;
     std::vector<uint8_t> authTokenOut;
-    EXPECT_NO_THROW(GetEngine().RedeemScheduleToken(redeemInput, authTokenOut));
+    EXPECT_NO_THROW(GetEngine().RedeemScheduledAuthToken(redeemInput, authTokenOut));
 }
 
 HWTEST_F(HdiEngineTest, HdiEngineRemoteAndMessage, TestSize.Level0)
@@ -736,18 +736,18 @@ HWTEST_F(HdiEngineScenariosTest, UnsupportedCapabilities_ReturnCapabilityNotSupp
     EXPECT_EQ(engine.SetDaemonForbiddenlist(SCEN_TEST_USER_ID, { "app" }, false), CAPABILITY_NOT_SUPPORTED);
     EXPECT_EQ(engine.CheckEnterpriseAccountAuthCaller(SCEN_TEST_USER_ID, "proc"), CAPABILITY_NOT_SUPPORTED);
     EXPECT_EQ(engine.GetLatestEnrollmentTime(SCEN_TEST_USER_ID, 1, latestTime), CAPABILITY_NOT_SUPPORTED);
-    EXPECT_EQ(engine.RedeemScheduleToken(redeemInput, authTokenOut), CAPABILITY_NOT_SUPPORTED);
+    EXPECT_EQ(engine.RedeemScheduledAuthToken(redeemInput, authTokenOut), CAPABILITY_NOT_SUPPORTED);
     EXPECT_EQ(engine.SetUserConfigParam(globalParam), CAPABILITY_NOT_SUPPORTED);
     EXPECT_EQ(engine.GetUserConfigParam(SCEN_TEST_USER_ID, 1, 1, configValue), CAPABILITY_NOT_SUPPORTED);
     // DeleteSubProfile is accepted without reaching the driver
     EXPECT_EQ(engine.DeleteSubProfile(SCEN_TEST_USER_ID, 1, credentialInfos), SUCCESS);
 }
 
-HWTEST_F(HdiEngineScenariosTest, BeginAuthenticationExt_WithTokenSchedules_IsUnsupported, TestSize.Level0)
+HWTEST_F(HdiEngineScenariosTest, BeginAuthenticationExt_WithRedemptionSchedules_IsUnsupported, TestSize.Level0)
 {
     auto &engine = GetScenarioEngine();
     EngAuthParamExt param;
-    param.tokenSchedules.push_back(TokenSchedule {});
+    param.tokenRedemptionSchedules.push_back(RedemptionSchedule {});
     std::vector<EngScheduleInfo> scheduleInfos;
     AcquireInfoCallback acquireCallback;
     EXPECT_EQ(engine.BeginAuthenticationExt(SCEN_TEST_CONTEXT_ID, param, scheduleInfos, acquireCallback),

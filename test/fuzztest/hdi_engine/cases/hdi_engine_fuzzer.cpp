@@ -633,9 +633,9 @@ void FuzzSetGlobalConfigParamTypes(Parcel &parcel)
     IAM_LOGI("end");
 }
 
-// tokenSchedules non-empty takes the early CAPABILITY_NOT_SUPPORTED return;
+// tokenRedemptionSchedules non-empty takes the early CAPABILITY_NOT_SUPPORTED return;
 // empty falls through to the HDI call. Which one is taken is parcel-chosen.
-void FuzzBeginAuthenticationExtTokenSchedule(Parcel &parcel)
+void FuzzBeginAuthenticationExtRedemptionSchedule(Parcel &parcel)
 {
     IAM_LOGI("start");
     uint64_t contextId = parcel.ReadUint64();
@@ -644,7 +644,7 @@ void FuzzBeginAuthenticationExtTokenSchedule(Parcel &parcel)
     param.authType = parcel.ReadInt32();
     param.authIntent = parcel.ReadInt32();
     if (parcel.ReadBool()) {
-        param.tokenSchedules.push_back(TokenSchedule {});
+        param.tokenRedemptionSchedules.push_back(RedemptionSchedule {});
     }
     std::vector<EngScheduleInfo> scheduleInfos;
     AcquireInfoCallback acquireInfoCallback = nullptr;
@@ -818,7 +818,7 @@ void FuzzEngineStubMethods(Parcel &parcel)
     std::vector<int32_t> userIds;
     std::vector<std::string> appIdentifiers;
     (void)engine.DeleteSubProfile(userId, parcel.ReadInt32(), credentialInfos);
-    (void)engine.RedeemScheduleToken(redeemInput, authTokenOut);
+    (void)engine.RedeemScheduledAuthToken(redeemInput, authTokenOut);
     (void)engine.GetLatestEnrollmentTime(userId, parcel.ReadInt32(), scheduleInfo.scheduleId);
     (void)engine.GetUserConfigParam(userId, parcel.ReadInt32(), parcel.ReadInt32(), configValue);
     (void)engine.GetType();
@@ -835,7 +835,7 @@ void FuzzEngineStubMethods(Parcel &parcel)
 }
 
 IAM_FUZZ_REGISTER(FuzzSetGlobalConfigParamTypes);
-IAM_FUZZ_REGISTER(FuzzBeginAuthenticationExtTokenSchedule);
+IAM_FUZZ_REGISTER(FuzzBeginAuthenticationExtRedemptionSchedule);
 IAM_FUZZ_REGISTER(FuzzRegisterMessageCallbackNull);
 IAM_FUZZ_REGISTER(FuzzRegisterMessageCallbackValid);
 IAM_FUZZ_REGISTER(FuzzRegisterMessageCallbackBoth);
