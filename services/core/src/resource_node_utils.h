@@ -36,6 +36,11 @@ public:
         std::map<uint64_t, std::vector<std::shared_ptr<CredentialInfoInterface>>> &out);
     static int32_t SendCommandToExecutor(AuthType authType, ExecutorRole role, uint32_t propertyMode,
         const std::vector<uint8_t> &extraInfo, std::vector<uint8_t> &extraOut);
+
+private:
+    static void DeleteTemplatesOnExecutor(uint64_t executorIndex,
+        const std::vector<std::shared_ptr<CredentialInfoInterface>> &credentialInfos,
+        const std::string &changeReasonTrace);
 };
 } // namespace UserAuth
 } // namespace UserIam

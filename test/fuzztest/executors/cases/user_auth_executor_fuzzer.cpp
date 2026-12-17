@@ -132,7 +132,7 @@ public:
         return static_cast<ResultCode>(fuzzParcel_->ReadInt32());
     }
 
-    ResultCode Delete(const std::vector<uint64_t> &templateIdList) override
+    ResultCode Delete(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (fuzzParcel_ == nullptr) {
@@ -952,13 +952,6 @@ void MaybeInt32(std::shared_ptr<Parcel> &parcel, Attributes &attrs, Attributes::
     }
 }
 
-void MaybeBool(std::shared_ptr<Parcel> &parcel, Attributes &attrs, Attributes::AttributeKey key)
-{
-    if (parcel->ReadBool()) {
-        attrs.SetBoolValue(key, parcel->ReadBool());
-    }
-}
-
 void MaybeString(std::shared_ptr<Parcel> &parcel, Attributes &attrs, Attributes::AttributeKey key)
 {
     if (parcel->ReadBool()) {
@@ -1010,7 +1003,6 @@ void FillCallbackAttributes(std::shared_ptr<Parcel> &parcel, Attributes &attrs)
     MaybeUint32(parcel, attrs, Attributes::ATTR_SCHEDULE_MODE);
     MaybeUint64(parcel, attrs, Attributes::ATTR_TEMPLATE_ID);
     MaybeUint64(parcel, attrs, Attributes::ATTR_SCHEDULE_ID);
-    MaybeBool(parcel, attrs, Attributes::ATTR_ABANDON_FLAG);
     MaybeInt32(parcel, attrs, Attributes::ATTR_SRC_ROLE);
     MaybeUint64Array(parcel, attrs, Attributes::ATTR_TEMPLATE_ID_LIST);
     MaybeKeyList(parcel, attrs);
@@ -1159,27 +1151,29 @@ std::shared_ptr<Executor> MakeExecutorWithAuthType(AuthType authType)
     return executor;
 }
 
-// ProcessDeleteTemplateCommand: a PIN executor with the abandon flag routes
-// to DeleteExt carrying the HAL abandon flag (both flag values); the same
-// delete on a non-PIN executor takes the plain Delete arm.
+// ProcessDeleteTemplateCommand: a PIN executor routes to Delete always.
 void RunDeleteTemplateAbandon(std::shared_ptr<Parcel> parcel)
 {
     static_cast<void>(parcel);
-    const std::pair<AuthType, bool> cases[] = {
-        {AuthType::PIN, true}, {AuthType::PIN, false}, {AuthType::FACE, true},
+    const AuthType cases[] = {
+        AuthType::PIN, AuthType::PIN, AuthType::FACE,
     };
-    for (const auto &testCase : cases) {
-        auto executor = MakeExecutorWithAuthType(testCase.first);
+    for (const auto &authType : cases) {
+        auto executor = MakeExecutorWithAuthType(authType);
         auto callback = MakeShared<FrameworkExecutorCallback>(executor);
         if (executor == nullptr || callback == nullptr) {
             return;
         }
         Attributes properties;
         properties.SetUint32Value(Attributes::ATTR_PROPERTY_MODE, static_cast<uint32_t>(PROPERTY_MODE_DEL));
-        properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, 1U);
-        properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, testCase.second);
+        properties.SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, {1U});
         Attributes results;
         (void)callback->OnSetProperty(properties, results);
+        Attributes batchProperties;
+        batchProperties.SetUint32Value(Attributes::ATTR_PROPERTY_MODE,
+            static_cast<uint32_t>(PROPERTY_MODE_DEL));
+        batchProperties.SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, {1U, 2U});
+        (void)callback->OnSetProperty(batchProperties, results);
     }
 }
 

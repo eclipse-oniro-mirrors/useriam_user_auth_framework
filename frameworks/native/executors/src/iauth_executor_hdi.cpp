@@ -51,13 +51,7 @@ ResultCode IAuthExecutorHdi::Identify(uint64_t scheduleId, const IdentifyParam &
     return GENERAL_ERROR;
 }
 
-ResultCode IAuthExecutorHdi::Delete(const std::vector<uint64_t> &templateIdList)
-{
-    IAM_LOGE("method not implemented");
-    return GENERAL_ERROR;
-}
-
-ResultCode IAuthExecutorHdi::DeleteExt(const std::vector<uint64_t> &templateIdList,
+ResultCode IAuthExecutorHdi::Delete(const std::vector<uint64_t> &templateIdList,
     const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGE("method not implemented");

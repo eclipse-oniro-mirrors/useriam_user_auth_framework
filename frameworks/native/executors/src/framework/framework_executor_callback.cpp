@@ -289,23 +289,12 @@ ResultCode FrameworkExecutorCallback::ProcessDeleteTemplateCommand(const Attribu
     }
     auto hdi = executor->GetExecutorHdi();
     IF_FALSE_LOGE_AND_RETURN_VAL(hdi != nullptr, ResultCode::GENERAL_ERROR);
-    uint64_t templateId = 0;
-    bool getAuthTemplateIdRet = properties.GetUint64Value(Attributes::ATTR_TEMPLATE_ID, templateId);
-    IF_FALSE_LOGE_AND_RETURN_VAL(getAuthTemplateIdRet == true, ResultCode::GENERAL_ERROR);
     std::vector<uint64_t> templateIdList;
-
-    templateIdList.push_back(templateId);
-    IamHitraceHelper traceHelper("hdi Delete");
-    bool abandonFlag = false;
-    bool hasAbandonFlag = properties.GetBoolValue(Attributes::ATTR_ABANDON_FLAG, abandonFlag);
-    ResultCode ret;
-    if (hasAbandonFlag && executor->GetAuthType() == AuthType::PIN) {
-        Attributes attr;
-        attr.SetUint32Value(Attributes::HAL_ATTR_ABANDON_FLAG, (abandonFlag ? 1 : 0));
-        ret = hdi->DeleteExt(templateIdList, attr.Serialize());
-    } else {
-        ret = hdi->Delete(templateIdList);
-    }
+    bool getTemplateIdListRet =
+        properties.GetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, templateIdList);
+    IF_FALSE_LOGE_AND_RETURN_VAL(getTemplateIdListRet == true, ResultCode::GENERAL_ERROR);
+    IF_FALSE_LOGE_AND_RETURN_VAL(!templateIdList.empty(), ResultCode::GENERAL_ERROR);
+    ResultCode ret = hdi->Delete(templateIdList, properties.Serialize());
     if (ret == ResultCode::SUCCESS) {
         TemplateChangeTrace info = {};
         info.changeType = TRACE_DELETE_CREDENTIAL;
@@ -315,8 +304,10 @@ ResultCode FrameworkExecutorCallback::ProcessDeleteTemplateCommand(const Attribu
         info.executorType = executor->GetAuthType();
         UserIam::UserAuth::ReportSecurityTemplateChange(info);
     }
-    HILOG_COMM_INFO("fwk callback proc delete template, templateId: %{public}s",
-        Common::GetMaskedString(templateId).c_str());
+    for (const auto &templateId : templateIdList) {
+        HILOG_COMM_INFO("fwk callback proc delete template, templateId: %{public}s",
+            Common::GetMaskedString(templateId).c_str());
+    }
     return ret;
 }
 

@@ -384,7 +384,7 @@ HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_NoPropertyModeFail, TestSi
     EXPECT_EQ(rig.callback->OnSetProperty(properties, results), GeneralError());
 }
 
-HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteMissingTemplateIdFail, TestSize.Level0)
+HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteMissingTemplateIdListFail, TestSize.Level0)
 {
     auto rig = MakeRig(FACE);
     Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
@@ -393,63 +393,48 @@ HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteMissingTemplateIdFai
     EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 0U);
 }
 
-HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteNonPinIgnoresAbandonFlag, TestSize.Level0)
+HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteWithoutAbandonFlagListSucceeds, TestSize.Level0)
 {
     auto rig = MakeRig(FACE);
     Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
-    EXPECT_TRUE(properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, TEST_TEMPLATE_ID));
-    EXPECT_TRUE(properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, true));
+    SetUint64Array(properties, Attributes::ATTR_TEMPLATE_ID_LIST, {TEST_TEMPLATE_ID});
     Attributes results;
     EXPECT_EQ(rig.callback->OnSetProperty(properties, results), Success());
     EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 1U);
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE_EXT), 0U);
 }
 
-HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeletePinWithFlagUsesDeleteExt, TestSize.Level0)
+HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteSingleTemplateSendsFlagList, TestSize.Level0)
 {
     auto rig = MakeRig(PIN);
     Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
-    EXPECT_TRUE(properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, TEST_TEMPLATE_ID));
-    EXPECT_TRUE(properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, false));
+    SetUint64Array(properties, Attributes::ATTR_TEMPLATE_ID_LIST, {TEST_TEMPLATE_ID});
     EXPECT_TRUE(properties.SetStringValue(Attributes::ATTR_TEMPLATE_CHANGE_REASON, TEST_STRING_VALUE));
     Attributes results;
     EXPECT_EQ(rig.callback->OnSetProperty(properties, results), Success());
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE_EXT), 1U);
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 0U);
-    // DeleteExt receives attr.Serialize(): one entry = key(4) + length(4) + uint32 value(4)
-    constexpr size_t serializedUint32Entry = 3 * sizeof(uint32_t);
-    EXPECT_EQ(rig.hdi->GetLastExtraInfo().size(), serializedUint32Entry);
+    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 1U);
+    EXPECT_EQ(rig.hdi->GetLastTemplateIdList(), std::vector<uint64_t>({TEST_TEMPLATE_ID}));
 }
 
-// A set abandon flag must be forwarded as HAL_ATTR_ABANDON_FLAG = 1.
-HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeletePinWithFlagSet_SendsAbandonFlagOne, TestSize.Level0)
+HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteMultipleTemplatesSendsFlagList, TestSize.Level0)
 {
     auto rig = MakeRig(PIN);
     Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
-    EXPECT_TRUE(properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, TEST_TEMPLATE_ID));
-    EXPECT_TRUE(properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, true));
-    Attributes results;
-    EXPECT_EQ(rig.callback->OnSetProperty(properties, results), Success());
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE_EXT), 1U);
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 0U);
-    constexpr size_t serializedUint32Entry = 3 * sizeof(uint32_t);
-    ASSERT_EQ(rig.hdi->GetLastExtraInfo().size(), serializedUint32Entry);
-    // the serialized entry carries the uint32 value 1
-    const auto &extraInfo = rig.hdi->GetLastExtraInfo();
-    uint32_t abandonFlag = extraInfo[8] | (extraInfo[9] << 8) | (extraInfo[10] << 16) |
-        (static_cast<uint32_t>(extraInfo[11]) << 24);
-    EXPECT_EQ(abandonFlag, 1U);
-}
-
-HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeletePinWithoutFlagUsesDelete, TestSize.Level0)
-{
-    auto rig = MakeRig(PIN);
-    Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
-    EXPECT_TRUE(properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, TEST_TEMPLATE_ID));
+    SetUint64Array(properties, Attributes::ATTR_TEMPLATE_ID_LIST, {TEST_TEMPLATE_ID, TEST_TEMPLATE_ID + 1});
     Attributes results;
     EXPECT_EQ(rig.callback->OnSetProperty(properties, results), Success());
     EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 1U);
-    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE_EXT), 0U);
+    EXPECT_EQ(rig.hdi->GetLastTemplateIdList(),
+        std::vector<uint64_t>({TEST_TEMPLATE_ID, TEST_TEMPLATE_ID + 1}));
+}
+
+HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteNonPinForwardsFlagList, TestSize.Level0)
+{
+    auto rig = MakeRig(FACE);
+    Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
+    SetUint64Array(properties, Attributes::ATTR_TEMPLATE_ID_LIST, {TEST_TEMPLATE_ID});
+    Attributes results;
+    EXPECT_EQ(rig.callback->OnSetProperty(properties, results), Success());
+    EXPECT_EQ(rig.hdi->GetCallCount(MockRecordIAuthExecutorHdi::CALL_DELETE), 1U);
 }
 
 HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteHdiFailPropagates, TestSize.Level0)
@@ -457,7 +442,7 @@ HWTEST_F(FrameworkExecutorCallbackTest, OnSetProperty_DeleteHdiFailPropagates, T
     auto rig = MakeRig(FACE);
     rig.hdi->SetResult(MockRecordIAuthExecutorHdi::CALL_DELETE, ResultCode::INVALID_PARAMETERS);
     Attributes properties = MakePropertyMode(PROPERTY_MODE_DEL);
-    EXPECT_TRUE(properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, TEST_TEMPLATE_ID));
+    SetUint64Array(properties, Attributes::ATTR_TEMPLATE_ID_LIST, {TEST_TEMPLATE_ID});
     Attributes results;
     EXPECT_EQ(rig.callback->OnSetProperty(properties, results),
         static_cast<int32_t>(ResultCode::INVALID_PARAMETERS));

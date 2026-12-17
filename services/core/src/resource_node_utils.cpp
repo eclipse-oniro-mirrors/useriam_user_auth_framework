@@ -13,8 +13,6 @@
  * limitations under the License.
  */
 
-#include <algorithm>
-
 #include "resource_node_utils.h"
 
 #include "iam_check.h"
@@ -28,6 +26,37 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
+// Send one batched delete command carrying all templates of a single executor.
+void ResourceNodeUtils::DeleteTemplatesOnExecutor(uint64_t executorIndex,
+    const std::vector<std::shared_ptr<CredentialInfoInterface>> &credentialInfos,
+    const std::string &changeReasonTrace)
+{
+    auto resourceNode = ResourceNodePool::Instance().Select(executorIndex).lock();
+    if (resourceNode == nullptr) {
+        IAM_LOGE("failed to find ****%{public}hx", static_cast<uint16_t>(executorIndex));
+        return;
+    }
+    std::vector<uint64_t> templateIds;
+    std::vector<bool> abandonFlagList;
+    templateIds.reserve(credentialInfos.size());
+    abandonFlagList.reserve(credentialInfos.size());
+    for (const auto &info : credentialInfos) {
+        templateIds.push_back(info->GetTemplateId());
+        abandonFlagList.push_back(info->GetAbandonFlag());
+    }
+    Attributes properties;
+    properties.SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
+    properties.SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, templateIds);
+    properties.SetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, abandonFlagList);
+    properties.SetStringValue(Attributes::ATTR_TEMPLATE_CHANGE_REASON, changeReasonTrace);
+    IamHitraceHelper traceHelper("NotifyExecutorToDeleteTemplates");
+    Attributes values = {};
+    int32_t ret = resourceNode->SetProperty(properties, values);
+    if (ret != SUCCESS) {
+        IAM_LOGE("failed to set property to ****%{public}hx", static_cast<uint16_t>(executorIndex));
+    }
+}
+
 int32_t ResourceNodeUtils::NotifyExecutorToDeleteTemplates(
     const std::vector<std::shared_ptr<CredentialInfoInterface>> &infos, std::string changeReasonTrace)
 {
@@ -37,39 +66,15 @@ int32_t ResourceNodeUtils::NotifyExecutorToDeleteTemplates(
         return INVALID_PARAMETERS;
     }
 
-    std::vector<std::shared_ptr<CredentialInfoInterface>> sortedInfos = infos;
-    std::sort(sortedInfos.begin(), sortedInfos.end(),
-        [](const std::shared_ptr<CredentialInfoInterface> &a,
-            const std::shared_ptr<CredentialInfoInterface> &b) -> bool {
-            if (a == nullptr || b == nullptr) {
-                return false;
-            }
-            return a->GetAbandonFlag() > b->GetAbandonFlag();
-        });
+    std::map<uint64_t, std::vector<std::shared_ptr<CredentialInfoInterface>>> classifiedInfos;
+    ResultCode classifyRet = ClassifyCredInfoByExecutor(infos, classifiedInfos);
+    if (classifyRet != SUCCESS) {
+        IAM_LOGE("classify cred info failed, ret=%{public}d", classifyRet);
+        return classifyRet;
+    }
 
-    for (const auto &info : sortedInfos) {
-        if (info == nullptr) {
-            IAM_LOGE("info is null");
-            continue;
-        }
-        uint64_t executorIndex = info->GetExecutorIndex();
-
-        auto resourceNode = ResourceNodePool::Instance().Select(executorIndex).lock();
-        if (resourceNode == nullptr) {
-            IAM_LOGE("failed to find ****%{public}hx", static_cast<uint16_t>(executorIndex));
-            continue;
-        }
-        Attributes properties;
-        properties.SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
-        properties.SetUint64Value(Attributes::ATTR_TEMPLATE_ID, info->GetTemplateId());
-        properties.SetStringValue(Attributes::ATTR_TEMPLATE_CHANGE_REASON, changeReasonTrace);
-        properties.SetBoolValue(Attributes::ATTR_ABANDON_FLAG, info->GetAbandonFlag());
-        IamHitraceHelper traceHelper("NotifyExecutorToDeleteTemplates");
-        Attributes values = {};
-        int32_t ret = resourceNode->SetProperty(properties, values);
-        if (ret != SUCCESS) {
-            IAM_LOGE("failed to set property to ****%{public}hx", static_cast<uint16_t>(executorIndex));
-        }
+    for (const auto &[executorIndex, credentialInfos] : classifiedInfos) {
+        DeleteTemplatesOnExecutor(executorIndex, credentialInfos, changeReasonTrace);
     }
 
     return SUCCESS;

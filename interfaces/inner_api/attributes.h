@@ -218,8 +218,11 @@ public:
         ATTR_WIDGET_TITLE = 100096,
         /** Camera status, the value type is uint32_t. */
         ATTR_CAMERA_STATUS  = 100097,
-        /* Pin abandon flag, the value type is bool */
-        ATTR_ABANDON_FLAG = 100098,
+        /*
+         * Pin abandon flag list, index-aligned with ATTR_TEMPLATE_ID_LIST.
+         * The value type is std::vector<bool>.
+         */
+        ATTR_ABANDON_FLAG_LIST = 100098,
         /** startTime: start of the first redemption window of a schedule, the value type is
          * int64_t (local wall-clock ms: Unix epoch ms plus the local UTC offset). */
         ATTR_REDEMPTION_SCHEDULE_START_TIME = 100099,
@@ -243,8 +246,6 @@ public:
         HAL_ATTR_FWK_MSG = 900002,
         /* Schedule ID for private pin restore, the value type is uint64_t. */
         HAL_ATTR_SCHEDULE_ID = 900003,
-        /* Pin abandon flag, the value type is bool */
-        HAL_ATTR_ABANDON_FLAG = 900004,
         /* TemplateIds for private pin clone, the value type is std::vector<uint64_t>. */
         HAL_ATTR_CLONE_TEMPLATE_IDS = 900005,
     };
@@ -434,6 +435,17 @@ public:
     bool SetUint8ArrayValue(AttributeKey key, const std::vector<uint8_t> &value);
 
     /**
+     * @brief Set vector<bool> value.
+     *
+     * Each bool element is encoded as one uint8_t byte (0 or 1) on the wire.
+     *
+     * @param key The attribute key.
+     * @param value The vector<bool> value.
+     * @return Return success or not(true:success; false:failed).
+     */
+    bool SetBoolArrayValue(AttributeKey key, const std::vector<bool> &value);
+
+    /**
      * @brief Get bool value.
      *
      * @param key The attribute key.
@@ -549,6 +561,17 @@ public:
      * @return Return success or not(true:success; false:failed).
      */
     bool GetUint8ArrayValue(AttributeKey key, std::vector<uint8_t> &value) const;
+
+    /**
+     * @brief Get vector<bool> value.
+     *
+     * Each uint8_t byte on the wire is decoded as one bool element (non-zero → true).
+     *
+     * @param key The attribute key.
+     * @param value Return vector<bool> value corresponding to key.
+     * @return Return success or not(true:success; false:failed).
+     */
+    bool GetBoolArrayValue(AttributeKey key, std::vector<bool> &value) const;
 
     /**
      * @brief Get Attributes value.

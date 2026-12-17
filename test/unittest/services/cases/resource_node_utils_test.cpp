@@ -98,6 +98,53 @@ HWTEST_F(ResourceNodeUtilsTest, NotifyExecutorToDeleteTemplates003, TestSize.Lev
     ResourceNodePool::Instance().DeleteAll();
 }
 
+// Credentials on the same executor must be batched into one SetProperty carrying
+// parallel ATTR_TEMPLATE_ID_LIST / ATTR_ABANDON_FLAG_LIST, without framework-side sorting.
+HWTEST_F(ResourceNodeUtilsTest, NotifyExecutorToDeleteTemplates004, TestSize.Level0)
+{
+    auto credInfo1 = Common::MakeShared<MockCredentialInfo>();
+    EXPECT_NE(credInfo1, nullptr);
+    EXPECT_CALL(*credInfo1, GetExecutorIndex()).WillRepeatedly(Return(10));
+    EXPECT_CALL(*credInfo1, GetTemplateId()).WillRepeatedly(Return(20));
+    EXPECT_CALL(*credInfo1, GetAbandonFlag()).WillRepeatedly(Return(true));
+
+    auto credInfo2 = Common::MakeShared<MockCredentialInfo>();
+    EXPECT_NE(credInfo2, nullptr);
+    EXPECT_CALL(*credInfo2, GetExecutorIndex()).WillRepeatedly(Return(10));
+    EXPECT_CALL(*credInfo2, GetTemplateId()).WillRepeatedly(Return(200));
+    EXPECT_CALL(*credInfo2, GetAbandonFlag()).WillRepeatedly(Return(false));
+
+    std::vector<std::shared_ptr<CredentialInfoInterface>> infos;
+    infos.push_back(credInfo1);
+    infos.push_back(credInfo2);
+
+    auto resourceNode = Common::MakeShared<MockResourceNode>();
+    EXPECT_NE(resourceNode, nullptr);
+    EXPECT_CALL(*resourceNode, GetExecutorIndex()).WillRepeatedly(Return(10));
+    EXPECT_CALL(*resourceNode, SetProperty(_, _))
+        .Times(Exactly(1))
+        .WillOnce([](const Attributes &properties, Attributes &values) {
+            uint32_t propertyMode = 0;
+            EXPECT_TRUE(properties.GetUint32Value(Attributes::ATTR_PROPERTY_MODE, propertyMode));
+            EXPECT_EQ(propertyMode, static_cast<uint32_t>(PROPERTY_MODE_DEL));
+            std::vector<uint64_t> templateIdList;
+            EXPECT_TRUE(properties.GetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, templateIdList));
+            // original order preserved, no framework-side sorting
+            EXPECT_EQ(templateIdList, std::vector<uint64_t>({20, 200}));
+            std::vector<bool> abandonFlagList;
+            EXPECT_TRUE(properties.GetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, abandonFlagList));
+            EXPECT_EQ(abandonFlagList, std::vector<bool>({true, false}));
+            return SUCCESS;
+        });
+
+    EXPECT_TRUE(ResourceNodePool::Instance().Insert(resourceNode));
+
+    std::string changeReason = "DeleteTemplate";
+    int32_t result = ResourceNodeUtils::NotifyExecutorToDeleteTemplates(infos, changeReason);
+    EXPECT_EQ(result, SUCCESS);
+    ResourceNodePool::Instance().DeleteAll();
+}
+
 HWTEST_F(ResourceNodeUtilsTest, SendMsgToExecutor001, TestSize.Level0)
 {
     uint64_t testIndex = 10;
