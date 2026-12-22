@@ -49,7 +49,7 @@ int32_t DriverManager::Start(const std::map<std::string, HdiConfig> &hdiName2Con
     auto servMgr = IServiceManager::Get();
     IF_FALSE_LOGE_AND_RETURN_VAL(servMgr != nullptr, USERAUTH_ERROR);
     for (auto const &[hdiName, config] : hdiName2Config) {
-        auto driver = Common::MakeShared<Driver>(hdiName, config);
+        auto driver = Common::MakeShared<Driver>(hdiName, config.id, config.driver);
         if (driver == nullptr) {
             IAM_LOGE("MakeShared for driver %{public}s failed", hdiName.c_str());
             continue;

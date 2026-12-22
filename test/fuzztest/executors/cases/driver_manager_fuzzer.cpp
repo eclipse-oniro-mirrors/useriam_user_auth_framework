@@ -252,7 +252,7 @@ std::shared_ptr<Driver> CreateDriver(std::shared_ptr<Parcel> parcel)
     } else {
         config.driver = g_authDriverHdi;
     }
-    return MakeShared<Driver>(serviceName, config);
+    return MakeShared<Driver>(serviceName, config.id, config.driver);
 }
 
 void FuzzStart(std::shared_ptr<Parcel> parcel)
@@ -511,7 +511,7 @@ std::shared_ptr<Driver> CreateCovDriver(Parcel &parcel)
     HdiConfig config = {};
     config.id = static_cast<uint16_t>(parcel.ReadUint32());
     config.driver = parcel.ReadBool() ? nullptr : g_covDriverHdi;
-    return MakeShared<Driver>(std::string(COV_SERVICE_NAME), config);
+    return MakeShared<Driver>(std::string(COV_SERVICE_NAME), config.id, config.driver);
 }
 
 // IDriverManager::Start (the idriver_manager.cpp forwarder) with a valid map:

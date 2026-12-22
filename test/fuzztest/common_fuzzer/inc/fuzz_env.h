@@ -29,7 +29,8 @@ namespace OHOS {
 namespace UserIam {
 namespace Common {
 
-// Per-dispatch byte cursor over a reserved slice of the fuzz input, bound by
+// Per-dispatch byte cursor over a reserved slice of the fuzz input;
+// wraps (up to MAX_WRAPS) when the slice is exhausted.
 class FuzzEnv {
 public:
     static constexpr uint32_t MAX_WRAPS = 64;
@@ -37,9 +38,9 @@ public:
     // RAII binding for one dispatch; nested or leftover binds are not expected.
     class Scope {
     public:
-        Scope(const uint8_t *data, size_t size)
+        Scope(const uint8_t *data, size_t len)
         {
-            Current().Bind(data, size);
+            Current().Bind(data, len);
         }
 
         ~Scope()
@@ -59,10 +60,10 @@ public:
         return env;
     }
 
-    void Bind(const uint8_t *data, size_t size)
+    void Bind(const uint8_t *data, size_t len)
     {
         data_ = data;
-        size_ = size;
+        len_ = len;
         pos_ = 0;
         wrapCount_ = 0;
     }
@@ -70,19 +71,14 @@ public:
     void Clear()
     {
         data_ = nullptr;
-        size_ = 0;
+        len_ = 0;
         pos_ = 0;
         wrapCount_ = 0;
     }
 
     bool HasBytes() const
     {
-        return data_ != nullptr && size_ > 0 && wrapCount_ < MAX_WRAPS;
-    }
-
-    size_t RemainingBytes() const
-    {
-        return pos_ < size_ ? size_ - pos_ : 0;
+        return data_ != nullptr && len_ > 0 && wrapCount_ < MAX_WRAPS;
     }
 
     bool ConsumeBool(bool defaultVal = false)
@@ -111,7 +107,7 @@ public:
         }
         uint8_t value = static_cast<uint8_t>(data_[pos_] ^ static_cast<uint8_t>(wrapCount_ * 0x9EU));
         ++pos_;
-        if (pos_ >= size_) {
+        if (pos_ >= len_) {
             pos_ = 0;
             ++wrapCount_;
         }
@@ -247,7 +243,7 @@ private:
     FuzzEnv &operator=(const FuzzEnv &) = delete;
 
     const uint8_t *data_ {nullptr};
-    size_t size_ {0};
+    size_t len_ {0};
     size_t pos_ {0};
     uint32_t wrapCount_ {0};
 };

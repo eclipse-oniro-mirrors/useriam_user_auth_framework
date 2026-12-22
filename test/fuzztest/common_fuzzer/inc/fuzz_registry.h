@@ -123,17 +123,17 @@ private:
 // Shared dispatch guard used by per-domain LLVMFuzzerTestOneInput mains.
 class FuzzDispatcher {
 public:
-    static void Dispatch(const uint8_t *data, size_t size)
+    static void Dispatch(const uint8_t *data, size_t length)
     {
-        if (data == nullptr || size < sizeof(uint32_t)) {
+        if (data == nullptr || length < sizeof(uint32_t)) {
             return;
         }
         constexpr size_t MIN_REM_FOR_ENV = 16;
         constexpr size_t MAX_ENV_BYTES = 1024;
-        size_t rem = size - sizeof(uint32_t);
+        size_t rem = length - sizeof(uint32_t);
         size_t envLen = (rem >= MIN_REM_FOR_ENV) ? std::min<size_t>(rem / 2, MAX_ENV_BYTES) :
             ((rem >= 8) ? rem / 3 : 0);
-        size_t parcelLen = size - envLen;
+        size_t parcelLen = length - envLen;
         Parcel parcel;
         if (!parcel.WriteBuffer(data, parcelLen)) {
             return;
