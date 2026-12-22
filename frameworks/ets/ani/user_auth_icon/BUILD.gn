@@ -16,7 +16,7 @@ import("//build/ohos.gni")
 
 generate_static_abc("user_auth_icon_ets_abc") {
   base_url = "./"
-  files = [ "./@ohos.userIAM.userAuthIcon.ets" ]
+  files = [ "./@ohos.userIAM.userAuthIcon.ats" ]
   ui_enable = "True"
   is_boot_abc = "True"
   device_dst_file = "/system/framework/user_auth_icon_ets_abc.abc"

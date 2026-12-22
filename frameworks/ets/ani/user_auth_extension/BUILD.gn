@@ -16,7 +16,7 @@ import("//build/ohos.gni")
 
 generate_static_abc("user_auth_extension") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.app.ability.UserAuthExtensionAbility.ets" ]
+  files = [ "./ets/@ohos.app.ability.UserAuthExtensionAbility.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/user_auth_extension.abc"
 }
