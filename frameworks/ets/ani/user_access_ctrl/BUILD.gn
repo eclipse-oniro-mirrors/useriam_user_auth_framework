@@ -29,6 +29,7 @@ ohos_taihe("user_access_ctrl_taihe") {
     ":user_access_ctrl_copy_taihe_idl",
     "$user_auth_framework_path/frameworks/ets/ani/user_auth:user_auth_copy_taihe_idl",
   ]
+  use_ats = true
   outputs = [
     "$taihe_generated_file_path/src/ohos.userIAM.userAccessCtrl.ani.cpp",
     "$taihe_generated_file_path/src/ohos.userIAM.userAccessCtrl.abi.c",
@@ -37,7 +38,7 @@ ohos_taihe("user_access_ctrl_taihe") {
 
 generate_static_abc("user_access_ctrl_abc") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.userIAM.userAccessCtrl.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.userIAM.userAccessCtrl.ats" ]
   is_boot_abc = "True"
   device_dst_file = "system/framework/ohos.userIAM.userAccessCtrl.abc"
   dst_file = "$target_out_dir/ohos.userIAM.userAccessCtrl.abc"
