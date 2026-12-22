@@ -100,6 +100,7 @@ _userauth_test_services_all_sources = [
   "${user_auth_framework_path}/services/ipc/src/user_auth_service.cpp",
   "${user_auth_framework_path}/services/ipc/src/user_auth_service_global_config.cpp",
   "${user_auth_framework_path}/services/ipc/src/user_auth_service_helper.cpp",
+  "${user_auth_framework_path}/services/ipc/src/user_auth_service_inner.cpp",
   "${user_auth_framework_path}/services/ipc/src/user_auth_service_token.cpp",
   "${user_auth_framework_path}/services/ipc/src/user_idm_service.cpp",
   "${user_auth_framework_path}/services/ipc/src/user_idm_service_restore.cpp",

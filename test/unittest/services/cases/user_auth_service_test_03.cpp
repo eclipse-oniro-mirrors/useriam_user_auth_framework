@@ -37,6 +37,7 @@
 #include "resource_node_pool.h"
 #include "user_auth_service.h"
 #include "user_auth_service_helper.h"
+#include "user_auth_service_inner.h"
 #include "user_auth_helper.h"
 
 namespace OHOS {
@@ -696,14 +697,15 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken002, TestSize.Level0
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(INVALID_PARAMETERS, _)).Times(1);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
 
     testTokenIn.resize(1);
     allowableDuration = 25 * 60 * 60 * 1000;
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(SUCCESS, _)).Times(1);
     service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface);
     IpcCommon::DeleteAllPermission();
 }
@@ -717,16 +719,18 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken003, TestSize.Level0
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_SYSTEM_APP_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, _)).Times(1);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
 
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
-    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_PERMISSION_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_PERMISSION_FAILED, _)).Times(1);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), CHECK_SYSTEM_APP_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, _)).Times(1);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 }
 
@@ -749,11 +753,11 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceVerifyAuthToken004, TestSize.Level0
 
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(1);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(GENERAL_ERROR, _)).Times(1);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), GENERAL_ERROR);
+    EXPECT_EQ(service.VerifyAuthToken(testTokenIn, allowableDuration, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 }
 
@@ -795,13 +799,13 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceGetAuthTokenAttrSchedule001, TestSi
     tokenPlain.tokenRedemptionSchedules[0].windowDuration = 60000;
 
     Attributes regularTokenAttr;
-    EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, regularTokenAttr));
+    EXPECT_TRUE(UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, {}, regularTokenAttr));
     std::vector<RedemptionSchedule> schedules;
     EXPECT_FALSE(UserAuthHelper::GetRedemptionSchedulesAttr(regularTokenAttr, schedules));
 
     tokenPlain.tokenType = TOKEN_TYPE_SCHEDULED_AUTH;
     Attributes scheduledTokenAttr;
-    EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, scheduledTokenAttr));
+    EXPECT_TRUE(UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, {}, scheduledTokenAttr));
     EXPECT_TRUE(UserAuthHelper::GetRedemptionSchedulesAttr(scheduledTokenAttr, schedules));
     ASSERT_EQ(schedules.size(), 1u);
     EXPECT_TRUE(schedules[0].hasStartTime);
@@ -809,15 +813,15 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceGetAuthTokenAttrSchedule001, TestSi
 
     tokenPlain.tokenRedemptionSchedules.clear();
     Attributes noScheduleTokenAttr;
-    EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, noScheduleTokenAttr));
+    EXPECT_FALSE(UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, {}, noScheduleTokenAttr));
 
     // the reply obeys the same count limit as the request
     tokenPlain.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT, RedemptionSchedule {});
     Attributes maxTokenAttr;
-    EXPECT_TRUE(service.GetAuthTokenAttr(tokenPlain, {}, maxTokenAttr));
+    EXPECT_TRUE(UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, {}, maxTokenAttr));
     tokenPlain.tokenRedemptionSchedules.push_back(RedemptionSchedule {});
     Attributes oversizedTokenAttr;
-    EXPECT_FALSE(service.GetAuthTokenAttr(tokenPlain, {}, oversizedTokenAttr));
+    EXPECT_FALSE(UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, {}, oversizedTokenAttr));
 }
 
 HWTEST_F(UserAuthServiceTest, QueryReusableAuthResult006, TestSize.Level0)
@@ -868,18 +872,20 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken002, TestSi
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(INVALID_PARAMETERS, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
 
     scheduledAuthToken.resize(maxScheduledAuthTokenSize + 1);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(INVALID_PARAMETERS, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
 
     scheduledAuthToken.resize(1);
     challenge.resize(maxChallengeSize + 1);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(INVALID_PARAMETERS, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 }
 
@@ -891,20 +897,19 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken003, TestSi
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(3);
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
     std::vector<uint8_t> challenge = {1};
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
-        CHECK_SYSTEM_APP_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
 
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
-        CHECK_PERMISSION_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_PERMISSION_FAILED, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
-        CHECK_SYSTEM_APP_FAILED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CHECK_SYSTEM_APP_FAILED, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 }
 
@@ -916,16 +921,16 @@ HWTEST_F(UserAuthServiceTest, UserAuthServiceRedeemScheduledAuthToken004, TestSi
     sptr<MockVerifyTokenCallback> testCallback(nullptr);
     testCallback = sptr<MockVerifyTokenCallback>(new (std::nothrow) MockVerifyTokenCallback());
     EXPECT_NE(testCallback, nullptr);
-    EXPECT_CALL(*testCallback, OnVerifyTokenResult(_, _)).Times(2);
     IpcCommon::AddPermission(USE_USER_ACCESS_MANAGER);
     IpcCommon::AddPermission(IS_SYSTEM_CALLER);
     std::vector<uint8_t> challenge = {1};
     sptr<IVerifyTokenCallback> callbackInterface = testCallback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface),
-        CAPABILITY_NOT_SUPPORTED);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(CAPABILITY_NOT_SUPPORTED, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
 
     challenge.clear();
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), INVALID_PARAMETERS);
+    EXPECT_CALL(*testCallback, OnVerifyTokenResult(INVALID_PARAMETERS, _)).Times(1);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, callbackInterface), SUCCESS);
     IpcCommon::DeleteAllPermission();
 }
 

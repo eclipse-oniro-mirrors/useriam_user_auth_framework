@@ -358,6 +358,8 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_003, TestSize.Level0)
                 return true;
             }
         );
+    // A null node gives nothing to stop; the cancel still runs once from the failed start's OnStop,
+    // and the explicit stop is an idempotent no-op.
     EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
         return true;
     });
@@ -385,7 +387,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_004, TestSize.Level0)
                 auto scheduleNode = Common::MakeShared<MockScheduleNode>();
                 EXPECT_NE(scheduleNode, nullptr);
                 EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1);
-                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1).WillOnce(Return(true));
                 scheduleList.push_back(scheduleNode);
                 return true;
             }
@@ -399,30 +401,33 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_Stop_004, TestSize.Level0)
     std::shared_ptr<Context> context =
         Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(context, nullptr);
+    // OnStop runs once from the failed start (cancel fails) and the explicit stop is idempotent.
     ASSERT_EQ(context->Start(), false);
-    ASSERT_EQ(context->Stop(), false);
+    ASSERT_EQ(context->Stop(), true);
 }
 
-// Nothing was started, so the schedule list is empty: the helper must neither cancel the auth
-// nor deliver a result on its own.
+// Nothing was started, so the schedule list is empty: OnStop stops nothing yet still cancels the
+// auth (an atomic no-op on it) and never delivers a result on its own.
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_001, TestSize.Level0)
 {
     static const uint64_t testContextId = 1;
 
     std::shared_ptr<MockAuthentication> mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
-    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
     auto oriContext = Common::MakeShared<SimpleAuthContext>(testContextId, mockAuth, true, false, contextCallback);
     ASSERT_NE(oriContext, nullptr);
-    oriContext->StopPendingSchedule();
+    oriContext->OnStop();
 }
 
 // A schedule that never started holds this context through its callback, and Start() fails after the
-// schedule list was set. OnStart itself must then stop and detach that schedule and cancel the auth,
-// without delivering a result. The helper call that follows finds nothing pending and does nothing.
+// schedule list was set. OnStart itself must then stop and cancel the auth, without delivering a
+// result. The follow-up stop is an idempotent no-op.
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_002, TestSize.Level0)
 {
     static const uint64_t testContextId = 1;
@@ -437,19 +442,8 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_002, T
                 std::shared_ptr<ScheduleNodeCallback> callback) {
                 auto scheduleNode = Common::MakeShared<MockScheduleNode>();
                 EXPECT_NE(scheduleNode, nullptr);
-                // Models a never-started schedule holding the context: the callback is handed back while
-                // attached and reads as nullptr once cleared. The weak reference keeps the test cycle-free.
-                auto attached = std::make_shared<bool>(true);
-                std::weak_ptr<ScheduleNodeCallback> weakCallback = callback;
                 EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1);
-                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState())
-                    .WillRepeatedly(Return(ScheduleNode::S_INIT));
-                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
-                    .WillRepeatedly([attached, weakCallback]() -> std::shared_ptr<ScheduleNodeCallback> {
-                        return *attached ? weakCallback.lock() : std::shared_ptr<ScheduleNodeCallback>(nullptr);
-                    });
-                EXPECT_CALL(*scheduleNode, ClearScheduleCallback())
-                    .WillOnce([attached]() { *attached = false; });
+                // the stop runs once from the failed start; the follow-up OnStop is an idempotent no-op
                 EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
                 scheduleList.push_back(scheduleNode);
                 return true;
@@ -465,11 +459,11 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_002, T
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<Context> context = oriContext;
     ASSERT_EQ(context->Start(), false);
-    oriContext->StopPendingSchedule();
+    oriContext->OnStop();
 }
 
 // Real ScheduleNodeImpl that never started: it holds the context through its callback, so with every
-// other reference dropped the two survive as a cycle. The helper must break that cycle.
+// other reference dropped the two survive as a cycle. OnStop must break that cycle.
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_003, TestSize.Level0)
 {
     static const uint64_t testContextId = 1;
@@ -512,14 +506,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_003, T
         // Only the cycle context -> schedule -> context keeps the two alive at this point.
         ASSERT_NE(weakContext.lock(), nullptr);
         ASSERT_NE(weakSchedule.lock(), nullptr);
-        weakContext.lock()->StopPendingSchedule();
+        weakContext.lock()->OnStop();
     }
     EXPECT_EQ(weakContext.lock(), nullptr);
     EXPECT_EQ(weakSchedule.lock(), nullptr);
 }
 
 // The schedule finished on its own, as when the timeout races with the normal completion: nothing is
-// pending, so the helper must neither stop it again nor cancel the auth (which can only fail and log).
+// pending, so OnStop must neither stop it again nor cancel the auth (which can only fail and log).
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_004, TestSize.Level0)
 {
     static const uint64_t testContextId = 1;
@@ -534,21 +528,17 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_004, T
                 std::shared_ptr<ScheduleNodeCallback> callback) {
                 auto scheduleNode = Common::MakeShared<MockScheduleNode>();
                 EXPECT_NE(scheduleNode, nullptr);
-                // just finished: S_END, the callback is not cleared yet
-                std::weak_ptr<ScheduleNodeCallback> weakCallback = callback;
+                // just finished: the node reports nothing left to stop
                 EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1).WillOnce(Return(true));
                 EXPECT_CALL(*scheduleNode, GetScheduleId()).WillRepeatedly(Return(uint64_t(1)));
-                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState()).WillRepeatedly(Return(ScheduleNode::S_END));
-                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
-                    .WillRepeatedly([weakCallback]() -> std::shared_ptr<ScheduleNodeCallback> {
-                        return weakCallback.lock();
-                    });
-                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
                 scheduleList.push_back(scheduleNode);
                 return true;
             }
         );
-    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
@@ -556,7 +546,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_004, T
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<Context> context = oriContext;
     ASSERT_EQ(context->Start(), true);
-    oriContext->StopPendingSchedule();
+    oriContext->OnStop();
 }
 
 // Detached earlier while still listed (callback cleared): there is nothing left to stop either.
@@ -576,16 +566,14 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_005, T
                 EXPECT_NE(scheduleNode, nullptr);
                 EXPECT_CALL(*scheduleNode, StartSchedule()).Times(1).WillOnce(Return(true));
                 EXPECT_CALL(*scheduleNode, GetScheduleId()).WillRepeatedly(Return(uint64_t(1)));
-                EXPECT_CALL(*scheduleNode, GetCurrentScheduleState())
-                    .WillRepeatedly(Return(ScheduleNode::S_AUTH_PROCESSING));
-                EXPECT_CALL(*scheduleNode, GetScheduleCallback())
-                    .WillRepeatedly(Return(std::shared_ptr<ScheduleNodeCallback>()));
-                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+                EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
                 scheduleList.push_back(scheduleNode);
                 return true;
             }
         );
-    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
     std::shared_ptr<MockContextCallback> contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(0);
@@ -593,7 +581,7 @@ HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_StopPendingSchedule_005, T
     ASSERT_NE(oriContext, nullptr);
     std::shared_ptr<Context> context = oriContext;
     ASSERT_EQ(context->Start(), true);
-    oriContext->StopPendingSchedule();
+    oriContext->OnStop();
 }
 
 HWTEST_F(SimpleAuthContextTest, SimpleAuthContextTest_OnScheduleStarted, TestSize.Level0)

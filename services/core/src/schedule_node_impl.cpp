@@ -209,15 +209,19 @@ bool ScheduleNodeImpl::StopSchedule(ResultCode errorCode)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
+    ScheduleNode::State state = GetCurrentScheduleState();
+    if (state == ScheduleNode::S_END || GetScheduleCallback() == nullptr) {
+        IAM_LOGD("schedule %{public}s not pending, skip stop", GET_MASKED_STRING(info_.scheduleId).c_str());
+        return false;
+    }
+    if (state == ScheduleNode::S_INIT) {
+        ClearScheduleCallback();
+        IAM_LOGD("schedule %{public}s never started, detach callback", GET_MASKED_STRING(info_.scheduleId).c_str());
+        return true;
+    }
     SetFwkResultCode(errorCode);
     IAM_LOGI("stop schedule %{public}s, error code %{public}d", GET_MASKED_STRING(info_.scheduleId).c_str(),
         errorCode);
-    if (GetCurrentScheduleState() == ScheduleNode::S_INIT) {
-        // E_STOP_AUTH has no transition out of S_INIT: kicking the machine only queues a no-op task
-        // whose owner guard transiently pins this node on the timer thread.
-        IAM_LOGD("schedule never started, skip machine kick");
-        return true;
-    }
     return TryKickMachine(E_STOP_AUTH);
 }
 

@@ -91,7 +91,7 @@ void LocalRemoteAuthContext::OnTimeOut()
 {
     IAM_LOGI("%{public}s timeout", GetDescription());
     NotifyResult(ResultCode::TIMEOUT, "LocalRemoteAuthContext OnTimeOut");
-    StopPendingSchedule();
+    OnStop();
 }
 
 } // namespace UserAuth

@@ -60,6 +60,17 @@ public:
 
     /**
      * @brief Redeem a scheduled auth token to a real-time auth token.
+     *
+     * Redemption requires the scheduled auth token to pass the integrity check, fall within a redemption window
+     * of its schedules and be bound to valid credentials. Redeeming multiple times in the same window is allowed,
+     * and each redemption issues a new real-time auth token.
+     *
+     * @param challenge Challenge bound to the scheduled auth token to redeem; cannot be empty or exceed 32 bytes.
+     * @param scheduledAuthToken Scheduled auth token to redeem; cannot exceed 1024 bytes and is issued after a
+     * successful authentication.
+     * @param callback Callback of redeem result; extraInfo carries the redeemed real-time auth token on success.
+     *
+     * @return Return redeem result(0:success; other:failed).
      */
     virtual void RedeemScheduledAuthToken(const std::vector<uint8_t> &challenge,
         const std::vector<uint8_t> &scheduledAuthToken,

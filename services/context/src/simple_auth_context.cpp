@@ -233,14 +233,14 @@ bool SimpleAuthContext::OnStart()
     }
     SetScheduleList(scheduleList);
 
-    Common::IamScopeGuard detachSchedulesGuard([this]() { StopPendingSchedule(); });
+    Common::IamScopeGuard stopSchedulesGuard([this]() { OnStop(); });
     IF_FALSE_LOGE_AND_RETURN_VAL(scheduleList.size() == 1, false);
     IF_FALSE_LOGE_AND_RETURN_VAL(scheduleList[0] != nullptr, false);
     EnterWait(StageId::S_BEGIN_SCHEDULE_START);
     bool startScheduleRet = scheduleList[0]->StartSchedule();
     ExitWait(StageId::S_BEGIN_SCHEDULE_END);
     IF_FALSE_LOGE_AND_RETURN_VAL(startScheduleRet, false);
-    detachSchedulesGuard.Cancel();
+    stopSchedulesGuard.Cancel();
     PostEvent(EVENT_AUTH_INITIATED, AuthEventInfo {});
     IAM_LOGI("%{public}s Schedule:%{public}s Type:%{public}d success", GetDescription(),
         GET_MASKED_STRING(scheduleList[0]->GetScheduleId()).c_str(), scheduleList[0]->GetAuthType());
@@ -278,11 +278,20 @@ void SimpleAuthContext::OnResult(int32_t resultCode, const std::shared_ptr<Attri
 bool SimpleAuthContext::OnStop()
 {
     IAM_LOGI("%{public}s start", GetDescription());
-    auto scheduleList = GetScheduleList();
-    if (scheduleList.size() == 1 && scheduleList[0] != nullptr) {
-        scheduleList[0]->StopSchedule();
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        if (hasStopped_) {
+            IAM_LOGD("%{public}s already stopped", GetDescription());
+            return true;
+        }
+        hasStopped_ = true;
     }
-
+    auto scheduleList = GetScheduleList();
+    for (const auto &schedule : scheduleList) {
+        if (schedule != nullptr) {
+            schedule->StopSchedule();
+        }
+    }
     IF_FALSE_LOGE_AND_RETURN_VAL(auth_ != nullptr, false);
     bool cancelRet = auth_->Cancel();
     if (!cancelRet) {
@@ -291,30 +300,6 @@ bool SimpleAuthContext::OnStop()
         return cancelRet;
     }
     return true;
-}
-
-void SimpleAuthContext::StopPendingSchedule()
-{
-    auto scheduleList = GetScheduleList();
-    bool hasPendingSchedule = false;
-    for (const auto &schedule : scheduleList) {
-        if (schedule == nullptr || schedule->GetCurrentScheduleState() == ScheduleNode::S_END ||
-            schedule->GetScheduleCallback() == nullptr) {
-            // finished, or already detached: such a schedule holds no reference to this context
-            continue;
-        }
-        hasPendingSchedule = true;
-        if (schedule->GetCurrentScheduleState() == ScheduleNode::S_INIT) {
-            // The schedule never started. E_STOP_AUTH has no transition out of S_INIT, so the stop below
-            // is a no-op on it and it would keep this context alive through its callback: detach it.
-            schedule->ClearScheduleCallback();
-        }
-    }
-    if (!hasPendingSchedule) {
-        IAM_LOGD("%{public}s no pending schedule", GetDescription());
-        return;
-    }
-    OnStop();
 }
 
 void SimpleAuthContext::SendAuthExecutorMsg()

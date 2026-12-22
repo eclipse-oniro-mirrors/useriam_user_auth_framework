@@ -69,7 +69,8 @@ public:
 
 private:
     void HandleAuthSuccessResult(int32_t resultCode, const Attributes &finalResult);
-    std::vector<uint8_t> FilterSystemApiOnlyKeys(const Attributes &finalResult, std::vector<uint8_t> extraInfo);
+    std::vector<uint8_t> FilterExtraInfoForNonSystemCaller(const Attributes &finalResult,
+        std::vector<uint8_t> extraInfo);
     sptr<IIamCallback> iamCallback_ {nullptr};
     bool isSystemApiCaller_ {false};
     Context::ContextStopCallback stopCallback_ {nullptr};

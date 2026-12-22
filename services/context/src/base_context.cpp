@@ -225,14 +225,14 @@ bool BaseContext::AcquireCompletion() const
 bool BaseContext::NotifyResult(int32_t resultCode, const std::string &finishReason,
     const Attributes &finalResult) const
 {
+    if (!AcquireCompletion()) {
+        return true;
+    }
     std::shared_ptr<ContextCallback> callback;
     {
         std::lock_guard<std::recursive_mutex> guard(mutex_);
         IF_FALSE_LOGE_AND_RETURN_VAL(callback_ != nullptr, false);
         callback = callback_;
-    }
-    if (!AcquireCompletion()) {
-        return true;
     }
     callback->SetTraceAuthFinishReason(finishReason);
     callback->OnResult(resultCode, finalResult);

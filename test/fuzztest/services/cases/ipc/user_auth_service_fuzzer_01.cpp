@@ -25,6 +25,7 @@
 #include "iam_logger.h"
 #include "mock_ipc_common.h"
 #include "user_auth_service.h"
+#include "user_auth_service_inner.h"
 #include "user_auth_common_defines.h"
 #include "user_recognition_callback_stub.h"
 #include "ilaunch_service_callback.h"
@@ -1122,7 +1123,7 @@ void FuzzGetAuthTokenAttr(Parcel &parcel)
     FillFuzzUint8Vector(parcel, rootSecret);
     EngUserAuthTokenExtraInfo extraInfoOut = { .rootSecret = rootSecret };
     Attributes extraInfo;
-    GetAuthService().GetAuthTokenAttr(tokenPlain, extraInfoOut, extraInfo);
+    UserAuthServiceInner::GetAuthTokenAttr(tokenPlain, extraInfoOut, extraInfo);
     EnsureTask();
     IAM_LOGI("end");
 }

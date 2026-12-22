@@ -186,8 +186,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginWidgetAuth004, TestSize.
 
 HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication001, TestSize.Level0)
 {
-    static const int32_t apiVersion = 10;
-    uint64_t testContextId = 1;
+        uint64_t testContextId = 1;
     auto service = Common::MakeShared<MockUserAuthService>();
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, AuthUser(_, _, _, _)).Times(1);
@@ -215,8 +214,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication001, TestS
     testAuthParam.challenge = {0};
     testAuthParam.authTypes = {AuthType::FACE};
     auto testCallback = Common::MakeShared<MockAuthenticationCallback>();
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(apiVersion,
-        testAuthParam, testCallback);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(testAuthParam, testCallback);
     EXPECT_EQ(contextId, testContextId);
     dr->OnRemoteDied(obj);
     IpcClientUtils::ResetObj();
@@ -224,8 +222,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication001, TestS
 
 HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication002, TestSize.Level0)
 {
-    static const int32_t apiVersion = 10;
-    uint64_t testContextId = 1;
+        uint64_t testContextId = 1;
     auto service = Common::MakeShared<MockUserAuthService>();
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, AuthUser(_, _, _, _)).Times(1);
@@ -253,8 +250,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication002, TestS
     testAuthParam.challenge = {0};
     testAuthParam.authTypes = {AuthType::FACE, AuthType::FINGERPRINT};
     auto testCallback = Common::MakeShared<MockAuthenticationCallback>();
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(apiVersion,
-        testAuthParam, testCallback);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(testAuthParam, testCallback);
     EXPECT_EQ(contextId, testContextId);
     dr->OnRemoteDied(obj);
     IpcClientUtils::ResetObj();
@@ -262,8 +258,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication002, TestS
 
 HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication003, TestSize.Level0)
 {
-    static const int32_t apiVersion = 10;
-    auto service = Common::MakeShared<MockUserAuthService>();
+        auto service = Common::MakeShared<MockUserAuthService>();
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, AuthUser(_, _, _, _)).Times(0);
 
@@ -279,8 +274,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication003, TestS
         .WillOnce([](int32_t result, const Attributes &extraInfo) {
             EXPECT_EQ(result, static_cast<int32_t>(ResultCode::INVALID_PARAMETERS));
         });
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(apiVersion,
-        testAuthParam, testCallback);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(testAuthParam, testCallback);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     // empty authTypes rejects locally before GetProxy registers a death recipient, dr stays null here
     IpcClientUtils::ResetObj();
@@ -288,8 +282,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication003, TestS
 
 HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication004, TestSize.Level0)
 {
-    static const int32_t apiVersion = 10;
-    auto service = Common::MakeShared<MockUserAuthService>();
+        auto service = Common::MakeShared<MockUserAuthService>();
     EXPECT_NE(service, nullptr);
     EXPECT_CALL(*service, AuthUser(_, _, _, _)).Times(1);
     ON_CALL(*service, AuthUser)
@@ -316,8 +309,7 @@ HWTEST_F(UserAuthNapiClientTest, UserAuthNapiClientBeginAuthentication004, TestS
         .WillOnce([](int32_t result, const Attributes &extraInfo) {
             EXPECT_EQ(result, static_cast<int32_t>(ResultCode::GENERAL_ERROR));
         });
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(apiVersion,
-        testAuthParam, testCallback);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(testAuthParam, testCallback);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     dr->OnRemoteDied(obj);
     IpcClientUtils::ResetObj();
@@ -490,7 +482,7 @@ HWTEST_F(UserAuthNapiClientTest, BeginAuthenticationFoldsSingleAuthType, TestSiz
     EXPECT_CALL(*inner, OnResult).Times(0);
     AuthParamInner param = MinimalAuthParam();
     param.authTypes = {AuthType::FACE};
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(8, param, inner);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(param, inner);
     EXPECT_EQ(contextId, 9u);
     IpcClientUtils::ResetObj();
 }
@@ -512,7 +504,7 @@ HWTEST_F(UserAuthNapiClientTest, BeginAuthenticationReportsProxyFailure, TestSiz
     auto inner = Common::MakeShared<MockAuthenticationCallback>();
     ASSERT_NE(inner, nullptr);
     EXPECT_CALL(*inner, OnResult(GENERAL_ERROR, _)).Times(1);
-    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(8, MinimalAuthParam(), inner);
+    uint64_t contextId = UserAuthNapiClientImpl::GetInstance().BeginAuthentication(MinimalAuthParam(), inner);
     EXPECT_EQ(contextId, BAD_CONTEXT_ID);
     IpcClientUtils::ResetObj();
 }
@@ -521,12 +513,12 @@ HWTEST_F(UserAuthNapiClientTest, BeginAuthenticationRejectsBadInput, TestSize.Le
 {
     auto inner = Common::MakeShared<MockAuthenticationCallback>();
     ASSERT_NE(inner, nullptr);
-    EXPECT_EQ(UserAuthNapiClientImpl::GetInstance().BeginAuthentication(8, MinimalAuthParam(), nullptr),
+    EXPECT_EQ(UserAuthNapiClientImpl::GetInstance().BeginAuthentication(MinimalAuthParam(), nullptr),
         BAD_CONTEXT_ID);
     EXPECT_CALL(*inner, OnResult(INVALID_PARAMETERS, _)).Times(1);
     AuthParamInner param = MinimalAuthParam();
     param.authTypes.clear();
-    EXPECT_EQ(UserAuthNapiClientImpl::GetInstance().BeginAuthentication(8, param, inner), BAD_CONTEXT_ID);
+    EXPECT_EQ(UserAuthNapiClientImpl::GetInstance().BeginAuthentication(param, inner), BAD_CONTEXT_ID);
 }
 
 HWTEST_F(UserAuthNapiClientTest, BeginWidgetAuthRejectsMissingCallbacks, TestSize.Level0)

@@ -20,6 +20,7 @@
 #define LOG_FILE_ID LOG_FILE_USER_AUTH_SERVICE
 
 #include "user_auth_service.h"
+#include "user_auth_service_inner.h"
 
 #include <cstdint>
 #include <optional>
@@ -1432,21 +1433,21 @@ void RunTokenAttrHelper(Parcel &parcel, UserAuthService &service)
     plain.tokenType = TOKEN_TYPE_LOCAL_AUTH;
     EngUserAuthTokenExtraInfo extraInfo = {};
     Attributes attr;
-    (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // local token, no root secret
+    (void)UserAuthServiceInner::GetAuthTokenAttr(plain, extraInfo, attr); // local token, no root secret
     extraInfo.rootSecret.assign(FUZZ_ROOT_SECRET_LEN, 0x5a);
-    (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // root secret stored
+    (void)UserAuthServiceInner::GetAuthTokenAttr(plain, extraInfo, attr); // root secret stored
     extraInfo.rootSecret.clear();
     plain.tokenType = TOKEN_TYPE_SCHEDULED_AUTH;
-    (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // scheduled without schedules
+    (void)UserAuthServiceInner::GetAuthTokenAttr(plain, extraInfo, attr); // scheduled without schedules
     RedemptionSchedule schedule = {};
     schedule.hasStartTime = true;
     schedule.startTime = TEST_TOKEN_INTERVAL_MS;
     schedule.windowDuration = TEST_TOKEN_WINDOW_DUR;
     schedule.recurrence = RedemptionRecurrence {TEST_TOKEN_INTERVAL_MS, false, 0};
     plain.tokenRedemptionSchedules.push_back(schedule);
-    (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // scheduled with one schedule
+    (void)UserAuthServiceInner::GetAuthTokenAttr(plain, extraInfo, attr); // scheduled with one schedule
     plain.tokenRedemptionSchedules.assign(MAX_REDEMPTION_SCHEDULE_COUNT + 1, schedule);
-    (void)service.GetAuthTokenAttr(plain, extraInfo, attr); // over the schedule count
+    (void)UserAuthServiceInner::GetAuthTokenAttr(plain, extraInfo, attr); // over the schedule count
 
     sptr<IGetExecutorPropertyCallback> getCallback =
         sptr<IGetExecutorPropertyCallback>(new (std::nothrow) MainlineGetPropCallback());

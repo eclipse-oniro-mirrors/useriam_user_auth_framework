@@ -870,7 +870,7 @@ public:
             isFinished_ = true;
         }
         uint64_t contextId = UserAuth::UserAuthNapiClientImpl::Instance().BeginAuthentication(
-            UserAuth::API_VERSION_10, authParamInner_, callback_);
+            authParamInner_, callback_);
         {
             std::lock_guard<std::recursive_mutex> guard(mutex_);
             contextId_ = contextId;

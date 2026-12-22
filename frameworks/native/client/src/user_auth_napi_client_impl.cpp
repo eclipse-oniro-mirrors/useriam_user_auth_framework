@@ -254,11 +254,11 @@ void UserAuthNapiClientImpl::InitIpcRemoteAuthParam(const std::optional<RemoteAu
     }
 }
 
-uint64_t UserAuthNapiClientImpl::BeginAuthentication(int32_t apiVersion, const AuthParamInner &authParam,
+uint64_t UserAuthNapiClientImpl::BeginAuthentication(const AuthParamInner &authParam,
     const std::shared_ptr<AuthenticationCallback> &callback)
 {
-    IAM_LOGI("start, apiVersion: %{public}d authTypeSize: %{public}zu authTrustLevel: %{public}u userId:%{public}d",
-        apiVersion, authParam.authTypes.size(), authParam.authTrustLevel, authParam.userId);
+    IAM_LOGI("start, authTypeSize: %{public}zu authTrustLevel: %{public}u userId:%{public}d",
+        authParam.authTypes.size(), authParam.authTrustLevel, authParam.userId);
     if (!callback) {
         IAM_LOGE("auth callback is nullptr");
         return BAD_CONTEXT_ID;

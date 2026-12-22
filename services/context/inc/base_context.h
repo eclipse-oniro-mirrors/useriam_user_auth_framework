@@ -77,6 +77,9 @@ protected:
     bool isPrimaryContext_ = false;
     bool isSceneboardCaller_ = false;
 
+protected:
+    mutable std::recursive_mutex mutex_;
+
 private:
     bool Start() final;
     bool Stop() final;
@@ -85,7 +88,6 @@ private:
     bool hasStarted_ = false;
     bool stopRequested_ = false;
     mutable bool completed_ = false;
-    mutable std::recursive_mutex mutex_;
     int32_t latestError_ = ResultCode::GENERAL_ERROR;
     std::vector<std::shared_ptr<ScheduleNode>> scheduleList_;
 };
