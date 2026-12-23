@@ -118,6 +118,7 @@ private:
     std::recursive_mutex mutex_;
     std::shared_ptr<IamHitraceHelper> iamHitraceHelper_;
     // result
+    bool startSubmitted_ {false};
     int32_t executorResultCode_ {GENERAL_ERROR};
     std::optional<int32_t> fwkResultCode_ {std::nullopt};
     std::shared_ptr<Attributes> scheduleResult_ {nullptr};
