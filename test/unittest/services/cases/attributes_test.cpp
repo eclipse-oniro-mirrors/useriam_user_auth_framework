@@ -334,6 +334,52 @@ HWTEST_F(AttributesTest, AttributesUint8ByteArray, TestSize.Level0)
     }
 }
 
+HWTEST_F(AttributesTest, AttributesBoolByteArray, TestSize.Level0)
+{
+    {
+        constexpr int SIZE = 8192;
+
+        Attributes attrs;
+        std::vector<bool> array;
+        array.reserve(SIZE);
+        for (int i = 0; i < SIZE; i++) {
+            array.push_back(i % 2 == 0);
+        }
+        EXPECT_TRUE(attrs.SetBoolArrayValue(Attributes::ATTR_FREEZING_TIME, array));
+
+        std::vector<bool> out;
+        EXPECT_TRUE(attrs.GetBoolArrayValue(Attributes::ATTR_FREEZING_TIME, out));
+        EXPECT_EQ(out.size(), array.size());
+        for (size_t i = 0; i < array.size(); i++) {
+            EXPECT_EQ(out[i], array[i]);
+        }
+    }
+    {
+        Attributes attrs;
+        std::vector<bool> array;
+        EXPECT_TRUE(attrs.SetBoolArrayValue(Attributes::ATTR_FREEZING_TIME, array));
+
+        EXPECT_TRUE(attrs.GetBoolArrayValue(Attributes::ATTR_FREEZING_TIME, array));
+        EXPECT_TRUE(array.empty());
+    }
+    {
+        // Test round-trip through serialization
+        Attributes attrs1;
+        std::vector<bool> original = {true, false, true, true, false};
+        EXPECT_TRUE(attrs1.SetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, original));
+
+        auto buffer = attrs1.Serialize();
+        Attributes attrs2(buffer);
+
+        std::vector<bool> decoded;
+        EXPECT_TRUE(attrs2.GetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, decoded));
+        EXPECT_EQ(decoded.size(), original.size());
+        for (size_t i = 0; i < original.size(); i++) {
+            EXPECT_EQ(decoded[i], original[i]);
+        }
+    }
+}
+
 HWTEST_F(AttributesTest, AttributesDeserializeMismatch, TestSize.Level0)
 {
     const std::vector<uint8_t> raw = {0, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0, 0, 20, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 5, 0,
@@ -372,6 +418,9 @@ HWTEST_F(AttributesTest, AttributesEmptyArrays, TestSize.Level0)
     std::vector<uint8_t> u8Vector;
     EXPECT_TRUE(attrs1.SetUint8ArrayValue(Attributes::ATTR_FREEZING_TIME, u8Vector));
 
+    std::vector<bool> boolVector;
+    EXPECT_TRUE(attrs1.SetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, boolVector));
+
     auto buff = attrs1.Serialize();
     EXPECT_FALSE(buff.empty());
     Attributes attrs2(buff);
@@ -389,6 +438,9 @@ HWTEST_F(AttributesTest, AttributesEmptyArrays, TestSize.Level0)
 
     EXPECT_TRUE(attrs1.GetUint8ArrayValue(Attributes::ATTR_FREEZING_TIME, u8Vector));
     EXPECT_THAT(u8Vector, IsEmpty());
+
+    EXPECT_TRUE(attrs1.GetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, boolVector));
+    EXPECT_THAT(boolVector, IsEmpty());
 }
 
 HWTEST_F(AttributesTest, AttributesCopyAndMove, TestSize.Level0)
@@ -878,6 +930,8 @@ HWTEST_F(AttributesTest, AttributesTest01, TestSize.Level0)
     attribute.SetUint16ArrayValue(Attributes::ATTR_ROOT, uint16ArrayValue);
     std::vector<uint8_t> uint8ArrayValue = {};
     attribute.SetUint8ArrayValue(Attributes::ATTR_ROOT, uint8ArrayValue);
+    std::vector<bool> boolArrayValue = {};
+    attribute.SetBoolArrayValue(Attributes::ATTR_ROOT, boolArrayValue);
     std::vector<int32_t> int32ArrayValue = {};
     attribute.SetInt32ArrayValue(Attributes::ATTR_ROOT, int32ArrayValue);
     Attributes AttributesValue = Attributes(extraInfo);
@@ -922,6 +976,8 @@ HWTEST_F(AttributesTest, AttributesTest02, TestSize.Level0)
     attribute.GetUint16ArrayValue(Attributes::ATTR_ROOT, uint16ArrayValue);
     std::vector<uint8_t> uint8ArrayValue = {};
     attribute.GetUint8ArrayValue(Attributes::ATTR_ROOT, uint8ArrayValue);
+    std::vector<bool> boolArrayValue = {};
+    attribute.GetBoolArrayValue(Attributes::ATTR_ROOT, boolArrayValue);
     std::vector<int32_t> int32ArrayValue = {};
     attribute.GetInt32ArrayValue(Attributes::ATTR_ROOT, int32ArrayValue);
     attribute.GetAttributesValue(Attributes::ATTR_ROOT, attributeValue);
@@ -1046,6 +1102,7 @@ HWTEST_F(AttributesTest, SetAndGetAllArrayTypesRoundTrip, TestSize.Level0)
     EXPECT_TRUE(attr.SetInt32ArrayValue(Attributes::ATTR_AUTH_TYPE, {6, -7}));
     EXPECT_TRUE(attr.SetUint16ArrayValue(Attributes::ATTR_EXECUTOR_ROLE, {8, 9}));
     EXPECT_TRUE(attr.SetUint8ArrayValue(Attributes::ATTR_CHALLENGE, {10, 11}));
+    EXPECT_TRUE(attr.SetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, {true, false, true}));
 
     std::vector<uint64_t> u64s;
     EXPECT_TRUE(attr.GetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, u64s));
@@ -1062,6 +1119,12 @@ HWTEST_F(AttributesTest, SetAndGetAllArrayTypesRoundTrip, TestSize.Level0)
     std::vector<uint8_t> u8s;
     EXPECT_TRUE(attr.GetUint8ArrayValue(Attributes::ATTR_CHALLENGE, u8s));
     EXPECT_EQ(u8s, std::vector<uint8_t>({10, 11}));
+    std::vector<bool> bools;
+    EXPECT_TRUE(attr.GetBoolArrayValue(Attributes::ATTR_ABANDON_FLAG_LIST, bools));
+    EXPECT_EQ(bools.size(), 3u);
+    EXPECT_TRUE(bools[0]);
+    EXPECT_FALSE(bools[1]);
+    EXPECT_TRUE(bools[2]);
 }
 
 HWTEST_F(AttributesTest, MoveCtorTransfersEntriesAndEmptiesSource, TestSize.Level0)

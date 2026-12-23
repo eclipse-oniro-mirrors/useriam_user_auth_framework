@@ -108,6 +108,7 @@ HWTEST(AttributesTest, MovedFromAttributesRejectContainerSetters, TestSize.Level
     EXPECT_FALSE(movedFrom.SetUint32ArrayValue(key, {1}));
     EXPECT_FALSE(movedFrom.SetUint16ArrayValue(key, {1}));
     EXPECT_FALSE(movedFrom.SetUint8ArrayValue(key, {1}));
+    EXPECT_FALSE(movedFrom.SetBoolArrayValue(key, {true}));
     EXPECT_FALSE(movedFrom.SetInt32ArrayValue(key, {1}));
     EXPECT_FALSE(movedFrom.SetAttributesValue(key, valid));
     EXPECT_FALSE(movedFrom.SetAttributesArrayValue(key, array));
@@ -150,6 +151,8 @@ HWTEST(AttributesTest, MovedFromAttributesRejectContainerGetters, TestSize.Level
     EXPECT_FALSE(movedFrom.GetUint32ArrayValue(key, uint32Array));
     EXPECT_FALSE(movedFrom.GetUint16ArrayValue(key, uint16Array));
     EXPECT_FALSE(movedFrom.GetUint8ArrayValue(key, uint8Array));
+    std::vector<bool> boolArray;
+    EXPECT_FALSE(movedFrom.GetBoolArrayValue(key, boolArray));
     EXPECT_FALSE(movedFrom.GetInt32ArrayValue(key, int32Array));
     EXPECT_FALSE(movedFrom.GetAttributesValue(key, nested));
     EXPECT_FALSE(movedFrom.GetAttributesArrayValue(key, attributesArray));
@@ -201,6 +204,7 @@ HWTEST(AttributesTest, FullAttributesRejectContainerSetters, TestSize.Level0)
     EXPECT_FALSE(full.SetUint32ArrayValue(absentKey, {1}));
     EXPECT_FALSE(full.SetUint16ArrayValue(absentKey, {1}));
     EXPECT_FALSE(full.SetUint8ArrayValue(absentKey, {1}));
+    EXPECT_FALSE(full.SetBoolArrayValue(absentKey, {true}));
     EXPECT_FALSE(full.SetInt32ArrayValue(absentKey, {1}));
     EXPECT_FALSE(full.SetAttributesValue(absentKey, valid));
     EXPECT_EQ(full.GetKeys().size(), MAX_ATTR_COUNT + 1);

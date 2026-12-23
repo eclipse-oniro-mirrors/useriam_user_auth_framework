@@ -56,6 +56,7 @@ public:
     bool SetUint32ArrayValue(AttributeKey key, const std::vector<uint32_t> &value);
     bool SetUint16ArrayValue(AttributeKey key, const std::vector<uint16_t> &value);
     bool SetUint8ArrayValue(AttributeKey key, const std::vector<uint8_t> &value);
+    bool SetBoolArrayValue(AttributeKey key, const std::vector<bool> &value);
     bool SetInt32ArrayValue(AttributeKey key, const std::vector<int32_t> &value);
 
     bool GetBoolValue(AttributeKey key, bool &value) const;
@@ -70,6 +71,7 @@ public:
     bool GetUint32ArrayValue(AttributeKey key, std::vector<uint32_t> &value) const;
     bool GetUint16ArrayValue(AttributeKey key, std::vector<uint16_t> &value) const;
     bool GetUint8ArrayValue(AttributeKey key, std::vector<uint8_t> &value) const;
+    bool GetBoolArrayValue(AttributeKey key, std::vector<bool> &value) const;
     bool GetInt32ArrayValue(AttributeKey key, std::vector<int32_t> &value) const;
     bool GetAttributesValue(AttributeKey key, Impl &array) const;
     std::vector<uint8_t> Serialize() const;
@@ -94,6 +96,7 @@ private:
     static bool EncodeUint32ArrayValue(const std::vector<uint32_t> &src, std::vector<uint8_t> &dst);
     static bool EncodeUint16ArrayValue(const std::vector<uint16_t> &src, std::vector<uint8_t> &dst);
     static bool EncodeUint8ArrayValue(const std::vector<uint8_t> &src, std::vector<uint8_t> &dst);
+    static bool EncodeBoolArrayValue(const std::vector<bool> &src, std::vector<uint8_t> &dst);
 
     static bool DecodeBoolValue(const std::vector<uint8_t> &src, bool &dst);
     static bool DecodeUint64Value(const std::vector<uint8_t> &src, uint64_t &dst);
@@ -106,6 +109,7 @@ private:
     static bool DecodeUint32ArrayValue(const std::vector<uint8_t> &src, std::vector<uint32_t> &dst);
     static bool DecodeUint16ArrayValue(const std::vector<uint8_t> &src, std::vector<uint16_t> &dst);
     static bool DecodeUint8ArrayValue(const std::vector<uint8_t> &src, std::vector<uint8_t> &dst);
+    static bool DecodeBoolArrayValue(const std::vector<uint8_t> &src, std::vector<bool> &dst);
     static bool DecodeInt32ArrayValue(const std::vector<uint8_t> &src, std::vector<int32_t> &dst);
     static bool CheckAttributeLength(const uint8_t *curr, const uint8_t *end, uint32_t length);
     static bool ParseAttributes(const uint8_t *&curr, const uint8_t *&end,
@@ -434,6 +438,23 @@ bool Attributes::Impl::SetUint8ArrayValue(AttributeKey key, const std::vector<ui
     return true;
 }
 
+bool Attributes::Impl::SetBoolArrayValue(AttributeKey key, const std::vector<bool> &value)
+{
+    std::vector<uint8_t> dest;
+    if (!EncodeBoolArrayValue(value, dest)) {
+        IAM_LOGE("EncodeBoolArrayValue error");
+        return false;
+    }
+
+    if (map_.size() > MAX_ATTR_COUNT) {
+        IAM_LOGE("attrs size reach max");
+        return false;
+    }
+
+    map_.insert_or_assign(key, dest);
+    return true;
+}
+
 bool Attributes::Impl::SetAttributesValue(Attributes::AttributeKey key, const Attributes::Impl &value)
 {
     std::vector<uint8_t> dest = value.Serialize();
@@ -639,6 +660,20 @@ bool Attributes::Impl::GetUint8ArrayValue(AttributeKey key, std::vector<uint8_t>
 
     if (!DecodeUint8ArrayValue(iter->second, value)) {
         IAM_LOGE("DecodeUint8ArrayValue error");
+        return false;
+    }
+    return true;
+}
+
+bool Attributes::Impl::GetBoolArrayValue(AttributeKey key, std::vector<bool> &value) const
+{
+    auto iter = map_.find(key);
+    if (iter == map_.end()) {
+        return false;
+    }
+
+    if (!DecodeBoolArrayValue(iter->second, value)) {
+        IAM_LOGE("DecodeBoolArrayValue error");
         return false;
     }
     return true;
@@ -882,6 +917,20 @@ bool Attributes::Impl::EncodeUint8ArrayValue(const std::vector<uint8_t> &src, st
     return true;
 }
 
+bool Attributes::Impl::EncodeBoolArrayValue(const std::vector<bool> &src, std::vector<uint8_t> &dst)
+{
+    if (src.size() > MAX_ATTR_LENGTH) {
+        return false;
+    }
+
+    std::vector<uint8_t> out(src.size());
+    for (size_t i = 0; i < src.size(); i++) {
+        out[i] = src[i] ? 1 : 0;
+    }
+    dst.swap(out);
+    return true;
+}
+
 bool Attributes::Impl::DecodeBoolValue(const std::vector<uint8_t> &src, bool &dst)
 {
     if (src.size() != 1) {
@@ -1056,6 +1105,16 @@ bool Attributes::Impl::DecodeUint8ArrayValue(const std::vector<uint8_t> &src, st
     return true;
 }
 
+bool Attributes::Impl::DecodeBoolArrayValue(const std::vector<uint8_t> &src, std::vector<bool> &dst)
+{
+    std::vector<bool> out(src.size());
+    for (size_t i = 0; i < src.size(); i++) {
+        out[i] = (src[i] != 0);
+    }
+    dst.swap(out);
+    return true;
+}
+
 bool Attributes::Impl::DecodeInt32ArrayValue(const std::vector<uint8_t> &src, std::vector<int32_t> &dst)
 {
     if (src.size() % (sizeof(int32_t) / sizeof(uint8_t)) != 0) {
@@ -1194,6 +1253,14 @@ bool Attributes::SetUint8ArrayValue(AttributeKey key, const std::vector<uint8_t>
         return false;
     }
     return impl_->SetUint8ArrayValue(key, value);
+}
+
+bool Attributes::SetBoolArrayValue(AttributeKey key, const std::vector<bool> &value)
+{
+    if (!impl_) {
+        return false;
+    }
+    return impl_->SetBoolArrayValue(key, value);
 }
 
 bool Attributes::SetInt32ArrayValue(AttributeKey key, const std::vector<int32_t> &value)
@@ -1378,6 +1445,14 @@ bool Attributes::GetUint8ArrayValue(AttributeKey key, std::vector<uint8_t> &valu
         return false;
     }
     return impl_->GetUint8ArrayValue(key, value);
+}
+
+bool Attributes::GetBoolArrayValue(AttributeKey key, std::vector<bool> &value) const
+{
+    if (!impl_) {
+        return false;
+    }
+    return impl_->GetBoolArrayValue(key, value);
 }
 
 bool Attributes::GetInt32ArrayValue(AttributeKey key, std::vector<int32_t> &value) const

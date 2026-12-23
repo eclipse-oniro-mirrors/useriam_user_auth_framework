@@ -125,7 +125,7 @@ public:
         return static_cast<ResultCode>(fuzzParcel_->ReadInt32());
     }
 
-    ResultCode Delete(const std::vector<uint64_t> &templateIdList) override
+    ResultCode Delete(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (fuzzParcel_ == nullptr) {
@@ -755,8 +755,7 @@ void FuzzBaseExecutorHdiDefaults(Parcel &parcel)
     (void)hdi.Authenticate(scheduleId, authParam, callback);
     (void)hdi.Collect(scheduleId, collectParam, callback);
     (void)hdi.Identify(scheduleId, identifyParam, callback);
-    (void)hdi.Delete(templateIds);
-    (void)hdi.DeleteExt(templateIds, extraInfo);
+    (void)hdi.Delete(templateIds, extraInfo);
     (void)hdi.SendCommand(PROPERTY_MODE_GET, extraInfo, callback);
     (void)hdi.GetProperty(templateIds, keys, property);
     (void)hdi.SetCachedTemplates(templateIds);

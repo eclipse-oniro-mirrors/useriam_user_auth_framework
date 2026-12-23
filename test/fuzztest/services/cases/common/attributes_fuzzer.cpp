@@ -286,6 +286,27 @@ void FuzzAttributesSetGetUint8ArrayValue(Parcel &parcel)
     }
 }
 
+void FuzzAttributesSetGetBoolArrayValue(Parcel &parcel)
+{
+    IAM_LOGI("start");
+    Attributes attributes;
+    Attributes::AttributeKey key = static_cast<Attributes::AttributeKey>(parcel.ReadUint32());
+    vector<uint8_t> rawValue;
+    FillFuzzUint8Vector(parcel, rawValue);
+    vector<bool> value(rawValue.size());
+    for (size_t i = 0; i < rawValue.size(); i++) {
+        value[i] = (rawValue[i] != 0);
+    }
+
+    bool setResult = attributes.SetBoolArrayValue(key, value);
+    if (setResult) {
+        vector<bool> getValue;
+        bool getResult = attributes.GetBoolArrayValue(key, getValue);
+        IAM_LOGI("SetGetBoolArrayValue: set=%{public}d, get=%{public}d, size=%{public}zu", setResult, getResult,
+            getValue.size());
+    }
+}
+
 void FuzzAttributesSerialize(Parcel &parcel)
 {
     IAM_LOGI("start");
@@ -641,6 +662,7 @@ IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint32ArrayValue);
 IAM_FUZZ_REGISTER(FuzzAttributesSetGetInt32ArrayValue);
 IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint16ArrayValue);
 IAM_FUZZ_REGISTER(FuzzAttributesSetGetUint8ArrayValue);
+IAM_FUZZ_REGISTER(FuzzAttributesSetGetBoolArrayValue);
 IAM_FUZZ_REGISTER(FuzzAttributesSerialize);
 IAM_FUZZ_REGISTER(FuzzAttributesHasAttribute);
 IAM_FUZZ_REGISTER(FuzzAttributesConstructor);

@@ -1364,9 +1364,9 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_001, Te
     int32_t ret = GetExecutorAndMockStub(executor, executorCallback, mockExecutorHdi, mockMessenger);
     ASSERT_EQ(ret, ResultCode::SUCCESS);
 
-    EXPECT_CALL(*mockExecutorHdi, Delete(_))
+    EXPECT_CALL(*mockExecutorHdi, Delete(_, _))
         .Times(Exactly(1))
-        .WillOnce([](const std::vector<uint64_t> &templateIdList) {
+        .WillOnce([](const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) {
             EXPECT_EQ(templateIdList.size(), static_cast<size_t>(1));
             EXPECT_EQ(templateIdList[0], testTemplateId);
             return ResultCode::SUCCESS;
@@ -1375,7 +1375,7 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_001, Te
     auto property = MakeShared<Attributes>();
     ASSERT_NE(property, nullptr);
     property->SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
-    property->SetUint64Value(Attributes::ATTR_TEMPLATE_ID, testTemplateId);
+    property->SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, {testTemplateId});
     Attributes results;
     ret = executorCallback->OnSetProperty(*property, results);
     ASSERT_EQ(ret, ResultCode::SUCCESS);
@@ -1390,12 +1390,12 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_002, Te
     int32_t ret = GetExecutorAndMockStub(executor, executorCallback, mockExecutorHdi, mockMessenger);
     ASSERT_EQ(ret, ResultCode::SUCCESS);
 
-    EXPECT_CALL(*mockExecutorHdi, Delete(_)).Times(Exactly(0));
+    EXPECT_CALL(*mockExecutorHdi, Delete(_, _)).Times(Exactly(0));
 
     auto property = MakeShared<Attributes>();
     ASSERT_NE(property, nullptr);
     property->SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
-    // Error: missing template id
+    // Error: missing template id list
     Attributes results;
     ret = executorCallback->OnSetProperty(*property, results);
     ASSERT_EQ(ret, ResultCode::GENERAL_ERROR);
@@ -1412,12 +1412,12 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_003, Te
     int32_t ret = GetExecutorAndMockStub(executor, executorCallback, mockExecutorHdi, mockMessenger);
     ASSERT_EQ(ret, ResultCode::SUCCESS);
 
-    EXPECT_CALL(*mockExecutorHdi, Delete(_)).Times(Exactly(0));
+    EXPECT_CALL(*mockExecutorHdi, Delete(_, _)).Times(Exactly(0));
 
     auto property = MakeShared<Attributes>();
     ASSERT_NE(property, nullptr);
     property->SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
-    property->SetUint64Value(Attributes::ATTR_TEMPLATE_ID, testTemplateId);
+    property->SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, {testTemplateId});
     // Error: Executor is disconnected
     executor->OnHdiDisconnect();
     Attributes results;
@@ -1436,9 +1436,9 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_004, Te
     int32_t ret = GetExecutorAndMockStub(executor, executorCallback, mockExecutorHdi, mockMessenger);
     ASSERT_EQ(ret, ResultCode::SUCCESS);
 
-    EXPECT_CALL(*mockExecutorHdi, Delete(_))
+    EXPECT_CALL(*mockExecutorHdi, Delete(_, _))
         .Times(Exactly(1))
-        .WillOnce([](const std::vector<uint64_t> &templateIdList) {
+        .WillOnce([](const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) {
             EXPECT_EQ(templateIdList.size(), static_cast<size_t>(1));
             EXPECT_EQ(templateIdList[0], testTemplateId);
             // Error: return error
@@ -1448,7 +1448,7 @@ HWTEST_F(ExecutorTest, UserAuthExecutor_OnSetProperty_DeleteTemplateTest_004, Te
     auto property = MakeShared<Attributes>();
     ASSERT_NE(property, nullptr);
     property->SetUint32Value(Attributes::ATTR_PROPERTY_MODE, PROPERTY_MODE_DEL);
-    property->SetUint64Value(Attributes::ATTR_TEMPLATE_ID, testTemplateId);
+    property->SetUint64ArrayValue(Attributes::ATTR_TEMPLATE_ID_LIST, {testTemplateId});
     Attributes results;
     ret = executorCallback->OnSetProperty(*property, results);
     ASSERT_EQ(ret, ResultCode::GENERAL_ERROR);

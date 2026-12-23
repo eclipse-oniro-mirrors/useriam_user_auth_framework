@@ -92,13 +92,7 @@ public:
         return ReplyToCallback(callbackObj);
     }
 
-    ResultCode Delete(const std::vector<uint64_t> &templateIdList) override
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return ReadResult();
-    }
-
-    ResultCode DeleteExt(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
+    ResultCode Delete(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
     {
         std::lock_guard<std::mutex> lock(mutex_);
         return ReadResult();

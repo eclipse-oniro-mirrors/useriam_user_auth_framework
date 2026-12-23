@@ -42,7 +42,6 @@ public:
         CALL_COLLECT,
         CALL_IDENTIFY,
         CALL_DELETE,
-        CALL_DELETE_EXT,
         CALL_SEND_COMMAND,
         CALL_GET_PROPERTY,
         CALL_SET_CACHED_TEMPLATES,
@@ -132,21 +131,13 @@ public:
         return PickResult(CALL_IDENTIFY);
     }
 
-    ResultCode Delete(const std::vector<uint64_t> &templateIdList) override
+    ResultCode Delete(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
     {
         std::lock_guard<std::mutex> lock(mutex_);
         CountCall(CALL_DELETE);
         lastTemplateIdList_ = templateIdList;
-        return PickResult(CALL_DELETE);
-    }
-
-    ResultCode DeleteExt(const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &extraInfo) override
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        CountCall(CALL_DELETE_EXT);
-        lastTemplateIdList_ = templateIdList;
         lastExtraInfo_ = extraInfo;
-        return PickResult(CALL_DELETE_EXT);
+        return PickResult(CALL_DELETE);
     }
 
     ResultCode SendCommand(PropertyMode commandId, const std::vector<uint8_t> &extraInfo,
