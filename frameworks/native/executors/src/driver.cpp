@@ -31,8 +31,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
-Driver::Driver(const std::string &serviceName, uint16_t id, std::shared_ptr<IAuthDriverHdi> driver)
-    : serviceName_(serviceName), id_(id), driver_(driver) {}
+Driver::Driver(const std::string &serviceName, HdiConfig hdiConfig)
+    : serviceName_(serviceName), hdiConfig_(hdiConfig) {}
 
 void Driver::Init()
 {
@@ -98,8 +98,8 @@ void Driver::OnHdiConnect()
         return;
     }
     std::vector<std::shared_ptr<IAuthExecutorHdi>> executorHdiList;
-    IF_FALSE_LOGE_AND_RETURN(driver_ != nullptr);
-    driver_->GetExecutorList(executorHdiList);
+    IF_FALSE_LOGE_AND_RETURN(hdiConfig_.driver != nullptr);
+    hdiConfig_.driver->GetExecutorList(executorHdiList);
     IAM_LOGI("executorHdiList length is %{public}zu", executorHdiList.size());
     if (executorHdiList.empty()) {
         IAM_LOGE("executorHdiList is empty, hdiConnected fail.");
@@ -113,7 +113,7 @@ void Driver::OnHdiConnect()
             IAM_LOGI("executorHdi is nullptr, skip");
             continue;
         }
-        auto executor = Common::MakeShared<Executor>(executorMgrWrapper, executorHdi, id_);
+        auto executor = Common::MakeShared<Executor>(executorMgrWrapper, executorHdi, hdiConfig_.id);
         if (executor == nullptr) {
             IAM_LOGE("MakeShared failed");
             continue;
@@ -144,8 +144,8 @@ void Driver::OnHdiDisconnect()
     }
     executorList_.clear();
 
-    IF_FALSE_LOGE_AND_RETURN(driver_ != nullptr);
-    driver_->OnHdiDisconnect();
+    IF_FALSE_LOGE_AND_RETURN(hdiConfig_.driver != nullptr);
+    hdiConfig_.driver->OnHdiDisconnect();
 }
 
 void Driver::OnFrameworkReady()
@@ -182,8 +182,8 @@ void Driver::OnFrameworkDown()
         return;
     }
     isFwkReady_ = false;
-    IF_FALSE_LOGE_AND_RETURN(driver_ != nullptr);
-    driver_->OnFrameworkDown();
+    IF_FALSE_LOGE_AND_RETURN(hdiConfig_.driver != nullptr);
+    hdiConfig_.driver->OnFrameworkDown();
 }
 
 void Driver::RegisterExecutors()

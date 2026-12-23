@@ -16,7 +16,6 @@
 #ifndef EXECUTOR_DRIVER_H
 #define EXECUTOR_DRIVER_H
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -25,14 +24,14 @@
 #include "device_manager_listener.h"
 #include "executor.h"
 #include "framework_ready_listener.h"
-#include "iam_executor_iauth_driver_hdi.h"
+#include "iam_executor_idriver_manager.h"
 
 namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 class Driver : public std::enable_shared_from_this<Driver>, public NoCopyable {
 public:
-    Driver(const std::string &serviceName, uint16_t id, std::shared_ptr<IAuthDriverHdi> driver);
+    Driver(const std::string &serviceName, HdiConfig hdiConfig);
     ~Driver() override = default;
 
     void Init();
@@ -52,8 +51,7 @@ private:
     std::vector<std::shared_ptr<Executor>> executorList_;
 
     std::string serviceName_;
-    uint16_t id_ = 0;
-    std::shared_ptr<IAuthDriverHdi> driver_;
+    HdiConfig hdiConfig_;
     std::shared_ptr<DeviceManagerListener> deviceManagerListener_;
     std::shared_ptr<FrameworkReadyListener> frameworkReadyListener_;
 };

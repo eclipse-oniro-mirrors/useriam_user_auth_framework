@@ -16,7 +16,6 @@
 #include "gtest/gtest.h"
 
 #include "driver.h"
-#include "iam_executor_idriver_manager.h"
 #include "iam_ptr.h"
 #include "mock_iauth_driver_hdi.h"
 #include "mock_iauth_executor_hdi.h"
@@ -92,7 +91,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_001, TestSize.Level0)
                 });
             executorList.push_back(executorHdi);
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
 }
@@ -103,7 +102,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_002, TestSize.Level0)
     HdiConfig config = {};
     config.id = 1;
     config.driver = nullptr;
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
 }
@@ -121,7 +120,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_003, TestSize.Level0)
         .WillOnce([](std::vector<std::shared_ptr<IAuthExecutorHdi>> &executorList) {
             executorList.clear();
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
 }
@@ -139,7 +138,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_004, TestSize.Level0)
         .WillOnce([](std::vector<std::shared_ptr<IAuthExecutorHdi>> &executorList) {
             executorList.push_back(nullptr);
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
 }
@@ -170,7 +169,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_CallTwice, TestSize.Level0)
                 });
             executorList.push_back(executorHdi);
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
     driver->OnHdiConnect();
@@ -203,7 +202,7 @@ HWTEST_F(DriverTest, Driver_OnHdiDisconnect_001, TestSize.Level0)
             executorList.push_back(executorHdi);
         });
     EXPECT_CALL(*driverHdi, OnHdiDisconnect()).Times(Exactly(1));
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
     driver->OnHdiDisconnect();
@@ -215,7 +214,7 @@ HWTEST_F(DriverTest, Driver_OnHdiDisconnect_002, TestSize.Level0)
     HdiConfig config = {};
     config.id = 1;
     config.driver = nullptr;
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiDisconnect();
 }
@@ -246,7 +245,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkReady_001, TestSize.Level0)
                 });
             executorList.push_back(executorHdi);
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
     driver->OnFrameworkReady();
@@ -258,7 +257,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkReady_NotConnected, TestSize.Level0)
     HdiConfig config = {};
     config.id = 1;
     config.driver = MakeShared<MockIAuthDriverHdi>();
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnFrameworkReady();
 }
@@ -289,7 +288,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkReady_CallTwice, TestSize.Level0)
                 });
             executorList.push_back(executorHdi);
         });
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
     driver->OnFrameworkReady();
@@ -305,7 +304,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkDown_001, TestSize.Level0)
     ASSERT_NE(driverHdi, nullptr);
     config.driver = driverHdi;
     EXPECT_CALL(*driverHdi, OnFrameworkDown()).Times(Exactly(1));
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnFrameworkReady();
     driver->OnFrameworkDown();
@@ -317,7 +316,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkDown_002, TestSize.Level0)
     HdiConfig config = {};
     config.id = 1;
     config.driver = nullptr;
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnFrameworkDown();
 }
@@ -331,7 +330,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkDown_003, TestSize.Level0)
     ASSERT_NE(driverHdi, nullptr);
     config.driver = driverHdi;
     EXPECT_CALL(*driverHdi, OnFrameworkDown()).Times(Exactly(0));
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnFrameworkDown();
 }
@@ -345,7 +344,7 @@ HWTEST_F(DriverTest, Driver_OnFrameworkDown_004, TestSize.Level0)
     ASSERT_NE(driverHdi, nullptr);
     config.driver = driverHdi;
     EXPECT_CALL(*driverHdi, OnFrameworkDown()).Times(Exactly(1));
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnFrameworkReady();
     driver->OnFrameworkDown();
@@ -381,7 +380,7 @@ HWTEST_F(DriverTest, Driver_OnHdiConnect_MultipleExecutors, TestSize.Level0)
             }
         });
     EXPECT_CALL(*driverHdi, OnHdiDisconnect()).Times(Exactly(1));
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
     driver->OnHdiConnect();
     driver->OnHdiDisconnect();
@@ -392,7 +391,7 @@ HWTEST_F(DriverTest, Driver_Constructor, TestSize.Level0)
     std::string serviceName = "test_service";
     HdiConfig config = {};
     config.id = 100;
-    auto driver = MakeShared<Driver>(serviceName, config.id, config.driver);
+    auto driver = MakeShared<Driver>(serviceName, config);
     ASSERT_NE(driver, nullptr);
 }
 // Covers frameworks/native/executors/src/driver.cpp: the stored connect /
@@ -427,7 +426,7 @@ DriverRig MakeRig(bool withExecutor, bool withNullDriver = false, bool doInit = 
     HdiConfig config;
     config.id = 1;
     config.driver = withNullDriver ? nullptr : rig.driverHdi;
-    rig.driver = MakeShared<Driver>(TEST_SERVICE_NAME, config.id, config.driver);
+    rig.driver = MakeShared<Driver>(TEST_SERVICE_NAME, config);
     if (doInit) {
         rig.driver->Init();
     }

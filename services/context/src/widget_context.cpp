@@ -739,8 +739,7 @@ void WidgetContext::SetSysDialogZOrder(WidgetCmdParameters &widgetCmdParameters)
 {
     IAM_LOGI("enter");
     std::vector<std::string> processName;
-    auto &appStateObserverMgr = ContextAppStateObserverManager::GetInstance();
-    if (appStateObserverMgr.IsScreenLocked()) {
+    if (ContextAppStateObserverManager::GetInstance().IsScreenLocked()) {
         IAM_LOGI("the screen is currently locked, set zOrder");
         widgetCmdParameters.sysDialogZOrder = SYSDIALOG_ZORDER_UPPER;
     }
@@ -760,8 +759,7 @@ void WidgetContext::SetSysDialogZOrder(WidgetCmdParameters &widgetCmdParameters)
 
 bool WidgetContext::IsWidgetLaunchAllowed() const
 {
-    auto &appStateObserverMgr = ContextAppStateObserverManager::GetInstance();
-    if (!appStateObserverMgr.IsScreenLocked()) {
+    if (!ContextAppStateObserverManager::GetInstance().IsScreenLocked()) {
         return true;
     }
     EngCallerAuthInfo info {
