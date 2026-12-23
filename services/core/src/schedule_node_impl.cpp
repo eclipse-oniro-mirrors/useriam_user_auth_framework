@@ -195,6 +195,7 @@ bool ScheduleNodeImpl::StartSchedule()
         if (!TryKickMachine(E_START_AUTH)) {
             return false;
         }
+        startSubmitted_ = true;
     }
     StartTimer();
     return true;
@@ -214,11 +215,14 @@ bool ScheduleNodeImpl::StopSchedule(ResultCode errorCode)
         IAM_LOGD("schedule %{public}s not pending, skip stop", GET_MASKED_STRING(info_.scheduleId).c_str());
         return false;
     }
-    if (state == ScheduleNode::S_INIT) {
+    if (!startSubmitted_) {
+        // Never started: detach so the callback cannot pin the context forever.
         ClearScheduleCallback();
         IAM_LOGD("schedule %{public}s never started, detach callback", GET_MASKED_STRING(info_.scheduleId).c_str());
         return true;
     }
+    // The start event is queued ahead of this stop event, so the FSM leaves S_INIT first and the
+    // stop lands in the normal stopping states, which deliver the result.
     SetFwkResultCode(errorCode);
     IAM_LOGI("stop schedule %{public}s, error code %{public}d", GET_MASKED_STRING(info_.scheduleId).c_str(),
         errorCode);
