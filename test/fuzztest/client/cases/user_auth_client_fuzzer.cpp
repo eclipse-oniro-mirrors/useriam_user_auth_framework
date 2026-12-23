@@ -1189,14 +1189,14 @@ void FuzzCovUserAuthNapiAuthOps(Parcel &parcel)
     param.tokenRedemptionSchedules.push_back(schedule);
     auto callback = std::make_shared<DummyCovAuthenticationCallback>();
 
-    (void)client.BeginAuthentication(TEST_API_VERSION, param, callback);
+    (void)client.BeginAuthentication(param, callback);
     AuthParamInner emptyTypes = param;
     emptyTypes.authTypes.clear();
-    (void)client.BeginAuthentication(TEST_API_VERSION, emptyTypes, callback);
+    (void)client.BeginAuthentication(emptyTypes, callback);
     AuthParamInner singleType = param;
     singleType.authTypes = {AuthType::FINGERPRINT};
-    (void)client.BeginAuthentication(TEST_API_VERSION, singleType, callback);
-    (void)client.BeginAuthentication(TEST_API_VERSION, singleType, nullptr);
+    (void)client.BeginAuthentication(singleType, callback);
+    (void)client.BeginAuthentication(singleType, nullptr);
     (void)client.CancelAuthentication(COV_CONTEXT_ID, CancelReason::ORIGINAL_CANCEL);
     FakeAuthProxyObject::FireAllDeathRecipients();
     IAM_LOGI("end");
@@ -1688,17 +1688,17 @@ void FuzzCovClientNapiFaultOps(Parcel &parcel)
     SetWidgetParamClientCallback::WidgetParamExt widgetParam;
 
     ArmNextSendRequestFailure();
-    (void)client.BeginAuthentication(TEST_API_VERSION, param, callback);
+    (void)client.BeginAuthentication(param, callback);
     ArmNextSendRequestErrCode();
     (void)client.BeginWidgetAuth(TEST_API_VERSION, param, widgetParam, callback, modalCallback);
     ArmNextSaLookupNull();
-    (void)client.BeginAuthentication(TEST_API_VERSION, param, callback);
+    (void)client.BeginAuthentication(param, callback);
     ArmNextSaLookupNull();
     (void)client.BeginWidgetAuth(TEST_API_VERSION, param, widgetParam, callback, modalCallback);
     ArmNextSendRequestFailure();
     (void)client.BeginWidgetAuth(TEST_API_VERSION, param, widgetParam, callback, modalCallback);
     ArmNextSendRequestErrCode();
-    (void)client.BeginAuthentication(TEST_API_VERSION, param, callback);
+    (void)client.BeginAuthentication(param, callback);
     FireClientProxyDeath();
     IAM_LOGI("end");
 }

@@ -41,7 +41,7 @@ public:
         const SetWidgetParamClientCallback::WidgetParamExt &widgetParamExt,
         const std::shared_ptr<AuthenticationCallback> &callback,
         const std::shared_ptr<UserAuthModalClientCallback> &modalCallback);
-    uint64_t BeginAuthentication(int32_t apiVersion, const AuthParamInner &authParam,
+    uint64_t BeginAuthentication(const AuthParamInner &authParam,
         const std::shared_ptr<AuthenticationCallback> &callback);
     int32_t CancelAuthentication(uint64_t contextId, int32_t cancelReason);
 

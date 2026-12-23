@@ -322,7 +322,7 @@ void RemoteAuthContext::OnTimeOut()
 void RemoteAuthContext::NotifyResultAndStopSchedule(int32_t resultCode, const std::string &finishReason)
 {
     NotifyResult(resultCode, finishReason);
-    StopPendingSchedule();
+    OnStop();
 }
 } // namespace UserAuth
 } // namespace UserIam

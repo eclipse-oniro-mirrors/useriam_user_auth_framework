@@ -168,10 +168,9 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplStripSystemApiOnlyAttrsForN
     contextCallback->OnResult(SUCCESS, *testAttr);
 }
 
-HWTEST_F(ContextCallbackImplTest, ContextCallbackImplStripV10SystemApiOnlyAttrsForNonSystemCaller, TestSize.Level0)
+HWTEST_F(ContextCallbackImplTest, ContextCallbackImplKeepLockoutAttrsForInnerApiVersionCaller, TestSize.Level0)
 {
-    // the v10 UserAuthResult path (AuthUser entry) reports the lockout fields as @systemapi,
-    // so the SA must strip them before the result leaves the service
+    // caller type is the only filter axis; inner-api sdkVersion no longer strips the lockout fields
     auto testAttr = Common::MakeShared<Attributes>();
     ASSERT_TRUE(testAttr != nullptr);
     EXPECT_TRUE(testAttr->SetInt32Value(Attributes::ATTR_RESULT_CODE, SUCCESS));
@@ -189,9 +188,9 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplStripV10SystemApiOnlyAttrsF
         .WillOnce([](int32_t result, const std::vector<uint8_t> &reqRet) {
             Attributes received(reqRet);
             EXPECT_TRUE(received.HasAttribute(Attributes::ATTR_RESULT_CODE));
-            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_REMAIN_TIMES));
-            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_FREEZING_TIME));
-            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_NEXT_FAIL_LOCKOUT_DURATION));
+            EXPECT_TRUE(received.HasAttribute(Attributes::ATTR_REMAIN_TIMES));
+            EXPECT_TRUE(received.HasAttribute(Attributes::ATTR_FREEZING_TIME));
+            EXPECT_TRUE(received.HasAttribute(Attributes::ATTR_NEXT_FAIL_LOCKOUT_DURATION));
             EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_USER_ID));
             EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_CREDENTIAL_ID));
             EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_PIN_EXPIRED_INFO));
@@ -202,6 +201,58 @@ HWTEST_F(ContextCallbackImplTest, ContextCallbackImplStripV10SystemApiOnlyAttrsF
     ASSERT_NE(contextCallback, nullptr);
     contextCallback->SetSystemApiCaller(false);
     contextCallback->SetTraceSdkVersion(INNER_API_VERSION_10000);
+    contextCallback->OnResult(SUCCESS, *testAttr);
+}
+
+HWTEST_F(ContextCallbackImplTest, ContextCallbackImplWhitelistNonSystemCallerExtraInfo, TestSize.Level0)
+{
+    // fail-closed: only whitelisted keys may reach non-system callers, unknown keys are stripped
+    auto testAttr = Common::MakeShared<Attributes>();
+    ASSERT_TRUE(testAttr != nullptr);
+    const std::vector<uint8_t> testToken = {1, 2, 3, 4};
+    const uint64_t testDigest = 0x1234567890ABCDEF;
+    const uint16_t testCount = 3;
+    EXPECT_TRUE(testAttr->SetUint8ArrayValue(Attributes::ATTR_SIGNATURE, testToken));
+    EXPECT_TRUE(testAttr->SetInt32Value(Attributes::ATTR_AUTH_TYPE, FINGERPRINT));
+    EXPECT_TRUE(testAttr->SetInt32Value(Attributes::ATTR_RESULT_CODE, SUCCESS));
+    EXPECT_TRUE(testAttr->SetUint64Value(Attributes::ATTR_CREDENTIAL_DIGEST, testDigest));
+    EXPECT_TRUE(testAttr->SetUint16Value(Attributes::ATTR_CREDENTIAL_COUNT, testCount));
+    EXPECT_TRUE(testAttr->SetInt32Value(Attributes::ATTR_REMAIN_TIMES, 2));
+    EXPECT_TRUE(testAttr->SetUint8ArrayValue(Attributes::ATTR_ROOT_SECRET, testToken));
+    EXPECT_TRUE(testAttr->SetBoolValue(Attributes::ATTR_RE_ENROLL_FLAG, true));
+    EXPECT_TRUE(testAttr->SetUint8ArrayValue(Attributes::ATTR_SIGNED_AUTH_RESULT, testToken));
+
+    sptr<MockUserAuthCallback> mockCallback(new (nothrow) MockUserAuthCallback());
+    ASSERT_TRUE(mockCallback != nullptr);
+    EXPECT_CALL(*mockCallback, OnResult(_, _))
+        .Times(Exactly(1))
+        .WillOnce([&testToken, &testDigest, &testCount](int32_t result, const std::vector<uint8_t> &reqRet) {
+            Attributes received(reqRet);
+            std::vector<uint8_t> token;
+            uint64_t digest = 0;
+            uint16_t count = 0;
+            int32_t int32Value = 0;
+            EXPECT_TRUE(received.GetUint8ArrayValue(Attributes::ATTR_SIGNATURE, token));
+            EXPECT_TRUE(token == testToken);
+            EXPECT_TRUE(received.GetInt32Value(Attributes::ATTR_AUTH_TYPE, int32Value));
+            EXPECT_TRUE(int32Value == FINGERPRINT);
+            EXPECT_TRUE(received.GetInt32Value(Attributes::ATTR_RESULT_CODE, int32Value));
+            EXPECT_TRUE(int32Value == SUCCESS);
+            EXPECT_TRUE(received.GetUint64Value(Attributes::ATTR_CREDENTIAL_DIGEST, digest));
+            EXPECT_TRUE(digest == testDigest);
+            EXPECT_TRUE(received.GetUint16Value(Attributes::ATTR_CREDENTIAL_COUNT, count));
+            EXPECT_TRUE(count == testCount);
+            EXPECT_TRUE(received.GetInt32Value(Attributes::ATTR_REMAIN_TIMES, int32Value));
+            EXPECT_TRUE(int32Value == 2);
+            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_ROOT_SECRET));
+            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_RE_ENROLL_FLAG));
+            EXPECT_FALSE(received.HasAttribute(Attributes::ATTR_SIGNED_AUTH_RESULT));
+            return SUCCESS;
+        });
+    sptr<IIamCallback> callback = mockCallback;
+    auto contextCallback = ContextCallback::NewInstance(callback, TRACE_AUTH_USER_BEHAVIOR);
+    ASSERT_NE(contextCallback, nullptr);
+    contextCallback->SetSystemApiCaller(false);
     contextCallback->OnResult(SUCCESS, *testAttr);
 }
 

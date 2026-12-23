@@ -37,7 +37,7 @@ namespace OHOS {
 namespace UserIam {
 namespace UserAuth {
 namespace {
-int64_t GetLocalWallClockTimeMs()
+std::optional<int64_t> GetLocalWallClockTimeMs()
 {
     constexpr int64_t msPerSecond = 1000;
     const auto now = std::chrono::system_clock::now();
@@ -46,7 +46,11 @@ int64_t GetLocalWallClockTimeMs()
     struct tm localTm = {};
     localtime_r(&seconds, &localTm);
     const auto offsetMs = Common::SafeMul<int64_t>(static_cast<int64_t>(localTm.tm_gmtoff), msPerSecond);
-    return offsetMs.has_value() ? Common::SafeAdd(epochMs, offsetMs.value()).value_or(epochMs) : epochMs;
+    if (!offsetMs.has_value()) {
+        IAM_LOGE("safe mul gmtoff fail");
+        return std::nullopt;
+    }
+    return Common::SafeAdd(epochMs, offsetMs.value());
 }
 
 std::string LogScheduleErrorDesc(std::string desc)
@@ -407,9 +411,13 @@ int32_t UserAuthHelper::CheckRedemptionSchedules(const std::vector<RedemptionSch
     }
     /* Omitted startTime: precheck R <= E - S against the local wall clock now; the
      * engine rechecks against the wall value it freezes at issuance. */
-    const int64_t nowLocalWallMs = GetLocalWallClockTimeMs();
+    const std::optional<int64_t> nowLocalWallMs = GetLocalWallClockTimeMs();
+    if (!nowLocalWallMs.has_value()) {
+        IAM_LOGE("get local wall clock fail");
+        return GENERAL_ERROR;
+    }
     for (size_t i = 0; i < schedules.size(); ++i) {
-        if (CheckOneRedemptionSchedule(schedules[i], nowLocalWallMs, errorDesc) != SUCCESS) {
+        if (CheckOneRedemptionSchedule(schedules[i], nowLocalWallMs.value(), errorDesc) != SUCCESS) {
             IAM_LOGE("schedule[%{public}zu] value check fail", i);
             return INVALID_PARAMETERS;
         }

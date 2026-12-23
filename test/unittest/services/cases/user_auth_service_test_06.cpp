@@ -428,7 +428,7 @@ HWTEST_F(UserAuthServiceScenariosTest, VerifyAuthTokenScheduledAuthWithoutSchedu
 
     AddTokenPermissions();
     sptr<IVerifyTokenCallback> cb = callback;
-    EXPECT_EQ(service.VerifyAuthToken(tokenIn, 0, cb), GENERAL_ERROR);
+    EXPECT_EQ(service.VerifyAuthToken(tokenIn, 0, cb), SUCCESS);
     IpcCommon::DeleteAllPermission();
     EXPECT_EQ(reported, GENERAL_ERROR);
 }
@@ -452,7 +452,7 @@ HWTEST_F(UserAuthServiceScenariosTest, VerifyAuthTokenScheduledAuthTooManySchedu
 
     AddTokenPermissions();
     sptr<IVerifyTokenCallback> cb = callback;
-    EXPECT_EQ(service.VerifyAuthToken(tokenIn, 0, cb), GENERAL_ERROR);
+    EXPECT_EQ(service.VerifyAuthToken(tokenIn, 0, cb), SUCCESS);
     IpcCommon::DeleteAllPermission();
     EXPECT_EQ(reported, GENERAL_ERROR);
 }
@@ -472,7 +472,7 @@ HWTEST_F(UserAuthServiceScenariosTest, RedeemScheduledAuthTokenEngineFailureProp
 
     AddTokenPermissions();
     sptr<IVerifyTokenCallback> cb = callback;
-    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, cb), GENERAL_ERROR);
+    EXPECT_EQ(service.RedeemScheduledAuthToken(challenge, scheduledAuthToken, cb), SUCCESS);
     IpcCommon::DeleteAllPermission();
     EXPECT_EQ(reported, GENERAL_ERROR);
 }

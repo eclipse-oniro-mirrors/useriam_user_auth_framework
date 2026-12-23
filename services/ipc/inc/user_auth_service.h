@@ -177,8 +177,6 @@ private:
     int32_t GetUserConfigParamInner(int32_t userId, int32_t authType, int32_t type,
         IpcGlobalConfigValue &ipcGlobalConfigValue);
     bool IsUserIdValid(int32_t userId) const;
-    bool GetAuthTokenAttr(const EngUserAuthTokenPlain &tokenPlain, const EngUserAuthTokenExtraInfo &extraInfo,
-        Attributes &attributes);
     std::shared_ptr<ResourceNode> GetResourseNode(AuthType authType);
     int32_t ProcessPinExpired(int32_t ret, std::vector<AuthType> &validType,
         ContextFactory::AuthWidgetContextPara &para);

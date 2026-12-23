@@ -14,6 +14,7 @@
  */
 #include "context_callback_impl.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 #include <new>
@@ -40,17 +41,17 @@ ContextCallbackNotifyListener::ContextCallbackNotifyListener() = default;
 ContextCallbackNotifyListener::~ContextCallbackNotifyListener() = default;
 
 namespace {
-const std::vector<Attributes::AttributeKey> SYSTEM_API_ONLY_KEYS = {
-    Attributes::ATTR_CREDENTIAL_ID,
-    Attributes::ATTR_USER_ID,
-    Attributes::ATTR_PIN_EXPIRED_INFO,
-};
-
-const std::vector<Attributes::AttributeKey> V10_SYSTEM_API_ONLY_KEYS = {
+const std::vector<Attributes::AttributeKey> NON_SYSTEM_API_KEYS = {
+    Attributes::ATTR_SIGNATURE,
+    Attributes::ATTR_AUTH_TYPE,
+    Attributes::ATTR_RESULT_CODE,
     Attributes::ATTR_REMAIN_TIMES,
     Attributes::ATTR_FREEZING_TIME,
     Attributes::ATTR_NEXT_FAIL_LOCKOUT_DURATION,
+    Attributes::ATTR_CREDENTIAL_DIGEST,
+    Attributes::ATTR_CREDENTIAL_COUNT,
 };
+
 } // namespace
 
 ContextCallbackImpl::ContextCallbackImpl(sptr<IIamCallback> iamCallback, OperationType operationType)
@@ -162,7 +163,7 @@ void ContextCallbackImpl::OnResult(int32_t resultCode, const Attributes &finalRe
     metaData_.endTime = std::chrono::steady_clock::now();
 
     if (iamCallback_ != nullptr) {
-        std::vector<uint8_t> extraInfo = FilterSystemApiOnlyKeys(finalResult, finalResult.Serialize());
+        std::vector<uint8_t> extraInfo = FilterExtraInfoForNonSystemCaller(finalResult, finalResult.Serialize());
         iamCallback_->OnResult(resultCode, extraInfo);
         Mark(StageId::S_ON_RESULT);
     }
@@ -181,33 +182,18 @@ void ContextCallbackImpl::OnResult(int32_t resultCode, const Attributes &finalRe
     }
 }
 
-std::vector<uint8_t> ContextCallbackImpl::FilterSystemApiOnlyKeys(const Attributes &finalResult,
+std::vector<uint8_t> ContextCallbackImpl::FilterExtraInfoForNonSystemCaller(const Attributes &finalResult,
     std::vector<uint8_t> extraInfo)
 {
     if (isSystemApiCaller_) {
         return extraInfo;
     }
-    std::vector<Attributes::AttributeKey> keysToErase;
-    for (auto key : SYSTEM_API_ONLY_KEYS) {
-        if (finalResult.HasAttribute(key)) {
-            keysToErase.push_back(key);
-        }
-    }
-    bool isV10ResultPath = metaData_.sdkVersion.has_value() &&
-        metaData_.sdkVersion.value() >= INNER_API_VERSION_10000;
-    if (isV10ResultPath) {
-        for (auto key : V10_SYSTEM_API_ONLY_KEYS) {
-            if (finalResult.HasAttribute(key)) {
-                keysToErase.push_back(key);
-            }
-        }
-    }
-    if (keysToErase.empty()) {
-        return extraInfo;
-    }
     Attributes filtered(extraInfo);
-    for (auto key : keysToErase) {
-        filtered.EraseValue(key);
+    for (auto key : finalResult.GetKeys()) {
+        if (std::find(NON_SYSTEM_API_KEYS.begin(), NON_SYSTEM_API_KEYS.end(), key) ==
+            NON_SYSTEM_API_KEYS.end()) {
+            filtered.EraseValue(key);
+        }
     }
     return filtered.Serialize();
 }

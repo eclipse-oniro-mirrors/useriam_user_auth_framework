@@ -285,13 +285,15 @@ HWTEST_F(RemoteAuthContextTest, OnTimeOutStopsPendingSchedule, TestSize.Level0)
     context->OnTimeOut();
 }
 
-// Timeout that lost the race against the schedule's own completion: the result was delivered already and
-// nothing is pending, so nothing is stopped or cancelled and no second result goes out.
+// Timeout that lost the race against the schedule's own completion: the result was delivered already
+// and nothing is left to stop, so no second result goes out; the cancel lands as an atomic no-op.
 HWTEST_F(RemoteAuthContextTest, OnTimeOutAfterScheduleFinished, TestSize.Level0)
 {
     auto mockAuth = Common::MakeShared<MockAuthentication>();
     ASSERT_NE(mockAuth, nullptr);
-    EXPECT_CALL(*mockAuth, Cancel()).Times(0);
+    EXPECT_CALL(*mockAuth, Cancel()).Times(Exactly(1)).WillOnce([]() {
+        return true;
+    });
     auto contextCallback = Common::MakeShared<MockContextCallback>();
     ASSERT_NE(contextCallback, nullptr);
     EXPECT_CALL(*contextCallback, OnResult(_, _)).Times(Exactly(1));
@@ -300,7 +302,7 @@ HWTEST_F(RemoteAuthContextTest, OnTimeOutAfterScheduleFinished, TestSize.Level0)
     EXPECT_CALL(*scheduleNode, GetCurrentScheduleState()).WillRepeatedly(Return(ScheduleNode::S_END));
     auto scheduleCallback = std::shared_ptr<ScheduleNodeCallback>(MockScheduleNodeCallback::Create());
     EXPECT_CALL(*scheduleNode, GetScheduleCallback()).WillRepeatedly(Return(scheduleCallback));
-    EXPECT_CALL(*scheduleNode, StopSchedule()).Times(0);
+    EXPECT_CALL(*scheduleNode, StopSchedule()).Times(1);
 
     auto context = CreateContextWithSchedule(mockAuth, contextCallback, scheduleNode);
     ASSERT_NE(context, nullptr);

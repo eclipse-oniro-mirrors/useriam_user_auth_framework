@@ -299,7 +299,7 @@ UserAuthResultCode SystemUserAuthInstanceNapi::Start(napi_env env, napi_callback
         reporter.ReportFailed(UserAuthResultCode::GENERAL_ERROR);
         return UserAuthResultCode::GENERAL_ERROR;
     }
-    contextId_ = UserAuthNapiClientImpl::Instance().BeginAuthentication(API_VERSION_10, authParam_, callback_);
+    contextId_ = UserAuthNapiClientImpl::Instance().BeginAuthentication(authParam_, callback_);
     if (contextId_ != BAD_CONTEXT_ID && !callback_->IsResultReceived()) {
         isStarted_ = true;
     }

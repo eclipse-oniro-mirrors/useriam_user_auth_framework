@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <vector>
 
@@ -56,7 +57,6 @@ protected:
     bool OnStart() override;
     void OnResult(int32_t resultCode, const std::shared_ptr<Attributes> &scheduleResultAttr) override;
     bool OnStop() override;
-    void StopPendingSchedule();
 
     std::shared_ptr<Authentication> auth_ = nullptr;
 
@@ -74,6 +74,8 @@ private:
         Attributes &finalResult) const;
     std::optional<std::vector<uint64_t>> GetPropertyTemplateIds(
         Authentication::AuthResultInfo &resultInfo);
+
+    bool hasStopped_ {false};
 };
 } // namespace UserAuth
 } // namespace UserIam

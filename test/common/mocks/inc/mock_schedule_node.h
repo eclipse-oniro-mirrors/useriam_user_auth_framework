@@ -26,6 +26,13 @@ namespace UserIam {
 namespace UserAuth {
 class MockScheduleNode final : public ScheduleNode {
 public:
+    MockScheduleNode()
+    {
+        using namespace testing;
+        // models a live schedule: stopping it reports pending
+        ON_CALL(*this, StopSchedule()).WillByDefault(Return(true));
+    }
+
     MOCK_CONST_METHOD0(GetScheduleId, uint64_t());
     MOCK_CONST_METHOD0(GetContextId, uint64_t());
     MOCK_CONST_METHOD0(GetAuthType, AuthType());
