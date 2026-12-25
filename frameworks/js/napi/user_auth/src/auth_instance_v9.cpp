@@ -37,6 +37,13 @@ namespace {
 
 UserAuthResultCode AuthInstanceV9::GetAvailableStatusInner(napi_env env, napi_callback_info info)
 {
+    if (!UserAuthHelper::IsPermissionGranted("ohos.permission.ACCESS_BIOMETRIC")) {
+        IAM_LOGE("GetAvailableStatus permission denied");
+        std::string msgStr = "Permission verification failed: Access getAvailableStatus, "
+            "missing Permission: ohos.permission.ACCESS_BIOMETRIC";
+        return UserAuthNapiHelper::ThrowErrorMsg(env,
+            UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED, msgStr);
+    }
     napi_value argv[ARGS_TWO];
     size_t argc = ARGS_TWO;
     napi_status ret = napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -46,7 +53,7 @@ UserAuthResultCode AuthInstanceV9::GetAvailableStatusInner(napi_env env, napi_ca
     }
     if (argc != ARGS_TWO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        std::string msgStr = "Parameter error. The number of parameters should be 2.";
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 2, Actual: " + std::to_string(argc);
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     int32_t type;
@@ -128,19 +135,22 @@ UserAuthResultCode AuthInstanceV9::Init(napi_env env, napi_callback_info info)
     }
     if (argc != ARGS_THREE) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 3, Actual: " + std::to_string(argc);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     challenge_.clear();
     ret = InitChallenge(env, argv[PARAM0]);
     if (ret != napi_ok) {
         IAM_LOGE("InitChallenge fail:%{public}d", ret);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[0] type mismatch. Expected: Uint8Array, " "Actual: non-Uint8Array";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     int32_t authType;
     ret = UserAuthNapiHelper::GetInt32Value(env, argv[PARAM1], authType);
     if (ret != napi_ok) {
         IAM_LOGE("GetInt32Value fail:%{public}d", ret);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[1] type mismatch. Expected: number, Actual: non-number";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     if (!UserAuthNapiHelper::CheckAuthType(authType)) {
         IAM_LOGE("CheckAuthType fail");
@@ -151,7 +161,8 @@ UserAuthResultCode AuthInstanceV9::Init(napi_env env, napi_callback_info info)
     ret = UserAuthNapiHelper::GetUint32Value(env, argv[PARAM2], authTrustLevel);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[2] type mismatch. Expected: number, Actual: non-number";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     if (!UserAuthHelper::CheckAuthTrustLevel(authTrustLevel)) {
         IAM_LOGE("CheckAuthTrustLevel fail");
@@ -192,7 +203,8 @@ UserAuthResultCode AuthInstanceV9::On(napi_env env, napi_callback_info info)
     }
     if (argc != ARGS_TWO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 2, Actual: " + std::to_string(argc);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     static const size_t maxLen = 10;
     char str[maxLen] = {0};
@@ -200,12 +212,14 @@ UserAuthResultCode AuthInstanceV9::On(napi_env env, napi_callback_info info)
     ret = UserAuthNapiHelper::GetStrValue(env, argv[PARAM0], str, len);
     if (ret != napi_ok) {
         IAM_LOGE("GetStrValue fail:%{public}d", ret);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[0] type mismatch. Expected: string, Actual: non-string";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     auto callbackRef = GetCallback(env, argv[PARAM1]);
     if (callbackRef == nullptr || !callbackRef->IsValid()) {
         IAM_LOGE("GetCallback fail");
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[1] type mismatch. Expected: object, Actual: non-object";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     if (str == AUTH_EVENT_RESULT) {
         IAM_LOGI("SetResultCallback");
@@ -217,7 +231,9 @@ UserAuthResultCode AuthInstanceV9::On(napi_env env, napi_callback_info info)
         return UserAuthResultCode::SUCCESS;
     } else {
         IAM_LOGE("invalid event:%{public}s", str);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[0] type mismatch. Expected: \"result\" or \"tip\", "
+            "Actual: invalid event type";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 }
 
@@ -236,7 +252,8 @@ UserAuthResultCode AuthInstanceV9::Off(napi_env env, napi_callback_info info)
     }
     if (argc != ARGS_ONE) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 1, Actual: " + std::to_string(argc);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     static const size_t maxLen = 10;
     char str[maxLen] = {0};
@@ -256,7 +273,9 @@ UserAuthResultCode AuthInstanceV9::Off(napi_env env, napi_callback_info info)
         return UserAuthResultCode::SUCCESS;
     } else {
         IAM_LOGE("invalid event:%{public}s", str);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Param[0] type mismatch. Expected: \"result\" or \"tip\", "
+            "Actual: invalid event type";
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 }
 
@@ -275,7 +294,8 @@ UserAuthResultCode AuthInstanceV9::Start(napi_env env, napi_callback_info info)
     }
     if (argc != ARGS_ZERO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 0, Actual: " + std::to_string(argc);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     std::lock_guard<std::mutex> guard(mutex_);
     if (isAuthStarted_) {
@@ -303,7 +323,8 @@ UserAuthResultCode AuthInstanceV9::Cancel(napi_env env, napi_callback_info info)
     }
     if (argc != ARGS_ZERO) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        return UserAuthResultCode::OHOS_INVALID_PARAM;
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 0, Actual: " + std::to_string(argc);
+        return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     std::lock_guard<std::mutex> guard(mutex_);
     if (!isAuthStarted_) {

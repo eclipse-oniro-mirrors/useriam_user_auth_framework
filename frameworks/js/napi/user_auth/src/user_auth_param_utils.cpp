@@ -124,14 +124,14 @@ UserAuthResultCode InitWidgetTexts(napi_env env, napi_value value,
 {
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, WIDGET_PARAM_TITLE)) {
         IAM_LOGE("propertyName: %{public}s not exists.", WIDGET_PARAM_TITLE.c_str());
-        std::string msgStr = "Parameter error. \"title\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[1].title is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     std::string title = UserAuthNapiHelper::GetStringPropertyUtf8(env, value, WIDGET_PARAM_TITLE);
     if (title == "" || UserAuthHelper::GetUtf8CharCount(title) > TITLE_MAX) {
         IAM_LOGE("title is invalid. size: %{public}zu", UserAuthHelper::GetUtf8CharCount(title));
         std::string msgStr = title == ""
-            ? "Parameter error. The type of \"title\" must be string."
+            ? "Parameter error. Param[1].title type mismatch. Expected: string, Actual: non-string"
             : "Parameter error. The length of \"title\" cannot exceed 500.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
@@ -143,8 +143,8 @@ UserAuthResultCode InitWidgetTexts(napi_env env, napi_value value,
             IAM_LOGE("navigation button text is invalid, size: %{public}zu",
                 UserAuthHelper::GetUtf8CharCount(naviBtnTxt));
             std::string msgStr = naviBtnTxt == ""
-                ? "Parameter error. The type of \"navigationButtonText\" must be string."
-                : "Parameter error. The length of \"navigationButtonText\" cannot exceed 60.";
+                ? "Parameter error. Param[1].navigationButtonText type mismatch. Expected: string, "
+                  "Actual: non-string" : "Parameter error. The length of \"navigationButtonText\" cannot exceed 60.";
             return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
         widgetParamExt.navigationButtonText = naviBtnTxt;
@@ -169,14 +169,16 @@ UserAuthResultCode UserAuthParamUtils::InitChallenge(napi_env env, napi_value va
     authParam.challenge.clear();
     if (IsNullOrUndefined(env, value)) {
         IAM_LOGI("challenge is null or undefined");
-        std::string msgStr = "Parameter error. The type of \"challenge\" must be Uint8Array.";
+        std::string msgStr = "Parameter error. Param[0].challenge type mismatch. "
+            "Expected: Uint8Array, Actual: null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_status ret = UserAuthNapiHelper::GetUint8ArrayValue(env, value, MAX_CHALLENG_LEN, authParam.challenge);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint8ArrayValue fail:%{public}d", ret);
         if (ret == napi_array_expected || ret == napi_invalid_arg) {
-            std::string msgStr = "Parameter error. The type of \"challenge\" must be Uint8Array.";
+            std::string msgStr = "Parameter error. Param[0].challenge type mismatch. "
+                "Expected: Uint8Array, Actual: non-Uint8Array";
             return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
         std::string msgStr = "Parameter error. The length of \"challenge\" cannot exceed 32.";
@@ -192,7 +194,7 @@ UserAuthResultCode UserAuthParamUtils::InitAuthType(napi_env env, napi_value val
     napi_is_array(env, value, &isArray);
     if (!isArray) {
         IAM_LOGI("authType is not array");
-        std::string msgStr = "Parameter error. The type of \"authType\" must be array.";
+        std::string msgStr = "Parameter error. Param[0].authType type mismatch. Expected: array, Actual: non-array";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     uint32_t length = 0;
@@ -215,7 +217,8 @@ UserAuthResultCode UserAuthParamUtils::InitAuthType(napi_env env, napi_value val
         napi_close_handle_scope(env, scope);
         if (ret != napi_ok) {
             IAM_LOGE("napi authType GetUint32Value fail:%{public}d", ret);
-            std::string msgStr = "Parameter error. The type of \"authType\" must be number.";
+            std::string msgStr = "Parameter error. Param[0].authType type mismatch. "
+                "Expected: number, Actual: non-number";
             return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
         IAM_LOGI("napi get authType:%{public}d", value);
@@ -226,7 +229,8 @@ UserAuthResultCode UserAuthParamUtils::InitAuthType(napi_env env, napi_value val
         auto iter = std::find(authParam.authTypes.begin(), authParam.authTypes.end(), static_cast<AuthType>(value));
         if (iter != authParam.authTypes.end()) {
             IAM_LOGE("napi authType:%{public}d exist", value);
-            std::string msgStr = "Parameter error. The type of \"authType\" must be AuthType.";
+            std::string msgStr = "Parameter error. Param[0].authType type mismatch. "
+                "Expected: AuthType, Actual: invalid AuthType value";
             return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
         }
         authParam.authTypes.push_back(static_cast<AuthType>(value));
@@ -240,14 +244,16 @@ UserAuthResultCode UserAuthParamUtils::InitAuthTrustLevel(napi_env env, napi_val
 {
     if (IsNullOrUndefined(env, value)) {
         IAM_LOGI("authTrustLevel is null or undefined");
-        std::string msgStr = "Parameter error. The type of \"authTrustLevel\" must be number.";
+        std::string msgStr = "Parameter error. Param[0].authTrustLevel type mismatch. "
+            "Expected: number, Actual: null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     uint32_t authTrustLevel;
     napi_status ret = UserAuthNapiHelper::GetUint32Value(env, value, authTrustLevel);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"authTrustLevel\" must be number.";
+        std::string msgStr = "Parameter error. Param[0].authTrustLevel type mismatch. "
+            "Expected: number, Actual: non-number";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     if (!UserAuthHelper::CheckAuthTrustLevel(authTrustLevel)) {
@@ -265,33 +271,38 @@ UserAuthResultCode UserAuthParamUtils::InitReuseUnlockResult(napi_env env, napi_
     uint32_t reuseDuration;
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, REUSEMODE)) {
         IAM_LOGE("propertyName: %{public}s not exists.", REUSEMODE.c_str());
-        std::string msgStr = "Parameter error. \"reuseMode\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0].reuseUnlockResult.reuseMode is required, "
+            "cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value napi_reuseMode = UserAuthNapiHelper::GetNamedProperty(env, value, REUSEMODE);
     napi_status ret = UserAuthNapiHelper::GetUint32Value(env, napi_reuseMode, reuseMode);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"reuseMode\" must be number.";
+        std::string msgStr = "Parameter error. Param[0].reuseUnlockResult.reuseMode type mismatch. "
+            "Expected: number, Actual: non-number";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     authParam.reuseUnlockResult.reuseMode = ReuseMode(reuseMode);
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, REUSEDURATION)) {
         IAM_LOGE("propertyName: %{public}s not exists.", REUSEDURATION.c_str());
-        std::string msgStr = "Parameter error. \"reuseDuration\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0].reuseUnlockResult.reuseDuration is required, "
+            "cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value napi_reuseDuration = UserAuthNapiHelper::GetNamedProperty(env, value, REUSEDURATION);
     ret = UserAuthNapiHelper::GetUint32Value(env, napi_reuseDuration, reuseDuration);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"reuseDuration\" must be number.";
+        std::string msgStr = "Parameter error. Param[0].reuseUnlockResult.reuseDuration type mismatch. "
+            "Expected: number, Actual: non-number";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     authParam.reuseUnlockResult.reuseDuration = reuseDuration;
     if (!UserAuthHelper::CheckReuseUnlockResult(authParam.reuseUnlockResult)) {
         IAM_LOGE("ReuseUnlockResult fail");
-        std::string msgStr = "Parameter error. The type of \"reuseUnlockResult\" must be ReuseUnlockResult.";
+        std::string msgStr = "Parameter error. Param[0].reuseUnlockResult type mismatch. "
+            "Expected: ReuseUnlockResult, Actual: invalid ReuseUnlockResult value";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     authParam.reuseUnlockResult.isReuse = true;
@@ -305,7 +316,7 @@ UserAuthResultCode UserAuthParamUtils::InitUserId(napi_env env, napi_value value
     napi_status ret = UserAuthNapiHelper::GetInt32Value(env, value, authParam.userId);
     if (ret != napi_ok) {
         IAM_LOGE("GetUint32Value fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"userId\" must be number.";
+        std::string msgStr = "Parameter error. Param[0].userId type mismatch. Expected: number, Actual: non-number";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     if (authParam.userId < 0) {
@@ -338,7 +349,7 @@ UserAuthResultCode UserAuthParamUtils::InitAuthParam(napi_env env, napi_value va
 {
     if (IsNullOrUndefined(env, value)) {
         IAM_LOGI("authParam is null or undefined");
-        std::string msgStr = "Parameter error. \"authParam\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0] is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     UserAuthResultCode errorCode = InitMandatoryAuthParam(env, value, authParam);
@@ -357,7 +368,7 @@ UserAuthResultCode UserAuthParamUtils::InitMandatoryAuthParam(napi_env env, napi
 {
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_CHALLENGE)) {
         IAM_LOGE("propertyName: %{public}s not exists.", AUTH_PARAM_CHALLENGE.c_str());
-        std::string msgStr = "Parameter error. \"challenge\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0].challenge is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value napi_challenge = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_CHALLENGE);
@@ -369,7 +380,7 @@ UserAuthResultCode UserAuthParamUtils::InitMandatoryAuthParam(napi_env env, napi
 
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_AUTHTYPE)) {
         IAM_LOGE("propertyName: %{public}s not exists.", AUTH_PARAM_AUTHTYPE.c_str());
-        std::string msgStr = "Parameter error. \"authType\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0].authType is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value napi_authType = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_AUTHTYPE);
@@ -381,7 +392,7 @@ UserAuthResultCode UserAuthParamUtils::InitMandatoryAuthParam(napi_env env, napi
 
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_AUTHTRUSTLEVEL)) {
         IAM_LOGE("propertyName: %{public}s not exists.", AUTH_PARAM_AUTHTRUSTLEVEL.c_str());
-        std::string msgStr = "Parameter error. \"authTrustLevel\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[0].authTrustLevel is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     napi_value napi_authTrustLevel = UserAuthNapiHelper::GetNamedProperty(env, value, AUTH_PARAM_AUTHTRUSTLEVEL);
@@ -450,8 +461,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessReuseUnlockResult(napi_env env, na
                 return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
             }
             IAM_LOGE("reuseUnlockResult is not supported by getSystemUserAuthInstance");
-            std::string msgStr = "Parameter error. \"reuseUnlockResult\" is not supported by"
-                " getSystemUserAuthInstance.";
+            std::string msgStr =
+                "Parameter error. \"reuseUnlockResult\" is not supported by getSystemUserAuthInstance.";
             return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
         }
         UserAuthResultCode errorCode = InitReuseUnlockResult(env, napi_reuseUnlockResult, authParam);
@@ -471,7 +482,7 @@ UserAuthResultCode UserAuthParamUtils::InitWidgetParam(napi_env env, napi_value 
 {
     if (IsNullOrUndefined(env, value)) {
         IAM_LOGE("widgetParam is null or undefined");
-        std::string msgStr = "Parameter error. \"widgetParam\" is a mandatory parameter and is left unspecified.";
+        std::string msgStr = "Parameter error. Param[1] is required, cannot be null or undefined";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 
@@ -517,14 +528,15 @@ UserAuthResultCode UserAuthParamUtils::ProcessContext(napi_env env, napi_value v
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, napi_uiContext, napi_object);
     if (ret != napi_ok) {
         IAM_LOGE("get uiContext fail: %{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"uiContext\" must be context.";
+        std::string msgStr = "Parameter error. Param[1].uiContext type mismatch. Expected: context, Actual: non-object";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     bool stageMode = false;
     ret = OHOS::AbilityRuntime::IsStageContext(env, napi_uiContext, stageMode);
     if (ret != napi_ok || !stageMode) {
         IAM_LOGE("uiContext must be stage mode: %{public}d, stageMode: %{public}d", ret, stageMode);
-        std::string msgStr = "Parameter error. The type of \"uiContext\" must be stage mode.";
+        std::string msgStr = "Parameter error. Param[1].uiContext type mismatch. Expected: stage mode context, "
+            "Actual: non-stage-mode context";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     auto context = OHOS::AbilityRuntime::GetStageModeContext(env, napi_uiContext);
@@ -547,7 +559,7 @@ UserAuthResultCode UserAuthParamUtils::ProcessWindow(napi_env env, napi_value va
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, napi_window, napi_object);
     if (ret != napi_ok) {
         IAM_LOGE("get window fail: %{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"window\" must be window.";
+        std::string msgStr = "Parameter error. Param[1].appWindow type mismatch. Expected: window, Actual: non-object";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 
@@ -555,7 +567,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessWindow(napi_env env, napi_value va
     ret = napi_unwrap(env, napi_window, reinterpret_cast<void**>(&nativeWindow));
     if (ret != napi_ok || nativeWindow == nullptr) {
         IAM_LOGE("unwrap window fail: %{public}d", ret);
-        std::string msgStr = "Parameter error. Failed to unwrap window object.";
+        std::string msgStr = "Parameter error. Param[1].appWindow type mismatch. Expected: window, "
+            "Actual: invalid window object";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
 
@@ -574,7 +587,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessWindowMode(napi_env env, napi_valu
         napi_status ret = UserAuthNapiHelper::GetUint32Value(env, napi_windowModeType, windowMode);
         if (ret != napi_ok) {
             IAM_LOGE("napi authType GetUint32Value fail:%{public}d", ret);
-            std::string msgStr = "Parameter error. The type of \"windowMode\" must be number.";
+            std::string msgStr = "Parameter error. Param[1].windowMode type mismatch. Expected: number, "
+                "Actual: non-number";
             return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
         switch (windowMode) {
@@ -585,7 +599,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessWindowMode(napi_env env, napi_valu
                 break;
             default:
                 IAM_LOGE("windowMode type not support.");
-                std::string msgStr = "Parameter error. The type of \"windowMode\" must be WindowModeType.";
+                std::string msgStr = "Parameter error. Param[1].windowMode type mismatch. "
+                    "Expected: WindowModeType, Actual: invalid WindowModeType value";
                 return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
     }
@@ -637,7 +652,9 @@ UserAuthResultCode UserAuthParamUtils::ProcessSkipLockedBiometricAuth(napi_env e
             authParam.skipLockedBiometricAuth);
         if (ret != napi_ok) {
             IAM_LOGE("GetBoolValue fail:%{public}d", ret);
-            return UserAuthResultCode::OHOS_INVALID_PARAM;
+            std::string msgStr = "Parameter error. Param[0].skipLockedBiometricAuth type mismatch. "
+                "Expected: boolean, Actual: non-boolean";
+            return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
         }
         IAM_LOGI("Init skipLockedBiometricAuth: %{public}d", authParam.skipLockedBiometricAuth);
     }
@@ -663,14 +680,13 @@ UserAuthResultCode UserAuthParamUtils::ProcessCredentialIdList(napi_env env, nap
         if (ret != napi_ok) {
             IAM_LOGE("GetUint64VectorFromUint8ArrayArrayValue fail:%{public}d", ret);
             if (ret == napi_invalid_arg) {
-                std::string msgStr =
-                    "Parameter error. The type of \"credentialIdList\" must be Uint8Array[].";
+                std::string msgStr = "Parameter error. Param[0].credentialIdList type mismatch. "
+                    "Expected: Uint8Array[], Actual: non-Uint8Array[]";
                 return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
             }
             if (ret == napi_generic_failure) {
-                std::string msgStr =
-                    "Parameter error. The length of \"credentialIdList\" cannot exceed 200 and the length of "
-                    "each element must be 8.";
+                std::string msgStr = "Parameter error. The length of \"credentialIdList\" cannot exceed 200 and "
+                    "the length of each element must be 8.";
                 return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
             }
             return ParamVerifyFailedCode();
@@ -680,7 +696,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessCredentialIdList(napi_env env, nap
     return UserAuthResultCode::SUCCESS;
 }
 
-UserAuthResultCode UserAuthParamUtils::ProcessAuthIntent(napi_env env, napi_value value, AuthParamInner &authParam)
+UserAuthResultCode UserAuthParamUtils::ProcessAuthIntent(napi_env env, napi_value value,
+    AuthParamInner &authParam)
 {
     if (!UserAuthNapiHelper::HasNamedProperty(env, value, AUTH_PARAM_AUTH_INTENT)) {
         return UserAuthResultCode::SUCCESS;
@@ -694,14 +711,14 @@ UserAuthResultCode UserAuthParamUtils::ProcessAuthIntent(napi_env env, napi_valu
     napi_status ret = UserAuthNapiHelper::GetInt32Value(env, authIntentValue, intent);
     if (ret != napi_ok) {
         IAM_LOGE("GetInt32Value fail:%{public}d", ret);
-        std::string msgStr = "Parameter error. The type of \"authIntent\" must be AuthIntent.";
+        std::string msgStr = "Parameter error. Param[0].authIntent type mismatch. Expected: number, Actual: non-number";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     bool isSystemAuth = contract_ == AuthApiContract::SYSTEM_USER_AUTH;
     if (!isSystemAuth && (intent < static_cast<int32_t>(AuthIntent::UNLOCK) ||
         intent > static_cast<int32_t>(AuthIntent::SUDO_PIN_AUTH))) {
         IAM_LOGE("invalid authIntent:%{public}d", intent);
-        std::string msgStr = "Parameter error. The value of \"authIntent\" is out of range.";
+        std::string msgStr = "Parameter error. Param[0].authIntent is out of range.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     authParam.authIntent = static_cast<AuthIntent>(intent);
@@ -773,13 +790,12 @@ UserAuthResultCode UserAuthParamUtils::ProcessRemoteAuthOptions(napi_env env, na
     }
     if (contract_ == AuthApiContract::USER_AUTH_INSTANCE) {
         IAM_LOGE("remoteAuthOptions is not supported by getUserAuthInstance");
-        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported by getUserAuthInstance.";
+        std::string msgStr = "Parameter error. Param[0].remoteAuthOptions is not supported.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::PARAM_VERIFIED_FAILED, msgStr);
     }
     if (contract_ == AuthApiContract::QUERY_REUSABLE_RESULT) {
         IAM_LOGE("remoteAuthOptions is not supported by queryReusableAuthResult");
-        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported by"
-            " queryReusableAuthResult.";
+        std::string msgStr = "Parameter error. \"remoteAuthOptions\" is not supported by queryReusableAuthResult.";
         return UserAuthNapiHelper::ThrowErrorMsg(env, ParamVerifyFailedCode(), msgStr);
     }
     napi_status ret = UserAuthNapiHelper::CheckNapiType(env, remoteValue, napi_object);
@@ -824,7 +840,8 @@ UserAuthResultCode UserAuthParamUtils::ProcessAdditionalInfo(napi_env env, napi_
     }
     if (UserAuthNapiHelper::CheckNapiType(env, additionalInfoValue, napi_string) != napi_ok) {
         IAM_LOGE("additionalInfo is not a string");
-        std::string msgStr = "Parameter error. The value of \"additionalInfo\" is invalid.";
+        std::string msgStr = "Parameter error. Param[0].additionalInfo type mismatch. "
+            "Expected: string, Actual: non-string";
         return UserAuthNapiHelper::ThrowErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr);
     }
     std::string additionalInfo = UserAuthNapiHelper::GetStringFromValueUtf8(env, additionalInfoValue);

@@ -133,6 +133,11 @@ prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/<product> iam_
 - 日志需在 `common/logs/iam_logger.h` 的 `LogTraceFileId` 枚举中登记新的 `LOG_FILE_*` 文件 ID，便于按文件过滤。
 - 新增 `ResultCode` 枚举值需评估对应用层错误码兼容性的影响（见下文）。
 
+### 北向接口错误消息具体化与客户端权限校验
+
+1. 非系统（公共）NAPI 接口抛出 201（权限校验失败）和 401（参数校验失败）错误码时，错误信息必须具体化：指明失败的接口名、缺少的权限名或非法参数名，不允许只抛通用错误消息。
+2. 201 权限校验需在客户端（NAPI 层）进行：提前拦截无权限调用，避免无谓 IPC 到服务端；校验判据不比服务端更严格，服务端已有校验保留作为兜底。
+
 ### 公共 API 约束
 
 **Do not（禁止）：**
