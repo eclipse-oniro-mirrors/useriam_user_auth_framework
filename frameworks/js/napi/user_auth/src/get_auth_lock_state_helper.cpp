@@ -113,20 +113,22 @@ bool ParseGetAuthLockStateParams(napi_env env, napi_callback_info info,
     size_t argc = ARGS_ONE;
     NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr), false);
     if (argc != ARGS_ONE) {
-        asyncHolder->errMsg = "Parameter error. The number of parameters should be 1.";
+        asyncHolder->errMsg = "Parameter error. Incorrect parameter count. Expected: 1, Actual: " +
+            std::to_string(argc);
         asyncHolder->resultCode = ResultCode::INVALID_PARAMETERS;
         return false;
     }
 
     int32_t type{0};
     if (UserAuthNapiHelper::GetInt32Value(env, argv[PARAM0], type) != napi_ok) {
-        asyncHolder->errMsg = "napi get int32 value failed.";
+        asyncHolder->errMsg = "Parameter error. Param[0] type mismatch. Expected: number, Actual: non-number";
         asyncHolder->resultCode = ResultCode::INVALID_PARAMETERS;
         return false;
     }
 
     if (!UserAuthHelper::CheckUserAuthType(type)) {
-        asyncHolder->errMsg = "param check user auth type failed.";
+        asyncHolder->errMsg = "Parameter error. Param[0] type mismatch. Expected: AuthType, "
+            "Actual: invalid AuthType value";
         asyncHolder->resultCode = ResultCode::TYPE_NOT_SUPPORT;
         return false;
     }

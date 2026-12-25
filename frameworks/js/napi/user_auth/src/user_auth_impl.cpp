@@ -282,13 +282,23 @@ ResultCode UserAuthImpl::CheckAuthTypeAndAuthTrustLevel(AuthType authType, AuthT
 
 napi_value UserAuthImpl::GetEnrolledState(napi_env env, napi_callback_info info)
 {
+    UserAuthApiEventReporter reporter("getEnrolledState");
+    if (!UserAuthHelper::IsPermissionGranted("ohos.permission.ACCESS_BIOMETRIC")) {
+        IAM_LOGE("getEnrolledState permission denied");
+        std::string msgStr = "Permission verification failed: Access getAuthLockState, missing Permission: "
+            "ohos.permission.ACCESS_BIOMETRIC";
+        napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env,
+            UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED, msgStr));
+        reporter.ReportFailed(UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED);
+        return nullptr;
+    }
     napi_value argv[ARGS_ONE] = {nullptr};
     size_t argc = ARGS_ONE;
-    UserAuthApiEventReporter reporter("getEnrolledState");
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
     if (argc != ARGS_ONE) {
         IAM_LOGE("parms error");
-        std::string msgStr = "Parameter error. The number of parameters should be 1.";
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 1, Actual: " +
+            std::to_string(argc);
         napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         reporter.ReportFailed(UserAuthResultCode::OHOS_INVALID_PARAM);
         return nullptr;
@@ -366,7 +376,7 @@ UserAuthResultCode UserAuthImpl::ParseReusableAuthResultParam(napi_env env, napi
     }
     if (argc != ARGS_ONE) {
         IAM_LOGE("parms error");
-        std::string msgStr = "Parameter error. The number of parameters should be 1.";
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 1, Actual: " + std::to_string(argc);
         napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         return UserAuthResultCode::OHOS_INVALID_PARAM;
     }
@@ -423,6 +433,15 @@ napi_value UserAuthImpl::GetAuthLockState(napi_env env, napi_callback_info info)
 {
     IAM_LOGI("start");
     UserAuthApiEventReporter reporter("GetAuthLockState");
+    if (!UserAuthHelper::IsPermissionGranted("ohos.permission.ACCESS_BIOMETRIC")) {
+        IAM_LOGE("getAuthLockState permission denied");
+        std::string msgStr = "Permission verification failed: Access getAuthLockState, missing Permission: "
+            "ohos.permission.ACCESS_BIOMETRIC";
+        napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env,
+            UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED, msgStr));
+        reporter.ReportFailed(UserAuthResultCode::OHOS_CHECK_PERMISSION_FAILED);
+        return nullptr;
+    }
     auto getAuthLockStateAsyncHolder = Common::MakeUnique<GetAuthLockStateHelper::GetAuthLockStateAsyncHolder>();
     if (getAuthLockStateAsyncHolder == nullptr) {
         IAM_LOGE("async holder is nullptr.");
@@ -433,8 +452,8 @@ napi_value UserAuthImpl::GetAuthLockState(napi_env env, napi_callback_info info)
     std::string msgStr{};
     if (!GetAuthLockStateHelper::ParseGetAuthLockStateParams(env, info, getAuthLockStateAsyncHolder.get())) {
         auto resultCode = UserAuthHelper::GetResultCodeV21(getAuthLockStateAsyncHolder->resultCode);
-        napi_throw(env, UserAuthNapiHelper::GenerateBusinessErrorV21(env,
-            static_cast<UserAuthResultCode>(resultCode)));
+        napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env,
+            static_cast<UserAuthResultCode>(resultCode), getAuthLockStateAsyncHolder->errMsg));
         reporter.ReportFailed(getAuthLockStateAsyncHolder->resultCode);
         return nullptr;
     }
@@ -462,7 +481,7 @@ napi_value UserAuthImpl::RegisterRemoteAuthCallback(napi_env env, napi_callback_
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     if (argc != ARGS_ONE) {
         IAM_LOGE("invalid param, argc:%{public}zu", argc);
-        std::string msgStr = "Parameter error. The number of parameters should be 1.";
+        std::string msgStr = "Parameter error. Incorrect parameter count. Expected: 1, Actual: " + std::to_string(argc);
         napi_throw(env, UserAuthNapiHelper::GenerateErrorMsg(env, UserAuthResultCode::OHOS_INVALID_PARAM, msgStr));
         reporter.ReportFailed(UserAuthResultCode::OHOS_INVALID_PARAM);
         return nullptr;
